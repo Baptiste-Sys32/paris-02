@@ -7099,14 +7099,18 @@ struct MetroStation {
   float gap = 0;             // from the middle of one track to that of the other, 0 for what its line has between the stations
   bool island = false;       // one platform between the tracks instead of one on either side
   float rim = 0;             // from the middle of a track to its platform, 0 for what its look has
+  float bend = 0;            // its axis turns so many radians a metre: it lies on one steady arc
+  int form = 0, air = 0;     // see RailStnRow
+  const char *sign = nullptr;  // its name with accents, for what is printed
+  const char *print() const { return sign ? sign : name; }
   static const int NONE = 9;
   bool deep() const { return land - y > 12; }
-  bool outside() const { return look == 6 || look == 9; }         // LK_IRON, LK_OPEN: it stands in the open
+  bool outside() const { return look == 6 || look == 9 || air; }  // LK_IRON, LK_OPEN: it stands in the open
   bool rer() const { return look == 7; }                          // LK_RER: a hall for the wide trains, reached by escalators
   bool esc() const { return rer() || look == 8; }                 // LK_DEEP: escalators to the hall here too
   float edge() const { return gap > 0 ? gap * .5f + (island ? -1 : 1) * (rim > 0 ? rim : rer() ? 1.52f : 1.28f) : rer() ? 3.22f : 2.70f; }  // from the axis to the platforms, or with one between the tracks half its width
-  bool onTrack(float v, float r) const { return island ? fabsf(v) > edge() - r && fabsf(v) < gap * .5f + 2 : fabsf(v) < edge() + r; }  // v metres from the axis, down on the tracks or no more than r beside them?
-  float ashore(float v, float in) const { return sgn(v) * (edge() + (island ? -in : in)); }  // on the platform of the side v, that far from its edge
+  bool onTrack(float v, float r) const { return island ? fabsf(v) > edge() - r && fabsf(v) < gap * .5f + 2 : form >= 2 ? v < edge() + r && v > (form == 2 ? -.5f : .5f) * gap - 2 : fabsf(v) < edge() + r; }  // v metres from the axis, down on the tracks or no more than r beside them?
+  float ashore(float v, float in) const { return (form >= 2 ? 1 : sgn(v)) * (edge() + (island ? -in : in)); }  // on the platform of the side v, that far from its edge
   float in1() const { return esc() ? 6.9f : 6.4f; }               // outer side of the passages to them
   float climb() const { return esc() ? (land - 4.6f - y) * 1.732f : (deep() ? 24.4f : 8.1f) + lead; }  // length of the stairs between platform and hall; long ones have a landing
   float hall0() const { return half + 1 + climb(); }
@@ -7140,6 +7144,7 @@ struct MetroStop {
   // Worked out by MetroMap::settle:
   int pair = -1, nth = 0, left = 0;  // the stop of the other direction at the same station, -1 where trains go one way only; how many stops of its own direction lie before and after it
   float way = 1, v = 0;              // in the frame of the station: 1 along it, -1 the other way; how far to the right of the axis its track lies
+  float rim = 0;                     // from there to the platform, 0 for what the line has
 };
 struct TrainPos {
   float s = 0, v = 0;
@@ -7175,7 +7180,8 @@ struct MetroLine {
   bool wide() const { return car.kind == CK_MI09; }
   float gap() const { return wide() ? 3.4f : 2.84f; }                                     // between the middles of its two tracks
   float rim() const { return wide() ? 1.52f : 1.28f; }                                    // from the middle of a track to its platform
-  float plat(const MetroStop &q, float in) const { return q.v + q.way * q.side * (rim() + in); }  // on the platform of a stop, that far from its edge, in the frame of the station
+  float rim(const MetroStop &q) const { return q.rim > 0 ? q.rim : rim(); }
+  float plat(const MetroStop &q, float in) const { return q.v + q.way * q.side * (rim(q) + in); }  // on the platform of a stop, that far from its edge, in the frame of the station
   int last(int j) const { return j + stop[j].left; }                                      // where a train that comes to stop j ends its run
   int end(int way) const { return last(way ? (int)stop.size() - 1 : 0); }                 // and where those of one direction do, 0 out and 1 back
   float bore() const { return wide() ? 3.6f : 3.0f; }                                     // the running tunnel: half its width, and above the platforms
@@ -7312,10 +7318,13 @@ struct MetroPart {
   float x0, x1, z0, z1, s0, s1;
 };  // one tile. kind: 0 platforms of station a; 3 the hall at its end b, 4 the ways from there to the street; 5 the way a between two lines; 1 tunnel for two tracks and 2 for one, of line a,
     // from s0 to s1 along its track; 8 the last of it before daylight. In the open: 6 the viaduct, 7 the station a on it, 9 two tracks in a hollow and 10 one
+    // In Paris b is the row of RAIL_PART, a station in the open is of kind 0 too, and 20 is a ticket hall, 21 a way, 22 an opening.
 struct MetroPortal {
   vec3 p;
   float out;
-};  // where a tunnel ends in daylight, and on which side of it that is along x
+  vec2 to{0, 0};
+  float ahead(vec3 q) const { return to.x || to.y ? (q.x - p.x) * to.x + (q.z - p.z) * to.y : (q.x - p.x) * out; }  // metres before it, seen from it
+};  // where a tunnel ends in daylight, and on which side of it that is: along x, or the way `to`
 struct MetroMap {
   std::vector<MetroLine> line;
   std::vector<MetroStation> stn;
@@ -7328,7 +7337,7 @@ struct MetroMap {
   vec2 open8{0, 0};   // from where to where Line 8 lies in daylight, along its axis
   static constexpr float MC = 8, MO = 176, MU = 176;  // the cells, and how far they go on beyond the edges of play: east and west, north and south. Lines turn round out there
   static constexpr int MX = (int)((MAP_X1 - MAP_X0 + 2 * MO) / MC) + 1, MZ = (int)((MAP_Z1 - MAP_Z0 + 2 * MU + 50) / MC);
-  std::vector<uint8_t> mask;  // per 8 m cell: 1 something of the metro lies below, 2 a stair opening, 4 the catacombs
+  std::vector<uint8_t> mask;  // per 8 m cell: 1 something of the metro lies below, 2 a stair opening, 4 the catacombs, 8 the metro in a cutting, under the open sky
   struct Vault {
     vec2 a, b;
     float r, y0, y1;
@@ -7362,7 +7371,7 @@ struct MetroMap {
     const int b = bits(p.x, p.z);
     if (!b) return false;
     const float y = terrainY(p.x, p.z);
-    return p.y < y - .9f || (p.y < y + .05f && open(p.x, p.z));
+    return p.y < y - (b & 8 ? .5f : .9f) || (p.y < y + .05f && open(p.x, p.z));
   }
   // In the catacombs? Where the metro passes close by their own shape decides, everywhere else that there is nothing but them.
   bool catacomb(vec3 p) const {
@@ -7400,22 +7409,37 @@ struct MetroMap {
     for (int i : holes(x, z)) d = std::min(d, mouth[i].gap(x, z));
     return d;
   }
-  float toSky(float x, float z) const {  // metres to the nearest end of a tunnel
+  float toSky(vec3 p) const {  // metres to the nearest end of a tunnel, 0 in a cutting
+    if ((bits(p.x, p.z) & 8) && p.y > terrainY(p.x, p.z) - 8) return 0;
+    return toSky(p.x, p.z);
+  }
+  float toSky(float x, float z) const {
     float d = 1e9f;
     for (auto &q : portal) d = std::min(d, len(vec2{q.p.x - x, q.p.z - z}));
     return d;
   }
-  const MetroPortal *facing(vec3 p, float R) const {  // the one somebody at p could look into
+  const MetroPortal *facing(vec3 p, float R) const {  // the nearest somebody at p could look into
+    const MetroPortal *o = nullptr;
     for (auto &q : portal)
-      if ((p.x - q.p.x) * q.out > -2 && len(flat(p - q.p)) < R) return &q;
-    return nullptr;
+      if (const float d = len(flat(p - q.p)); q.ahead(p) > -2 && d < R) o = &q, R = d;
+    return o;
   }
   bool onHigh(vec3 p) const {  // on the platforms of a station in the open?
     for (auto &s : stn)
       if (s.outside() && line[s.line].trains && fabsf(p.y - s.y) < 9 && len(vec2{p.x - s.x, p.z - s.z}) < s.half + 45) return true;
     return gCut.near(p.x, p.z);
   }
-  static vec2 place(const MetroStation &s, float u, float v) { return {s.x + cosf(s.yaw) * u - sinf(s.yaw) * v, s.z + sinf(s.yaw) * u + cosf(s.yaw) * v}; }
+  static vec2 place(const MetroStation &s, float u, float v) {
+    if (s.bend == 0) return {s.x + cosf(s.yaw) * u - sinf(s.yaw) * v, s.z + sinf(s.yaw) * u + cosf(s.yaw) * v};
+    const float e = s.yaw + s.bend * u;
+    return {s.x + (sinf(e) - sinf(s.yaw)) / s.bend - sinf(e) * v, s.z - (cosf(e) - cosf(s.yaw)) / s.bend + cosf(e) * v};
+  }
+  static vec2 local(const MetroStation &s, float x, float z) {  // the other way: how far along its axis somebody is and how far to the right of it
+    const float dx = x - s.x, dz = z - s.z, cs = cosf(s.yaw), sn = sinf(s.yaw);
+    if (s.bend == 0) return {dx * cs + dz * sn, dz * cs - dx * sn};
+    const float g = sgn(s.bend), a = (dx + sn / s.bend) * g, b = (dz - cs / s.bend) * g;  // from the middle of the arc
+    return {wrapPi(atan2f(a, -b) - s.yaw) / s.bend, 1 / s.bend - g * sqrtf(a * a + b * b)};
+  }
   static StairMouth boxOf(const MetroStation &s, float u0, float u1, float v0, float v1) {
     const vec2 a = place(s, u0, v0), b = place(s, u1, v1);
     return {std::min(a.x, b.x), std::max(a.x, b.x), std::min(a.y, b.y), std::max(a.y, b.y)};
@@ -7474,6 +7498,7 @@ struct MetroMap {
       q.left = (j < turn ? turn : n) - 1 - j;
       q.way = cosf(yaw - s.yaw) < 0 ? -1.f : 1.f;
       q.v = (p.z - s.z) * cosf(s.yaw) - (p.x - s.x) * sinf(s.yaw);
+      q.rim = s.rim;
     }
     if (!open || n < 2) {
       l.trains = 0;
@@ -7595,6 +7620,7 @@ struct MetroMap {
   }
   int whereIs(vec3 p) const {  // the station somebody below the street is in, -1 for none, -2 for a way between two lines
     if (!runs || !under(p) || catacomb(p)) return -1;
+    if (const int r = NEW_YORK ? -1 : roomIs(p); r != -1) return r;
     for (auto &w : walk) {
       const float z0 = std::min(std::min(w.za, w.z0), w.c < 0 ? w.z0 : w.zc), z1 = std::max(std::max(w.za, w.z1), w.c < 0 ? w.z1 : w.zc);
       if (fabsf(p.y - stn[w.a].land - Dug::HALL) < 2 && ((p.x > w.x0 && p.x < w.x1 && p.z > z0 && p.z < z1) || (p.z > w.z0 && p.z < w.z1 && p.x > std::min(w.xb, w.x0) && p.x < std::max(w.xb, w.x1)))) return -2;
@@ -7605,6 +7631,10 @@ struct MetroMap {
       const MetroStation &q = stn[i];
       const vec3 o = p - vec3{q.x, 0, q.z};
       if (!line[q.line].trains || fabsf(o.x) + fabsf(o.z) > (q.hall0() + Dug::HALL_L + 20) * 1.5f) continue;
+      if (!NEW_YORK) {
+        if (const vec2 w = local(q, p.x, p.z); fabsf(w.x) < q.half + 1 && fabsf(w.y) < (line[q.line].wide() ? 10 : 7.6f) && p.y > q.y - 2 && p.y < q.y + 5) return (int)i;
+        continue;
+      }
       const float u = fabsf(o.x * cosf(q.yaw) + o.z * sinf(q.yaw)), v = fabsf(o.z * cosf(q.yaw) - o.x * sinf(q.yaw)), h = q.hall0();
       if (q.outside() || u > h + Dug::HALL_L || v > (u > h ? q.st + Dug::ST_W + .5f : 9.f)) continue;
       const float y = lerp(q.y, q.land + Dug::HALL, sat((u - q.half) / (h - q.half))), e = u > h && p.y > y ? 0 : fabsf(p.y - y);
@@ -7617,6 +7647,7 @@ struct MetroMap {
     std::vector<int> all;
     for (int e = 0; e < 2; e++)
       for (int j : links(i, e)) all.push_back(stn[j].line);
+    if (!NEW_YORK) changesHere(i, all);
     std::string o;
     for (size_t k = 0; k < all.size(); k++) o += (k ? k + 1 == all.size() ? " and " : ", " : "") + lineName(all[k]);
     return o;
@@ -7663,6 +7694,9 @@ struct MetroMap {
     part.push_back(p);
   }
   void paris();  // see paris/rail.inc
+  void rooms();  // see paris/metro_graph.inc
+  int roomIs(vec3 p) const;
+  void changesHere(int i, std::vector<int> &lines) const;
   void build() {
     line.clear();
     stn.clear();
@@ -7674,7 +7708,7 @@ struct MetroMap {
     moving.clear();
     vault.clear();
     runs = false;
-    if (!NEW_YORK) return paris(), sortMouths();
+    if (!NEW_YORK) return paris(), rooms(), sortMouths();
     // The stations lie under the streets, where there is room for their stairs; in between the lines go their own way under the houses, up and down as well.
     // (54.1 and the like: from the middle of a stop to where its hall begins.)
     const float NAR = 7.1f, WID = 10.3f, AVE = 9.2f;  // from the axis to the stairs in a street, a wide street, an avenue
@@ -7884,6 +7918,8 @@ struct MetroMap {
   }
 };
 #include "paris/rail.inc"
+#include "paris/rooms_load.inc"
+#include "paris/metro_graph.inc"
 static MetroMap gMetro;
 
 // ---- the trams: where they run ----
@@ -36173,9 +36209,9 @@ struct MetroSigns {
       p.disc(0x101010, x, y, end ? r * 11 / 9 : r);
       p.disc(0xffffff, x, y, end ? r * 6 / 9 : r * 5 / 9);
       if (many)
-        p.text(gMetro.stn[on[i]].name, F_HELV, std::min(12.f, 460.f / n), x + 2, y + 11, end ? 0x16357f : 0x202024, 94, -1, 0, 0, .78f);
+        p.text(gMetro.stn[on[i]].print(), F_HELV, std::min(12.f, 460.f / n), x + 2, y + 11, end ? 0x16357f : 0x202024, 94, -1, 0, 0, .78f);
       else
-        p.text(gMetro.stn[on[i]].name, F_HELV, 21, clampf(x, 190, 890), 70, end ? 0x16357f : 0x202024, 190);
+        p.text(gMetro.stn[on[i]].print(), F_HELV, 21, clampf(x, 190, 890), 70, end ? 0x16357f : 0x202024, 190);
     }
   }
   // Only of lines that run: the others have no stations to hang them in. Paris has many more lines and names than New York, and paints them smaller.
@@ -36281,7 +36317,7 @@ struct MetroSigns {
         mosaic.push_back(A.add(720, 144, [&](Paint &p) {
           p.all(0x1c3f8c);
           p.frame(0xf0eee4, 7, 5);
-          p.text(s.name, F_HELV, 96, 360, 72, 0xf6f4ea, 670);
+          p.text(s.print(), F_HELV, 96, 360, 72, 0xf6f4ea, 670);
           small(p, 0x0c1c44, 720, 144, 9);
         }));
       else
@@ -36295,7 +36331,7 @@ struct MetroSigns {
         toward.resize(toward.size() + 2), onward.resize(onward.size() + 3);
         continue;
       }
-      const std::string far_ = gMetro.stn[l.stop[l.end(0)].station].name, near_ = gMetro.stn[l.stop[l.end(1)].station].name;
+      const std::string far_ = gMetro.stn[l.stop[l.end(0)].station].print(), near_ = gMetro.stn[l.stop[l.end(1)].station].print();
       const bool any = std::any_of(l.stop.begin(), l.stop.end(), [&](const MetroStop &q) { return tiled(gMetro.stn[q.station]); });
       for (int d = 0; d < 2; d++)
         toward.push_back(!any ? vec4{} : A.add(720, 116, [&](Paint &p) {
@@ -36374,13 +36410,13 @@ struct MetroSigns {
     for (auto &s : gMetro.stn) {
       vec4 q{};
       if (runs(s.line)) {
-        if (auto it = named.find(s.name); it != named.end())
+        if (auto it = named.find(s.print()); it != named.end())
           q = it->second;
         else
-          q = named[s.name] = A.add(640, 128, [&](Paint &p) {
+          q = named[s.print()] = A.add(640, 128, [&](Paint &p) {
             p.all(0x16357f);
             p.frame(0xf2f4f8, 8, 4);
-            p.text(s.name, F_HELV, 74, 320, 64, 0xf4f6fa, 590);
+            p.text(s.print(), F_HELV, 74, 320, 64, 0xf4f6fa, 590);
           });
       }
       plate.push_back(q);
@@ -36397,7 +36433,7 @@ struct MetroSigns {
           p.fill(l.col, 0, 0, 720, 26);
           letter(p, 70, 88, 46, 0x16357f, 0xf6f6f2);
           bullet(p, l, 176, 88, 46);
-          p.text(gMetro.stn[l.stop[l.end(d)].station].name, F_HELV, 58, 246, 88, 0x16357f, 455, -1);
+          p.text(gMetro.stn[l.stop[l.end(d)].station].print(), F_HELV, 58, 246, 88, 0x16357f, 455, -1);
         }));
     }
     for (auto &l : gMetro.line) strip.push_back(l.trains ? Fine.add(1000, 100, [&](Paint &p) { stops(p, l); }) : vec4{});
@@ -38660,14 +38696,20 @@ static void metroTerminus(Kit &k, const MetroPart &q, bool fine) {
   k.prop(PR_BIKERACK, xform(d.m.X, {12.6f, SQ, 18.6f}), 0);
   for (float u : {-11.5f, 11.f}) k.prop(PR_TRASH, xform(d.m.X, {u, SQ, 9.0f}), 0);
 }
+#include "paris/metro_way.inc"
+#include "paris/metro_rooms.inc"
 static void metroFar(Kit &k, int i) {
   const MetroPart &q = gMetro.part[i];
+  if (q.kind >= 20) return metroRoom(k, q, false);
+  if (!NEW_YORK) return wayPiece(k, q, false);
   if (q.kind == 6) metroBridge(k, q, false);
   if (q.kind == 7) (gMetro.stn[q.a].look == LK_OPEN ? metroTerminus : metroHigh)(k, q, false);
   if (q.kind == 9 || q.kind == 10) metroOpen(k, q, false);
 }
 static void metroNear(Kit &k, int i) {
   const MetroPart &q = gMetro.part[i];
+  if (q.kind >= 20) return metroRoom(k, q, true);
+  if (!NEW_YORK) return wayPiece(k, q, true);
   if (q.kind == 0) metroStation(k, q);
   if (q.kind == 1) metroTunnel2(k, q);
   if (q.kind == 2) metroTunnel1(k, q);
@@ -38833,6 +38875,16 @@ struct MetroNow {
   }
   std::vector<int> open;  // the stations close by where one can get down to the track
   bool near(vec3 p) const { return (!car.empty() || !gate.empty() || !open.empty()) && len(p - at) < 40; }
+  bool aboard(vec3 p) const {  // inside the car the player is in? Whatever it passes stays outside
+    if (ride < 0 || len(p - at) > 6) return false;
+    for (auto &c : car)
+      if (key(c.line, c.train, c.car) == ride) {
+        const Rolling &q = gMetro.line[c.line].car;
+        const vec3 l = c.P.in(p);
+        return fabsf(l.z) < q.in && fabsf(l.x) < q.L * .5f && l.y > q.floor - .6f && l.y < q.roof;
+      }
+    return false;
+  }
   bool collide(vec3 &p, float r, float step, float height, vec3 &n) const {
     bool hit = false;
     for (auto &c : car) {
@@ -38895,10 +38947,9 @@ struct MetroNow {
     if (ride < 0)
       for (int i : open) {  // on the track nobody gets into the tunnels
         const MetroStation &s = gMetro.stn[i];
-        const float cs = cosf(s.yaw), sn = sinf(s.yaw);
-        const vec3 d = p - vec3{s.x, s.y, s.z};
-        float u = d.x * cs + d.z * sn, v = d.z * cs - d.x * sn;
-        if (d.y > 1.5f || d.y < -3 || !s.onTrack(v, .3f) || fabsf(fabsf(u) - s.half) > 1.2f) continue;
+        const vec2 l = MetroMap::local(s, p.x, p.z);
+        const float u = l.x, v = l.y, a = s.yaw + s.bend * u, cs = cosf(a), sn = sinf(a), y = p.y - s.y;
+        if (y > 1.5f || y < -3 || !s.onTrack(v, .3f) || fabsf(fabsf(u) - s.half) > 1.2f) continue;
         const float to = clampf(u, -s.half + r, s.half - r);
         if (to == u) continue;
         const vec3 w{(to - u) * cs, 0, (to - u) * sn};
@@ -38928,7 +38979,7 @@ struct MetroNow {
     for (auto &c : car) {
       const Rolling &q = gMetro.line[c.line].car;
       const vec3 l = c.P.in({x, c.P.p.y + q.floor, z});
-      if (fabsf(l.x) > q.L * .5f + .15f || fabsf(l.z) > (c.open > 0 && l.z * c.side > 0 ? q.out + .12f : q.out)) continue;
+      if (fabsf(l.x) > q.L * .5f + .15f || fabsf(l.z) > (c.open > 0 && l.z * c.side > 0 ? q.out + (NEW_YORK ? .12f : .42f) : q.out)) continue;  // in a bend the platform keeps its distance
       float hs[3] = {q.floor, q.roof, q.roof};
       if (q.kind == CK_MI09) Decks::floors(l.x, c.tail ? -l.z : l.z, hs);
       for (float h : hs) {
@@ -39068,10 +39119,9 @@ struct MetroNow {
       to = p + vec3{0, 1.6f, 0};
       for (int i : open) {
         const MetroStation &s = gMetro.stn[i];
-        const vec3 d = p - vec3{s.x, s.y, s.z};
-        const float cs = cosf(s.yaw), sn = sinf(s.yaw), u = d.x * cs + d.z * sn, w = d.z * cs - d.x * sn;
-        if (fabsf(d.y) > 4 || fabsf(u) > s.half + 2 || !s.onTrack(w, 1)) continue;
-        const vec2 e = MetroMap::place(s, clampf(u, -s.half + 1.5f, s.half - 1.5f), s.ashore(w, 1.1f));
+        const vec2 q_ = MetroMap::local(s, p.x, p.z);
+        if (fabsf(p.y - s.y) > 4 || fabsf(q_.x) > s.half + 2 || !s.onTrack(q_.y, 1)) continue;
+        const vec2 e = MetroMap::place(s, clampf(q_.x, -s.half + 1.5f, s.half - 1.5f), s.ashore(q_.y, 1.1f));
         to = {e.x, s.y + .12f, e.y};
         return true;
       }
@@ -40826,6 +40876,8 @@ struct Tile {
   vec4 fountain{0, 0, 0, 0};
   float d = 0, sky = 1e9f, swap = -9;  // sky: from here to the nearest end of a tunnel, for what belongs to the metro
   bool going = false;  // swap: when its near and far looks last changed places; going: on the way back to the far one
+  int room = -1;       // in the metro of Paris: which one, 1000000 * RoomNode::Kind + its number
+  bool afoot() const { return kind == TK_METRO && room >= 0 && room / 1000000 != RoomNode::PLATFORM; }  // loaded by how far it is on foot
   float dist(vec3 p) const {
     float dx = std::max({x0 - p.x, 0.f, p.x - x1}), dz = std::max({z0 - p.z, 0.f, p.z - z1});
     return sqrtf(dx * dx + dz * dz);
@@ -40879,6 +40931,7 @@ struct World {
   std::vector<Emitter> emit;
   Slots sSol, sRail, sProp;
   std::vector<std::vector<int>> cell, rcell;
+  inline static const std::vector<int> none;  // for whoever sits in a train
   mutable std::vector<uint32_t> mark;
   mutable uint32_t stamp = 0;
   std::vector<std::unique_ptr<Tile>> tile;
@@ -40941,9 +40994,10 @@ struct World {
   Ground ground(float x, float z, float yMax, bool wheels = false) const {
     Ground g{terrainY(x, z), terrainN(x, z), city().surface(x, z), -1};
     const Ground land = g;
-    const bool dug = !wheels && gMetro.bits(x, z) && (yMax < g.y - .9f || gMetro.open(x, z));
+    const int below = wheels ? 0 : gMetro.bits(x, z);
+    const bool ride = !wheels && gTrains.aboard({x, yMax, z}), dug = ride || (below && (yMax < g.y - (below & 8 ? 0 : .9f) || gMetro.open(x, z)));  // a cutting begins shallow
     if (dug) g = {PIT, {0, 1, 0}, SF_CONCRETE, -1};
-    for (int i : cell[cz(z) * GX + cx(x)]) {
+    for (int i : ride ? none : cell[cz(z) * GX + cx(x)]) {
       const Solid &s = sol[i];
       float u, v;
       if (!s.local(x, z, u, v)) continue;
@@ -40955,7 +41009,7 @@ struct World {
         g.n = sl != 0 ? norm(vec3{-sl * s.cs, 1, -sl * s.sn}) : vec3{0, 1, 0};
       }
     }
-    if (dug && g.id < 0 && yMax > land.y - .9f) return land;  // the stairs are not loaded yet
+    if (dug && !ride && g.id < 0 && yMax > land.y - .9f) return land;  // the stairs are not loaded yet
     if (!wheels && gTrains.near({x, yMax, z}))
       if (const float y = gTrains.floor(x, z, yMax); y > g.y) g = {y, {0, 1, 0}, SF_WOOD, -1};
     if (!wheels && gTrams.near({x, yMax, z}))
@@ -40981,7 +41035,7 @@ struct World {
   bool collide(vec3 &p, float r, float step, float height, vec3 &nOut, int ignore = -1, int *who = nullptr) const {
     bool hit = false;
     nOut = {0, 0, 0};
-    for (int i : cell[cz(p.z) * GX + cx(p.x)]) {
+    for (int i : gTrains.aboard(p) ? none : cell[cz(p.z) * GX + cx(p.x)]) {
       const Solid &s = sol[i];
       if (i == ignore || s.y0 > p.y + height || cone(s)) continue;
       float u, v;
@@ -41144,7 +41198,9 @@ struct World {
   void metroTiles() {
     for (size_t i = 0; i < gMetro.part.size(); i++) {
       const MetroPart &p = gMetro.part[i];
-      addTile(p.kind == 6 || p.kind == 7 || p.kind == 9 || p.kind == 10 ? TK_RAIL : TK_METRO, (int)i, p.kind, p.x0, p.x1, p.z0, p.z1);
+      const int room = NEW_YORK ? -1 : p.kind >= 20 ? (p.kind == 20 ? RoomNode::HALL : p.kind == 21 ? RoomNode::WAY : RoomNode::MOUTH) * 1000000 + p.a : p.kind == 0 ? RoomNode::PLATFORM * 1000000 + p.a : -1;
+      addTile(p.kind == 6 || p.kind == 7 || p.kind == 9 || p.kind == 10 || p.kind == 22 || (p.kind == 0 && gMetro.stn[p.a].air) || (p.kind == 20 && ROOM_HALL[p.a].kind) || (p.kind == 21 && p.b) ? TK_RAIL : TK_METRO, (int)i, p.kind, p.x0, p.x1, p.z0, p.z1);
+      tile.back()->room = room;
       if (p.kind != 4)
         for (auto &q : gMetro.portal) tile.back()->sky = std::min(tile.back()->sky, tile.back()->dist(q.p));
     }
@@ -41516,6 +41572,7 @@ struct World {
     paintBikes();
     paintPlaces();
     if (gMetro.runs) MetroSigns::paint();
+    if (gMetro.runs && !NEW_YORK) RoomSigns::paint();
     if (NEW_YORK) AirSigns::paint();
     if (NEW_YORK) ParkSigns::paint();
     if (NEW_YORK) HillSigns::paint();
@@ -41556,6 +41613,8 @@ struct World {
     workers = std::max(2, std::min(6, (int)std::thread::hardware_concurrency() - 3));
     for (int i = 0; i < workers; i++) pool.emplace_back([this] { run(); });
   }
+  RoomGraph::Reach roomWalk;  // Paris: how far the rooms of the metro are on foot
+  RoomGraph::Sight roomSight;  // and which of them can be seen
   // Keeps the right tiles loaded around p; v lets it look ahead. Call once per frame. With block set it finishes everything in range before returning.
   void stream(vec3 p, vec3 v, bool block = false) {
     for (;;) {
@@ -41565,18 +41624,20 @@ struct World {
       vec3 q = p + v * 1.6f;
       // Under the street only the metro is needed, until a way out is near; up there only what one can see of it down its stairs, or soon will.
       const bool in = gMetro.under(p);
-      const float foot = std::min(gMetro.toMouth(p.x, p.z), gMetro.toMouth(q.x, q.z)), sky = std::min(gMetro.toSky(p.x, p.z), gMetro.toSky(q.x, q.z)), way = std::min(foot, std::max(0.f, sky - 130)),
-                  dug = in ? 140 : foot < 70 ? 60 : 0;
+      const float foot = std::min(gMetro.toMouth(p.x, p.z), gMetro.toMouth(q.x, q.z)), sky = std::min(gMetro.toSky(p), gMetro.toSky(q)), way = std::min(foot, std::max(0.f, sky - 130)),
+                  dug = in ? 140 : foot < 70 && NEW_YORK ? 60 : 0;
+      const bool deep = NEW_YORK || in || foot < 30;  // in Paris there are openings all over the town: tunnels and platforms wait until somebody is about to go down
       const bool lot = gPark.in(p) >= 0;
-      auto needs = [&](const Tile &t) { return t.kind == TK_GARAGE && t.b ? t.d < 60 && !in : t.kind == TK_METRO ? t.d < dug || (sky < 320 && t.sky < 90) : t.d < near_ && (!in || way < 90); };
-      auto must = [&](const Tile &t) { return t.d < 1 && (t.kind == TK_GARAGE && t.b ? lot : t.kind == TK_METRO ? in || foot < 2 : !in || foot < 10); };
+      if (!NEW_YORK) roomGraph().reach(p, in, 110, roomWalk);
+      auto needs = [&](const Tile &t) { return t.afoot() ? t.d < 75 : t.kind == TK_GARAGE && t.b ? t.d < 60 && !in : t.kind == TK_METRO ? t.d < dug || (sky < 320 && t.sky < 90) : t.d < near_ && (!in || way < 90); };
+      auto must = [&](const Tile &t) { return t.afoot() ? in && t.d < 3 : t.d < 1 && (t.kind == TK_GARAGE && t.b ? lot : t.kind == TK_METRO ? in || (NEW_YORK && foot < 2) : !in || foot < 10); };
       for (auto &t : tile) {
         if (t->kind == TK_WATER || t->kind == TK_SHELL) continue;
-        t->d = std::min(t->dist(p), t->dist(q));
+        t->d = t->afoot() ? roomWalk.of(t->room / 1000000, t->room % 1000000) : std::min(t->dist(p), t->dist(q));
         int s = t->state;
         if (s == Tile::QUEUED) busy++;
         if (s == Tile::LIVE) {
-          const bool out = !hold && (t->kind == TK_GARAGE && t->b ? t->d > 110 || in : t->kind == TK_METRO ? t->d > (in ? 190 : foot < 110 ? 90 : 0) && !(sky < 360 && t->sky < 90) : t->d > near_ + 80 || (in && way > 130));
+          const bool out = !hold && (t->afoot() ? t->d > 110 : t->kind == TK_GARAGE && t->b ? t->d > 110 || in : t->kind == TK_METRO ? t->d > (in ? 190 : foot < 110 ? 90 : 0) && !(sky < 360 && t->sky < 90) : t->d > near_ + 80 || (in && way > 130));
           if (out != t->going) {
             t->going = out;
             t->swap = gTime - std::max(0.f, SWAP - (gTime - t->swap));
@@ -41620,14 +41681,21 @@ struct World {
     R.glassy.clear();
     R.fades.clear();
     const bool in = gMetro.under(eye);
-    const float way = gMetro.toMouth(eye.x, eye.z), sky = gMetro.toSky(eye.x, eye.z), land = terrainY(eye.x, eye.z);
+    const float way = gMetro.toMouth(eye.x, eye.z), sky = gMetro.toSky(eye), land = terrainY(eye.x, eye.z);
     const MetroPortal *hole = in ? nullptr : gMetro.facing(eye, 300);  // the end of a tunnel he can look into
-    const bool far_ = in && way > 25 && sky > 150;  // no way out near: all there is to see is indoors, also where a tunnel climbs above the bed of the river
+    bool day = way <= 14, shut_ = false;  // may there be a way out in sight? In the rooms of Paris that is known
+    if (!NEW_YORK) {
+      roomGraph().sight(eye, in, roomSight);
+      if (in && roomSight.room) day = roomGraph().daylight(roomSight, eye, fwd), shut_ = !day && !roomSight.rails;
+    }
+    const bool slit = !NEW_YORK && in && day && roomSight.room;  // he sees the street through the stairs only
+    const bool far_ = in && way > 25 && sky > 150 && (NEW_YORK || !day);  // no way out near: all there is to see is indoors, also where a tunnel climbs above the bed of the river
     R.below = far_ ? 1 : in ? smooth(.3f, 3.5f, land - eye.y) * smooth(5, 50, sky) : 0;
-    R.deep = in && way > 14 && sky > 150 && eye.y < land - 1.5f;
+    R.deep = in && !day && (sky > 150 || shut_) && eye.y < land - 1.5f;
     R.under = {far_ ? 1.f : 0.f, in || way < 75 || hole ? 1.f : 0.f, gMetro.glow(eye), in && sky > 150 ? 0.f : 1.f};
     R.roofed = R.deep && (far_ || eye.y < land - 6);
     R.halls = in;
+    if (!NEW_YORK && in) gSight.look(eye);
     const int lot = gPark.in(eye);
     const float far_p = std::max(210.f, gfx.reach() + 60);  // how far things on the pavement show
     const bool shut = lot >= 0 && !gPark.sky(eye);  // in a car park, with no way out in sight
@@ -41648,7 +41716,7 @@ struct World {
     whole.assign((City::TX / 4) * ((City::TZ + 3) / 4), 0);
     if (!NEW_YORK && !R.deep)
       for (auto &t : tile)
-        if (t->kind == TK_SHELL && t->far.n) {
+        if (t->kind == TK_SHELL && t->far.n && (!slit || RoomGraph::shows(roomSight, t->x0, t->x1, t->z0, t->z1))) {
           const float d = t->dist(eye);
           if (const bool on = d > shell + (t->going ? -25 : 25); on != t->going) t->going = on, t->swap = d > shell * 2 || fresh ? -9 : gTime;
           const float k = sat((gTime - t->swap) / SWAP), w = whole[t->a] = t->going ? k : 1 - k;
@@ -41656,7 +41724,8 @@ struct World {
           if (w > 0 && w < 1) R.fades.push_back({&t->far, 1 - w, true});
         }
     for (auto &t : tile) {
-      if (t->kind == TK_SHELL) continue;
+      if (t->kind == TK_SHELL || (slit && t->room < 0 && t->kind != TK_METRO && !RoomGraph::shows(roomSight, t->x0, t->x1, t->z0, t->z1))) continue;
+      const bool lit = t->room >= 0 && roomSight.shines(t->room / 1000000, t->room % 1000000);  // a room of the metro of Paris: in sight, or beside one that is
       if (t->kind == TK_CITY) {
         const float w = whole[t->a / City::TX / 4 * (City::TX / 4) + t->a % City::TX / 4];
         if (w >= 1) continue;
@@ -41665,8 +41734,14 @@ struct World {
       // neither sees the other but through the stairs, and where a line comes out of the ground
       if (t->kind == TK_GARAGE) {
         if (in || (lot >= 0 ? t->a != lot || (t->b && !gPark.site[lot].round && abs(t->b - 1 - gPark.site[lot].floorAt(eye.y - 1)) > 1) : t->b > 1 || (t->b && ramp > 70))) continue;
-      } else if (t->kind == TK_METRO ? !in && (t->d > 60 || way > 75 || (t->b == 3 ? way > 5 : t->b != 4)) && !(hole && t->sky < 90 && t->dist(hole->p) < 90) : R.deep) continue;
-      if (t->state == Tile::LIVE) {
+      } else if (t->room >= 0 && (t->kind == TK_METRO || R.deep)) {
+        if (!lit && !roomSight.has(t->room / 1000000, t->room % 1000000)) continue;
+      } else if (!NEW_YORK && t->kind == TK_METRO && in && !roomSight.rails) continue;
+      else if (t->kind == TK_METRO ? !in && (t->d > 60 || way > 75 || (t->b == 3 ? way > 5 : t->b != 4)) && !(hole && t->sky < 90 && t->dist(hole->p) < 90) : R.deep) continue;
+      if (!NEW_YORK && in && t->kind == TK_METRO && !t->afoot() && t->a >= 0 && !gSight.sees(gMetro.part[t->a])) continue;
+      if (t->room >= 0 && (t->kind == TK_METRO || R.deep) && !roomSight.has(t->room / 1000000, t->room % 1000000))
+        ;  // only its lamps
+      else if (t->state == Tile::LIVE) {
         R.statics.push_back(&t->mesh);
         if (float k = (gTime - t->swap) / SWAP; k < 1 && t->far.n) {
           k = t->going ? 1 - sat(k) : sat(k);
@@ -41682,7 +41757,13 @@ struct World {
           if (const float k = lot >= 0 ? smooth(5.2f, 3.6f, fabsf(l.p.y - eye.y)) : gEnv.lamps() ? smooth(40, 25, ramp) : smooth(9, 5, ramp); k > 0 && len(l.p - eye) < l.r + 80) R.light(l.p, l.c * k, l.r, l.d, l.cone);
         continue;
       }
-      if (t->kind == TK_METRO) {  // by day a single lamp makes the whole street cost more, so they wait until he goes down
+      if (t->kind == TK_RAIL && t->b == 22)  // the lamp over an opening burns with the street lamps, those down its stairs always
+        for (auto &l : t->lights)
+          if (l.p.y > terrainY(l.p.x, l.p.z) + .5f) {
+            if (gEnv.lamps() && len(l.p - eye) < l.r + 160) R.light(l.p, l.c * (gEnv.night() * .5f), l.r, l.d, l.cone);
+          } else if (const float k = in ? 1.f : gEnv.lamps() ? smooth(15, 8, len(l.p - eye) - l.r) : smooth(5, 1.5f, way); lit && k > 0) R.light(l.p, l.c * k, l.r, l.d, l.cone);
+      if (t->kind == TK_RAIL && t->b == 22) continue;
+      if (t->kind == TK_METRO || (t->room >= 0 && lit)) {  // by day a single lamp makes the whole street cost more, so they wait until he goes down
         for (auto &l : t->lights)
           if (const float k = in || (hole && len(hole->p - eye) < 50) ? 1.f : gEnv.lamps() ? smooth(15, 8, len(l.p - eye) - l.r) : smooth(5, 1.5f, way); k > 0 && len(l.p - eye) < l.r + 90) R.light(l.p, l.c * k, l.r, l.d, l.cone);
         continue;
@@ -66466,6 +66547,7 @@ struct WalkNet {
     return true;
   }
   void build();  // Paris, see paris/walk.inc
+  void aroundOpenings();  // the same
   // Crosswalks: from every corner straight ahead to the nearest corner on the far side of the road.
   void crossings() {
     const vec3 D[4] = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -72801,6 +72883,7 @@ struct Player {
       o.land.y = floorAt(o.land, top + .15f);
       if (!roomAt(o.land, car) || o.land.y < top - .3f) return false;
     }
+    if (!NEW_YORK && (gMetro.bits(hero.p.x, hero.p.z) & 1) && gMetro.under(hero.p) && !gMetro.under(o.land)) return false;  // on the stairs to the metro nobody pulls himself up on the edge of the street over his head
     return true;
   }
   // Up to TALL he gets his hands on the edge straight away; higher things are scrambled up first. Returns how far the pull over the edge is, and in k the
@@ -77482,7 +77565,8 @@ struct MetroArt {
     return *t;
   }
   GpuMesh gate[2], gatePane[2];
-  std::vector<std::pair<float, GpuMesh>> steps;  // the steps of an escalator, per length
+  std::vector<std::pair<vec2, GpuMesh>> steps;  // the steps of an escalator, per length and rise
+  std::vector<int> stepsOf;                      // per escalator
   void init() {
     auto make = [](GpuMesh &o, const std::function<void(MB &, MB &)> &f, GpuMesh *p) {
       Mesh a, b;
@@ -77493,11 +77577,13 @@ struct MetroArt {
     };
     for (auto &e : gMetro.moving) {
       const float L = e.run(), T = Escalator::TREAD, up = (e.b.y - e.a.y) / L;
-      bool have = false;
-      for (auto &q : steps) have |= fabsf(q.first - L) < .01f;
-      if (have) continue;
+      int have = -1;
+      for (size_t i = 0; i < steps.size(); i++)
+        if (fabsf(steps[i].first.x - L) < .01f && fabsf(steps[i].first.y - (e.b.y - e.a.y)) < .01f) have = (int)i;
+      stepsOf.push_back(have < 0 ? (int)steps.size() : have);
+      if (have >= 0) continue;
       steps.emplace_back();
-      steps.back().first = L;
+      steps.back().first = {L, e.b.y - e.a.y};
       make(steps.back().second, [&](MB &m, MB &) {
         const Finish top = S(0x8d9296, M_METAL, .4f, 0, .7f), face = S(0x4a4e52, M_METAL, .5f, 0, .6f), line_ = S(0xe8c020, M_PLAIN, .5f);
         const float w = Escalator::HALF - .01f;
@@ -77516,7 +77602,7 @@ struct MetroArt {
     if (!gMetro.runs) return;
     const vec3 eye = v.eye;
     const bool in = gMetro.under(eye);
-    const float sky = gMetro.toSky(eye.x, eye.z);
+    const float sky = gMetro.toSky(eye);
     static int turn = 0;
     if (turn++ % 60 == 0)  // the trains of the lines round here, before one of them is in sight
       for (auto &q : gMetro.stn)
@@ -77528,15 +77614,19 @@ struct MetroArt {
     MetroNow::around(s.metro, eye, in && sky > 200 ? 170 : 1300, car, !in);
     if (!in || sky <= 200)  // of what passes below nothing can be seen from the street, but for the ends of the tunnels
       car.erase(std::remove_if(car.begin(), car.end(), [&](const MetroNow::Car &c) { return gMetro.under(c.P.p + vec3{0, 1, 0}) && !(in ? len(c.P.p - eye) < 170 : hole && len(c.P.p - hole->p) < 90); }), car.end());
+    if (!NEW_YORK && in) {  // of the other lines at the same place nothing is in sight
+      gSight.look(eye);
+      car.erase(std::remove_if(car.begin(), car.end(), [&](const MetroNow::Car &c) { const float a = gMetro.line[c.line].at(c.train, s.metro).s; return !gSight.sees(c.line, a, a, -1, -1); }), car.end());
+    }
     MetroNow::gatesAround(s.metro, eye, 60, gates);
     if (in)
-      for (auto &e : gMetro.moving) {
+      for (size_t i = 0; i < stepsOf.size(); i++) {
+        const Escalator &e = gMetro.moving[i];
         const vec3 h = flat(e.b - e.a) / e.run();
         const float t = clampf(dot(flat(eye - e.a), h), 0, e.run());
         if (len(eye - lerp(e.a, e.b, t / e.run())) > 60) continue;
         const float T = Escalator::TREAD, p = (float)fmod(s.metro * Escalator::V * e.dir, (double)T), q = p < 0 ? p + T : p;
-        for (auto &m : steps)
-          if (fabsf(m.first - e.run()) < .01f) R.inst(&m.second, mAt(e.a, e.yaw()) * mTrans({q, q * (e.b.y - e.a.y) / e.run(), 0}));
+        R.inst(&steps[stepsOf[i]].second, mAt(e.a, e.yaw()) * mTrans({q, q * (e.b.y - e.a.y) / e.run(), 0}));
       }
     static const mat4 half = mQuat(qaxis({0, 1, 0}, PI));
     auto put = [](const GpuMesh &m, const mat4 &X) {
@@ -77643,14 +77733,14 @@ struct MetroArt {
         }
       }
     }
-    boards(b, s, eye);
+    boards(b, s, eye, in);
   }
   // The minutes until the next two trains, on the boards over the platforms.
-  static void boards(MB &b, const Snap &s, vec3 eye) {
+  static void boards(MB &b, const Snap &s, vec3 eye, bool in) {
     for (auto &l : gMetro.line)
       for (int j = 0; j < (int)l.stop.size() && l.trains; j++) {
         const MetroStation &q = gMetro.stn[l.stop[j].station];
-        if (len(vec3{q.x, q.y, q.z} - eye) > 70) continue;
+        if (len(vec3{q.x, q.y, q.z} - eye) > 70 || (!NEW_YORK && in && !gSight.sees(q.line, l.stop[j].s, l.stop[j].s, -1, -1))) continue;
         float best = 1e9f, next = 1e9f;
         for (int k = 0; k < l.trains; k++) {
           double u = fmod(s.metro + l.round * k / l.trains, l.round), w = l.stop[j].came - u;
@@ -77660,9 +77750,10 @@ struct MetroArt {
           else
             next = std::min(next, (float)w);
         }
-        const float v = l.plat(l.stop[j], q.rer() ? 2.28f : 1.7f);
+        const float v = l.plat(l.stop[j], l.wide() ? 2.28f : 1.7f);
         for (float u : {-9.f, 9.f}) {
-          const mat4 X = mAt({q.x, q.y, q.z}, q.yaw) * mTrans({u, 3.0f, v});
+          const vec2 at = MetroMap::place(q, u, v);
+          const mat4 X = mAt({at.x, q.y + 3, at.y}, q.yaw + q.bend * u);
           for (float g : {-1.f, 1.f}) {
             auto pic = [&](float r, float y, float ww, float h, vec4 uv, float em, float out = .064f) {
               const vec3 rt = vec3{0, 0, -g}, c = vec3{g * out, y, 0} + rt * r;
@@ -77684,7 +77775,7 @@ struct MetroArt {
           m.X = X;
           m.st = S(0x2a2c30, M_METAL, .4f);
           m.box({0, 0, 0}, {.050f, .27f, .72f});
-          for (float g : {-.5f, .5f}) m.cyl({0, .25f, g}, {0, q.rer() ? 2.4f : q.look == LK_OPEN ? 1.0f : q.outside() ? 1.6f : 1.9f, g}, .014f, .014f, 5, false);
+          for (float g : {-.5f, .5f}) m.cyl({0, .25f, g}, {0, l.wide() ? 2.4f : q.look == LK_OPEN ? 1.0f : q.air ? .8f : q.outside() ? 1.6f : 1.9f, g}, .014f, .014f, 5, false);
         }
       }
   }
@@ -78590,6 +78681,7 @@ static void liftGuide() {
   said = k;
   gDash.hint("Cable line C1 to " + std::string(gLift.stop[z.way ? 0 : (int)gLift.stop.size() - 1].name) + ". Next stop " + gLift.stop[next.stop].name, 6);
 }
+#include "paris/metro_folk.inc"
 // Whoever plays in the ticket hall nearby.
 static void hallSounds() {
   static double was = 0;
@@ -78597,6 +78689,11 @@ static void hallSounds() {
   const bool beat = floor(now / 6) != floor(was / 6) && fabs(now - was) < 1;
   was = now;
   if (!beat || !gMetro.under(hero.p) || (gEnv.hour > .5f && gEnv.hour < 5.5f)) return;
+  if (!NEW_YORK)
+    for (auto &r : W.roomWalk.room)
+      if (r.second < 45 && r.first < 1000000) hallFolk(r.first, 0, [&](vec3 p, float, int, float, int what) {
+        if (what == 'k') noiseAt(SX_KEYS, p + vec3{0, 1, 0}, .8f);
+      });
   for (auto &s : gMetro.stn)
     for (int e = 0; e < 2; e++) {
       if (!hallMusic(s, e)) continue;
@@ -78698,6 +78795,10 @@ static void changeGuide() {
   if (hero.p.y > s.y + .5f || gDash.tipT > 0) return;
   told = i;
   calm = 0;
+  if (!NEW_YORK) {
+    if (const std::string c = gMetro.changes(i); !c.empty()) gDash.hint("Change here for " + c + ": follow the signs with the numbers", 9);
+    return;
+  }
   for (int e = 0; e < 2; e++)
     if (!gMetro.links(i, e).empty())
       gDash.hint("To " + gMetro.changes(i) + ": follow the coloured lines on the floor to the " + (fabsf(cosf(s.yaw)) > .5f ? e ? "west" : "east" : e ? "north" : "south") + " end of the platform", 9);
@@ -78840,8 +78941,37 @@ struct Riders {
   int frame = 0;
   static constexpr float EARLY = 235, AFTER = 195;
 
+  // In Paris: from the far end of one of the ways that lead to that platform, on foot along it.
+  static void wayDown(const MetroStation &s, float p, uint32_t h, Road &o) {
+    const auto &doors = hallDoors((int)(&s - gMetro.stn.data()));
+    std::vector<const HallDoor *> in;
+    for (auto &d : doors)
+      if (ROOM_WAY[d.way].kind == ROOM_STAIR && !(ROOM_WAY[d.way].flags & 4) && (s.form || (d.v0 + d.v1) * p > 0) && (in.empty() || in.back()->way != d.way)) in.push_back(&d);
+    if (in.empty()) return;
+    const RoomWayRow &w = ROOM_WAY[in[h % in.size()]->way];
+    const RoomNode n = RoomNode::of(w.b);
+    const bool back = n.kind == RoomNode::PLATFORM && &gMetro.stn[n.i] == &s;  // it is laid the other way round
+    const int m = w.p1 - w.p0;
+    const float off = (part(mix(h, 5, 5)) - .5f) * 2 * (w.hw - .5f);
+    auto pt = [&](int i) { const RoomPoint &q = ROOM_PT[back ? w.p0 + i : w.p1 - 1 - i]; return vec3{q.x, q.y, q.z}; };
+    for (int i = 0; i < m; i++) {
+      const vec3 q = pt(i), a = i ? flat(q - pt(i - 1)) : flat(pt(1) - q), b = i + 1 < m ? flat(pt(i + 1) - q) : a, d = norm(norm(a) + norm(b) + vec3{.001f, 0, 0});
+      o.to(q + vec3{-d.z, 0, d.x} * off, i && fabsf(q.y - pt(i - 1).y) > .3f ? 1 : 0);
+    }
+    const vec2 e = MetroMap::local(s, o.p.back().x, o.p.back().z), g = MetroMap::place(s, clampf(e.x, -s.half + 1.8f, s.half - 1.8f), s.ashore(p, 1.9f));
+    o.to({g.x, s.y, g.y});
+  }
+  // On along a platform to a place of it, u0 and u1 in the frame of the station and v from its axis; in a bend by steps.
+  static void stroll(const MetroStation &s, float u0, float u1, float v, Road &o) {
+    const int n = s.bend == 0 ? 1 : std::max(1, (int)ceilf(fabsf(u1 - u0) / 8));
+    for (int i = 1; i <= n; i++) {
+      const vec2 q = MetroMap::place(s, lerp(u0, u1, (float)i / n), v);
+      o.to({q.x, s.y, q.y});
+    }
+  }
   // Down from the street to a platform (side p, 1 right), by one of the ways in.
   static void wayIn(const MetroStation &s, float p, uint32_t h, Road &o, bool down) {
+    if (!NEW_YORK) return roomRoad((int)(&s - gMetro.stn.data()), p > 0 ? 1 : -1, h, o, down);
     if (s.look == LK_OPEN) {  // along the street, over the square and through an open bay; to the far side by the footbridge
       static const float bay[] = {-27.1f, -3.9f, 3.9f, 27.1f};
       const float a = part(mix(h, 5, 5)) - .5f, b = part(mix(h, 6, 7)) - .5f, c = (p > 0 ? bay[h % 4] : bay[0]) + (h >> 4 & 1 ? .97f : -.97f), y = s.y;
@@ -78863,6 +78993,7 @@ struct Riders {
       }
       return go(-s.half + 1.5f, -4.9f, y);
     }
+    if (!NEW_YORK) return wayDown(s, p, h, o);
     std::vector<std::pair<int, int>> in;
     for (int e = 0; e < 2; e++)
       for (int w : {1, -1})
@@ -78897,7 +79028,7 @@ struct Riders {
     const int i = here.nth;
     const float dir = here.v < 0 ? -1.f : 1.f, side = (float)here.side;
     const MetroStation &s = gMetro.stn[here.station];
-    const float edge = l.rim(), F = l.car.floor;
+    const float edge = l.rim(here), F = l.car.floor;
     for (int c = 0; c < l.car.cars; c++) {
       const bool tail = c == l.car.cars - 1;
       const float f = tail ? -1.f : 1.f;
@@ -78923,10 +79054,10 @@ struct Riders {
         wayIn(s, dir, mix(was, 2, 2), r, false);
         if (r.p.empty()) continue;
         r = turned(r);
-        const vec2 along = MetroMap::place(s, 0, l.plat(here, 2.1f + .6f * part(mix(was, 3, 3))));
-        const vec3 e = P.at({x + lat, F, 0}), ax{cosf(s.yaw), 0, sinf(s.yaw)};
-        const float u = dot(e - vec3{s.x, 0, s.z}, ax);
-        w.a.to(vec3{along.x, s.y, along.y} + ax * (u + (dot(r.p[0] - vec3{s.x, 0, s.z}, ax) > u ? 1.2f : -1.2f)));
+        const vec3 e = P.at({x + lat, F, 0});
+        const float u = MetroMap::local(s, e.x, e.z).x, v_ = l.plat(here, 2.1f + .6f * part(mix(was, 3, 3))), far_ = MetroMap::local(s, r.p[0].x, r.p[0].z).x, u1 = u + (far_ > u ? 1.2f : -1.2f);
+        stroll(s, u1, u1, v_, w.a);
+        if (s.bend != 0) stroll(s, u1, far_, v_, w.a);
         for (size_t n = 0; n < r.p.size(); n++) w.a.to(r.p[n], r.k[n]);
         v.who.push_back(std::move(w));
       }
@@ -78941,10 +79072,9 @@ struct Riders {
         w.a.pace = w.b.pace = 1.25f + .3f * part(mix(h, 1, 1));
         wayIn(s, dir, mix(h, 2, 2), w.a, true);
         if (w.a.p.empty()) continue;
-        const vec3 to = P.at(spot), ax{cosf(s.yaw), 0, sinf(s.yaw)};
-        const vec2 along = MetroMap::place(s, 0, l.plat(here, 2.3f + .5f * off));
-        const float u = dot(to - vec3{s.x, 0, s.z}, ax);
-        w.a.to(vec3{along.x, s.y, along.y} + ax * (u + (dot(w.a.p.back() - vec3{s.x, 0, s.z}, ax) > u ? .9f : -.9f)));
+        const vec3 to = P.at(spot);
+        const float u = MetroMap::local(s, to.x, to.z).x, v_ = l.plat(here, 2.3f + .5f * off), far_ = MetroMap::local(s, w.a.p.back().x, w.a.p.back().z).x, u1 = u + (far_ > u ? .9f : -.9f);
+        stroll(s, s.bend != 0 ? far_ : u1, u1, v_, w.a);
         w.a.to(to);
         w.go = std::min(13.4f, std::min(8.f, 3.2f + .75f * out[d]) + .8f * n);
         w.from = -4 - 58 * part(mix(h, 6, 6)) - w.a.time();
@@ -78993,6 +79123,8 @@ struct Riders {
       }
     frame++;
     body.clear();
+    const float foot = in ? 0 : gMetro.toMouth(eye.x, eye.z);
+    if (!NEW_YORK) roomGraph().sight(eye, in, W.roomSight);
     const bool late = s.hour > .5f && s.hour < 5.5f;
     auto person = [&](uint32_t h, bool sits) {
       Body o;
@@ -79005,6 +79137,8 @@ struct Riders {
       const float L = len(flat(e));
       o.d = len(e);
       if (o.d > 62 || fabsf(e.y) > 3.4f + .62f * L) return;
+      if (!NEW_YORK && gMetro.under(o.n.p))  // in a room that is out of sight
+        if (const auto h = roomGraph().find(o.n.p); h.kind >= 0 && !W.roomSight.has(h.kind, h.i)) return;
       if (L < .75f && e.y < .2f && e.y > -2.1f) return;  // not through the camera
       if (walks)  // they step round the player
         if (const vec3 g = o.n.p - s.pos; fabsf(g.y) < 1.2f)
@@ -79031,11 +79165,14 @@ struct Riders {
       }
       put(o, false);
     };
+    if (!NEW_YORK && in) gSight.look(eye);
+    auto hidden = [&](int line, float at) { return !NEW_YORK && in && gSight.hall && !gSight.sees(line, at, at, -1, -1); };  // from one platform nobody sees those of other lines
     // in the trains
     static std::vector<MetroNow::Car> car;
     MetroNow::around(s.metro, eye, 46, car, !in && s.ride < 0);
     for (auto &c : car) {
       if (!in && gMetro.under(c.P.p + vec3{0, 1, 0})) continue;
+      if (hidden(c.line, gMetro.line[c.line].at(c.train, s.metro).s)) continue;
       const MetroLine &l = gMetro.line[c.line];
       const int n = (int)l.stop.size(), j = (l.at(c.train, s.metro).next + n - 1) % n;
       const MetroStop &q = l.stop[j];
@@ -79055,7 +79192,7 @@ struct Riders {
       const int n = l.trains ? (int)l.stop.size() : 0;
       for (int j = 0; j < n; j++) {
         const MetroStation &q = gMetro.stn[l.stop[j].station];
-        if (len(vec2{q.x - eye.x, q.z - eye.z}) > q.half + 110 || eye.y < q.y - 6 || eye.y > q.land + 8 || (!in && !q.outside())) continue;
+        if (len(vec2{q.x - eye.x, q.z - eye.z}) > q.half + (NEW_YORK ? 110 : 230) || eye.y < q.y - 6 || eye.y > q.land + (NEW_YORK ? 8 : 30) || (!in && !q.outside() && (NEW_YORK || foot > 45)) || (NEW_YORK && hidden(i, l.stop[j].s))) continue;
         for (int k = 0; k < l.trains; k++) {
           const double off = s.metro + l.round * k / l.trains, lap = floor((off - l.stop[j].came) / l.round + .5);
           const float w = (float)(off - l.stop[j].came - lap * l.round);
@@ -79116,7 +79253,19 @@ struct Riders {
       }
     }
     // in the halls: who sells there, who looks at what there is, and who makes music
-    if (in)
+    if (!NEW_YORK && (in || foot < 45))
+      for (int i : W.roomSight.seen) {
+        if (i >= 1000000) break;
+        hallFolk(i, s.metro, [&](vec3 p, float yaw, int hold, float phone, int what) {
+          const uint32_t h = mix(i * 16 + 900001, what & 255, what >> 8);
+          if (late && what != 'o') return;
+          Body o = person(h, false);
+          o.n.p = p, o.n.yaw = yaw, o.n.speed = 0, o.n.hold = hold, o.n.phone = phone;
+          if (!hold) o.n.gaze = .7f * sinf((float)fmod(s.metro, 6283.) * (.21f + .1f * part(mix(h, 8, 8))) + o.n.id);
+          put(o, false);
+        });
+      }
+    if (in && NEW_YORK)
       for (auto &q : gMetro.stn) {
         if (!gMetro.line[q.line].trains || len(vec2{q.x - eye.x, q.z - eye.z}) > 170 || fabsf(q.land + Dug::HALL - eye.y) > 9) continue;
         const float H = q.land + Dug::HALL;
@@ -83055,7 +83204,7 @@ static const std::vector<std::vector<ParisBay>> &parisBays() {
           if (s > b - 2.4f) break;
           vec2 d;
           const vec2 c = q.at(s, &d), p = c + vec2{-d.y, d.x} * (g * (q.hw - 1.08f));
-          if ((w && s > w->s0 - 4 && s < w->s1 + 4) || P.zone(p.x, p.y) != Paris::ROAD || P.byMouth(p, ParisBay::L * .5f + 2.6f) || keepClear(p)) continue;  // the way into a street for walkers stays open
+          if ((w && s > w->s0 - 4 && s < w->s1 + 4) || P.zone(p.x, p.y) != Paris::ROAD || P.byMouth(p, ParisBay::L * .5f + 2.6f) || keepClear(p) || openingBy(p, 1.6f) >= 0) continue;  // the way into a street for walkers stays open
           bool room = true;
           for (int k = 0; k < 4; k++) {
             const vec2 e = p + d * (k & 1 ? 2.3f : -2.3f) + vec2{-d.y, d.x} * (k & 2 ? .85f : -.85f);
@@ -91539,7 +91688,7 @@ struct Hud {
                           hero.stars() > 0 && s.mode == PM_CAR && wantT > 14,
                           foot && gun(),
                           wallT > .5f,
-                          foot && modeT > 7 && player.nearVeh < 0,
+                          foot && modeT > 7 && player.nearVeh < 0 && !gMetro.under(hero.p),
                           !heard.empty() && modeT > 7,
                           s.mode == PM_BIKE && modeT > 16,
                           s.mode == PM_BOARD && hint > 3 && modeT > 9,

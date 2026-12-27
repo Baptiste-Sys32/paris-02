@@ -198,6 +198,7 @@ Plants::Plants() {
       vec2 p = f[k][i].p, g, u;
       float y;
       if (!settle(p, BACK[k], ROOM[k], y)) return;
+      if (openingBy(p, k == 3 ? 1.7f : k == 4 ? 2.6f : k == 5 ? 2.2f : 1.f) >= 0) return;  // the stairs to the metro are there now
       q.kind = KIND[k], q.p = {p.x, y, p.y};
       const bool by = kerb.near(p, 12, g, &u);
       q.yaw = by && len(g - p) > .02f ? atan2f(g.y - p.y, g.x - p.x) : (i * 37 % 100) * .0628f;
@@ -228,7 +229,7 @@ Plants::Plants() {
     vec2 p = w.p;
     float y, room = 9;
     const int k = std::min(w.a, TREE_KINDS - 1);
-    if (!settle(p, .95f, 1.5f, y, &room)) return;
+    if (!settle(p, .95f, 1.5f, y, &room) || openingBy(p, .8f) >= 0) return;
     // pruned back where a house stands close: narrower first, then lower
     const float full = (4 + w.b * 3) * (.92f + (h >> 8 & 255) / 255.f * .16f), ask = full * wideOf(k), wide = std::min(ask, std::max(room + .45f, ask * .5f)), hi = full * lerp(.72f, 1.f, wide / ask);
     q.p = {p.x, y, p.y}, q.tall = hi, q.wide = wide, q.turn = (h >> 16 & 255) * .02454f, q.kind = (uint8_t)k;

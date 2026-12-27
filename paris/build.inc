@@ -86,7 +86,7 @@ struct CityKit {
       }
     }
   }
-  void without(const Shape &s, size_t from, float lift) {  // the same, but not over the stairs that lead below the street
+  void without(const Shape &s, size_t from, float lift, bool within = true) {  // the same, but not over the stairs that lead below the street
     for (size_t i = from; i < dug.size(); i++) {
       const StairMouth &q = gMetro.mouth[dug[i]];
       const vec2 c{(q.x0 + q.x1) * .5f, (q.z0 + q.z1) * .5f};
@@ -97,12 +97,12 @@ struct CityKit {
         const float d = dot(n, c) + (k & 1 ? hz : hx);
         Shape o, in;
         clip(rest, n.x, n.y, d, o), clip(rest, -n.x, -n.y, -d, in);
-        if (o.n > 2) without(o, i + 1, lift);
+        if (o.n > 2) without(o, i + 1, lift, within);
         rest = in;
       }
       return;
     }
-    drape(s, lift, true);
+    drape(s, lift, within);
   }
   void quadOn(vec2 a, vec2 b, vec2 c, vec2 d, float lift) {
     Shape s;
@@ -126,6 +126,15 @@ struct CityKit {
     const float sub = nr ? 1.6f : look == FAR ? 3.2f : 6.4f, base = nr ? STEP : look == FAR ? STEP * 2 : STEP * 4, tol = look == FAR ? .07f : .3f;
     m.st = nr ? asphalt() : S(0x808080, M_PLAN, .92f);
     auto patch = [&](float xs, float zs, float w) {
+      for (int i : dug) {  // an opening of the metro in it: then the road is laid round that
+        const StairMouth &q = gMetro.mouth[i];
+        const float R = (q.x1 - q.x0 + q.z1 - q.z0) * .5f, x = (q.x0 + q.x1) * .5f, z_ = (q.z0 + q.z1) * .5f;
+        if (x + R < xs || x - R > xs + w || z_ + R < zs || z_ - R > zs + w) continue;
+        Shape s;
+        s.put({xs, zs}), s.put({xs + w, zs}), s.put({xs + w, zs + w}), s.put({xs, zs + w});
+        without(s, 0, 0);
+        return;
+      }
       const vec2 c[4] = {{xs, zs}, {xs, zs + w}, {xs + w, zs + w}, {xs + w, zs}};
       uint32_t v0 = 0;
       for (int i = 0; i < 4; i++) {
@@ -288,12 +297,15 @@ struct CityKit {
       for (size_t i = 1; i < f.size(); i++) {
         if (f[i] - f[i - 1] < 1e-4f) continue;
         const vec2 a = e.a + d * f[i - 1], b = e.a + d * f[i];
+        if (!dug.empty() && openingBy((a + b) * .5f, -.1f) >= 0) continue;
         m.st = granite(.95f);
         m.quad(on(b, -.08f), on(a, -.08f), on(a, CURB + .004f), on(b, CURB + .004f));
         m.quad(on(b, CURB + .012f), on(a, CURB + .012f), on(a + in * .26f, CURB + .012f), on(b + in * .26f, CURB + .012f));
         if (C.outer[e.pad]) {  // the pavement in front of the open land
           m.st = flags();
-          quadOn(b + in * .26f, a + in * .26f, a + in * 2.8f, b + in * 2.8f, CURB + .012f);
+          Shape s;
+          s.put(b + in * .26f), s.put(a + in * .26f), s.put(a + in * 2.8f), s.put(b + in * 2.8f);
+          without(s, 0, CURB + .012f, false);
         }
         if (i + 1 == f.size()) run.push_back(on(b, CURB));
       }
@@ -1021,7 +1033,7 @@ struct CityKit {
             m.quad(up(p, l), up(s, l), up(s, ts), up(p, tp));
           }
         }
-        if (nr) solids(c[i - 1], c[i], h.y0 - 1.5f, std::max(top[i - 1], top[i]) + parapet);
+        if (nr) solids(c[i - 1], c[i], h.y0 - (!NEW_YORK && roomGraph().below({c[i - 1].out, c[i].out, c[i - 1].in, c[i].in}) ? .15f : 1.5f), std::max(top[i - 1], top[i]) + parapet);
       }
     }
     // the walls at its two ends, where they rise over the neighbour
@@ -1837,7 +1849,7 @@ struct CityKit {
       const vec2 c = q.at(s, &d), nn{-d.y, d.x}, p = c + nn * (g * (q.hw + in));
       if (!mine(p)) return;
       const bool deck = over(s);
-      if (!deck && P.byMouth(p, 3.2f)) return;  // clear of a street for walkers
+      if (!deck && (P.byMouth(p, 3.2f) || openingBy(p, .7f) >= 0)) return;  // clear of a street for walkers, and of the stairs to the metro
       if (!deck && (P.zone(p.x, p.y) < 0 || P.zone(p.x + nn.x * g * .5f, p.y + nn.y * g * .5f) < 0)) return;
       if (deck && onRoad(*b, p)) return;
       const vec2 o = nn * -g;
@@ -1856,8 +1868,8 @@ struct CityKit {
       for (int w = 0; w < (wide ? 2 : 1); w++) {
         const float g = (j + w) & 1 ? 1.f : -1.f;
         float to = s;
-        for (float o : {0.f, 1.7f, -1.7f, 3.f})
-          if (to = s + o; !plants().treeBy(spot(to, g, .55f), 1.2f) && !plants().itemBy(spot(to, g, .55f), 1.1f) && !plants().cabinBy(spot(to, g, .55f), .3f)) break;
+        for (float o : {0.f, 1.7f, -1.7f, 3.f, -3.f, 5.f})
+          if (to = s + o; !plants().treeBy(spot(to, g, .55f), 1.2f) && !plants().itemBy(spot(to, g, .55f), 1.1f) && !plants().cabinBy(spot(to, g, .55f), .3f) && openingBy(spot(to, g, .55f), .7f) < 0) break;
         put(lamp, to, g, .55f, 0);
       }
     furnish(i, a, e, over);
@@ -1872,7 +1884,7 @@ struct CityKit {
     auto put = [&](int kind, float s, float g, float in, float yaw, float room) {
       vec2 d;
       const vec2 c = q.at(s, &d), nn = vec2{-d.y, d.x} * g, p = c + nn * (q.hw + in);
-      if (!mine(p) || over(s) || keepClear(p) || P.byMouth(p, 3.4f) || P.zone(p.x, p.y) < 0 || P.zone(p.x + nn.x * room, p.y + nn.y * room) < 0) return;
+      if (!mine(p) || over(s) || keepClear(p) || P.byMouth(p, 3.4f) || openingBy(p, 1.0f) >= 0 || P.zone(p.x, p.y) < 0 || P.zone(p.x + nn.x * room, p.y + nn.y * room) < 0) return;
       const Plants &T = plants();
       if (T.treeBy(p, 1.2f) || T.itemBy(p, 1.6f) || T.cabinBy(p, kind == PR_WHEELIE || kind == PR_BOLLARDS ? 1.6f : .8f)) return;
       const int g_ = C.soilAt(p.x, p.y);
@@ -2149,7 +2161,7 @@ struct CityKit {
       if (const vec2 p = P.node[j].p; P.node[j].signal && p.x > x0 - 60 && p.x < x1 + 60 && p.y > z0 - 60 && p.y < z1 + 60) {
         gMap.posts(j, posts);
         for (auto &q : posts)
-          if (mine({q.p.x, q.p.z})) k.prop(q.way == 2 ? PR_WALKPOLE : q.way > 0 ? PR_SIGNAL : q.way < 0 ? PR_SIGNAL_B : PR_SIGPOLE, q.p, q.yaw);
+          if (mine({q.p.x, q.p.z}) && openingBy({q.p.x, q.p.z}, .2f) < 0) k.prop(q.way == 2 ? PR_WALKPOLE : q.way > 0 ? PR_SIGNAL : q.way < 0 ? PR_SIGNAL_B : PR_SIGPOLE, q.p, q.yaw);
       }
   }
 };

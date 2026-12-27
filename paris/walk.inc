@@ -213,6 +213,7 @@ inline void WalkNet::build() {
   for (auto &e : ends)
     if (node[e.first].out.size() < 2)
       if (const int a = meet(e.second, 14); a >= 0 && a != e.first && !blocked(e.second, {node[a].p.x, node[a].p.z})) join(e.first, a, PATH, -.6f, .6f);
+  aroundOpenings();
   cell.assign((size_t)CX * CZ, {});
   for (int i = 0; i < (int)link.size(); i++)
     if (link[i].rev > i) {
@@ -225,4 +226,130 @@ inline void WalkNet::build() {
         if (s >= l.len) break;
       }
     }
+}
+// The stairs to the metro take up part of a pavement: whoever would walk over them passes beside them, on the side that has more room.
+inline void WalkNet::aroundOpenings() {
+  const Paris &P = paris();
+  const RoomGraph &G = roomGraph();
+  auto on = [&](vec2 p) { return vec3{p.x, P.land(p.x, p.y) + CURB, p.y}; };
+  std::map<int, std::vector<int>> by;             // the links by squares of CELL metres
+  auto file = [&](int i) {
+    const Link &l = link[i];
+    int last = -1;
+    for (float s = 0;; s += 10) {
+      const int c = cellOf(l.p + l.d * std::min(s, l.len));
+      if (c != last) by[c].push_back(i);
+      last = c;
+      if (s >= l.len) break;
+    }
+  };
+  for (int i = 0; i < (int)link.size(); i++)
+    if (link[i].rev > i) file(i);
+  for (int m = 0; m < RoomGraph::NM + RoomGraph::NH; m++) {
+    RoomMouthRow q = ROOM_MOUTH[std::min(m, RoomGraph::NM - 1)];
+    float HU = 3.07f, HV = 1.27f;  // half of what they take up, parapets included
+    if (m >= RoomGraph::NM) {      // a ticket hall that stands on the street is in the way as well
+      const RoomHallRow &h = ROOM_HALL[m - RoomGraph::NM];
+      if (!G.hall[m - RoomGraph::NM] || !h.kind) continue;
+      q.x = h.x, q.z = h.z, q.yaw = h.yaw, q.side = 1, q.wider = 0, HU = h.hl + .3f, HV = h.hw + .3f;
+    } else if (!G.mouth[m] || q.kind)
+      continue;
+    std::vector<int> near;
+    for (int k = 0; k < 9; k++)
+      if (const auto it = by.find(cellOf(vec3{q.x + (k % 3 - 1) * 12.f, 0, q.z + (k / 3 - 1) * 12.f})); it != by.end()) near.insert(near.end(), it->second.begin(), it->second.end());
+    std::sort(near.begin(), near.end()), near.erase(std::unique(near.begin(), near.end()), near.end());
+    const float pass = q.side < 0 ? -1.f : 1.f;
+    auto away = [&](vec3 p) { return RoomGraph::local(q, {p.x, p.z}); };
+    auto room = [&](vec2 l, vec2 to) {  // how far beside l there is still paving
+      float r = 0;
+      for (float k = .5f; k < 2.6f; r = k, k += .5f)
+        if (const vec2 g = RoomGraph::world(q, l.x + to.x * k, l.y + to.y * k); P.zone(g.x, g.y) < 0 || openingBy(g, .3f) >= 0) break;
+      return r;
+    };
+    auto widen = [&](int j, vec2 to, float r) {  // so far to that side one may stray, or people who meet there would stand before each other
+      Link &l = link[j];
+      const vec2 g = RoomGraph::world(q, to.x, to.y) - vec2{q.x, q.z}, s{side(l.d).x, side(l.d).z};
+      (dot(g, s) > 0 ? l.hi : l.lo) = dot(g, s) > 0 ? std::max(l.hi, r) : std::min(l.lo, -r);
+      link[l.rev].lo = -l.hi, link[l.rev].hi = -l.lo;
+    };
+    // ends that lie on it move over to that side
+    std::vector<int> moved;
+    for (int i : near)
+      for (int n : {link[i].a, link[i].b}) {
+        vec2 l = away(node[n].p);
+        if (fabsf(l.x) > HU + .5f || fabsf(l.y) > HV + .4f) continue;
+        l.y = pass * (HV + .65f);
+        node[n].p = on(RoomGraph::world(q, l.x, l.y)), moved.push_back(n);
+      }
+    for (int n : moved)
+      for (int i : node[n].out)
+        for (int j : {i, link[i].rev}) {
+          Link &l = link[j];
+          const vec3 e = node[l.b].p - node[l.a].p;
+          l.p = node[l.a].p, l.len = std::max(.1f, len(e)), l.d = e / l.len;
+          l.lo = std::max(l.lo, -.3f), l.hi = std::min(l.hi, .3f);
+          if (j != i) widen(i, {0, pass}, std::min(1.2f, room(away(node[n].p), {0, pass})));
+        }
+    for (int i : near) {
+      Link &l = link[i];
+      if (l.rev < 0) continue;
+      const vec2 a = away(l.p), b = away(l.p + l.d * l.len), d = b - a;
+      float t0 = 0, t1 = 1;
+      auto cut_ = [&](float p, float v, float h) {
+        if (fabsf(v) < 1e-5f) {
+          if (fabsf(p) > h) t1 = -1;
+          return;
+        }
+        const float x = (-h - p) / v, y = (h - p) / v;
+        t0 = std::max(t0, std::min(x, y)), t1 = std::min(t1, std::max(x, y));
+      };
+      cut_(a.x, d.x, HU + .3f), cut_(a.y, d.y, HV + .3f);
+      if (t1 > t0) {  // straight across it: round its corners instead
+        const vec2 in = a + d * t0, out = a + d * t1;
+        float best = 1e9f;
+        std::vector<vec2> way;
+        for (float w : {pass, -pass}) {
+          const float U = HU + .7f, V = w * (HV + .7f);
+          const float u0 = in.x < out.x || (in.x == out.x && in.x < 0) ? -U : U;
+          std::vector<vec2> r;
+          if (fabsf(d.x) > fabsf(d.y)) r = {{u0, V}, {-u0, V}};
+          else {  // it comes from the side: round the nearer end
+            const float e = w * (in.x + out.x > 0 ? U : -U) * pass;
+            r = {{e, in.y > 0 ? fabsf(V) : -fabsf(V)}, {e, in.y > 0 ? -fabsf(V) : fabsf(V)}};
+          }
+          bool ok = true;
+          for (vec2 c : r) {
+            const vec2 g = RoomGraph::world(q, c.x, c.y);
+            ok &= P.zone(g.x, g.y) >= 0 || q.wider > 0;
+          }
+          const float L = len(r[0] - a) + len(r[1] - r[0]) + len(b - r[1]) + (ok ? 0 : 1000) + (w == pass ? 0 : 6);
+          if (L < best) best = L, way = r;
+        }
+        const int A = l.a, B = l.b, kind = l.kind, j = l.rev;
+        for (auto [n, k] : {std::pair<int, int>{A, i}, {B, j}}) {
+          auto &v = node[n].out;
+          v.erase(std::remove(v.begin(), v.end(), k), v.end());
+        }
+        link[i].rev = link[j].rev = -1;
+        if (best > 900) continue;  // no room at either side
+        const int c = add(on(RoomGraph::world(q, way[0].x, way[0].y))), e = add(on(RoomGraph::world(q, way[1].x, way[1].y)));
+        const vec2 along = norm(way[1] - way[0]), to = dot(way[0], vec2{-along.y, along.x}) > 0 ? vec2{-along.y, along.x} : vec2{along.y, -along.x};
+        const float free_ = std::min({room(way[0], to), room((way[0] + way[1]) * .5f, to), room(way[1], to)});
+        for (auto [x, y] : {std::pair<int, int>{A, c}, {c, e}, {e, B}})
+          if (const int k = join(x, y, kind, -.25f, .25f); k >= 0) widen(k, to, x == c ? free_ : std::min(free_, 1.f)), file(k);
+        continue;
+      }
+      // beside it: nobody strays over it
+      for (float u : {-HU - .2f, HU + .2f, 0.f})
+        for (float v : {-HV - .2f, HV + .2f, 0.f}) {
+          const vec2 p = RoomGraph::world(q, u, v);
+          const vec3 r = vec3{p.x, l.p.y, p.y} - l.p;
+          const float s = dot(r, l.d), w = dot(r, side(l.d));
+          if (s < -1 || s > l.len + 1) continue;
+          if (w > 0) l.hi = std::max(l.lo, std::min(l.hi, w - .2f));
+          else l.lo = std::min(l.hi, std::max(l.lo, w + .2f));
+          link[l.rev].lo = -l.hi, link[l.rev].hi = -l.lo;
+        }
+    }
+  }
 }

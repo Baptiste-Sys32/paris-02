@@ -39,8 +39,47 @@ struct RailLineRow {  // every: seconds from one train to the next
 };
 #include "metro.inc"
 
-static bool gRailAll = false;  // for tests: every line runs
-static bool railOpen(const char *) { return gRailAll; }  // the lines that have their stations; the others are only drawn on the transport map, and no train runs there
+#ifdef METRO_ALL  // for tests: every line runs
+static bool gRailAll = true;
+#else
+static bool gRailAll = false;
+#endif
+// The lines that have their stations. The others are only drawn on the transport map: no train runs there, and nothing of them is built.
+static const char *const RAIL_OPEN[] = {"3", "5", "8", "9", "11"};
+static bool railOpen(const char *name) {
+  for (const char *n : RAIL_OPEN)
+    if (!strcmp(n, name)) return true;
+  return gRailAll;
+}
+static constexpr int RAIL_PARTS = (int)(sizeof RAIL_PART / sizeof *RAIL_PART);
+
+// A piece of the way cut across: the middle between its two tracks (or its only one) at the height of the rail heads, the way to the right, and how far apart the tracks lie.
+struct WayCut {
+  float s;
+  vec3 p, r;
+  float g;
+  vec3 ahead() const { return {r.z, 0, -r.x}; }
+};
+static WayCut wayCut(const RailPath &t, const RailPartRow &q, float u) {  // u: from 0 at its beginning to 1 at its end
+  float a;
+  const float s = lerp(q.s0, q.s1, u);
+  const vec3 p = t.at(s, &a), r{-sinf(a), 0, cosf(a)};
+  const float g = q.kind == 0 ? q.gap0 : q.kind == 2 || q.o0 < 0 ? 0 : -dot(flat(t.at(lerp(q.o0, q.o1, u)) - p), r);
+  return {s, p - r * (g * .5f), r, g};
+}
+// The piece a line has at a place on its ring, whichever of its two tracks that is: a row of RAIL_PART, or -1.
+static int railRow(const RailLineRow &l, const RailPath &t, float s) {
+  const float all = t.total;
+  s = t.wrap(s);
+  auto in = [&](float a, float b) { return (s >= a && s < b) || (s + all >= a && s + all < b) || (s - all >= a && s - all < b); };
+  for (int i = l.part0; i < l.part1; i++)
+    if (const RailPartRow &q = RAIL_PART[i]; in(q.s0, q.s1) || (q.o0 >= 0 && in(std::min(q.o0, q.o1), std::max(q.o0, q.o1)))) return i;
+  return -1;
+}
+static bool railAir(int row) { return row >= 0 && (RAIL_PART[row].kind == 6 || RAIL_PART[row].kind == 9 || (RAIL_PART[row].kind == 0 && RAIL_STN[RAIL_PART[row].flags].air)); }  // does it lie in the open?
+static float railRoom(const RailPartRow &q, float g, bool wide) {  // from the middle to the outer side of all that belongs to a piece
+  return q.kind == 0 ? (wide ? 9.9f : 7.5f) : q.kind == 6 ? g * .5f + 3.2f : g * .5f + (wide ? 2.6f : 2.f) + (q.kind == 9 ? .6f : 0);
+}
 
 void MetroMap::paris() {
   for (auto &w : RAIL_STN) {
@@ -48,7 +87,9 @@ void MetroMap::paris() {
     s.land = w.land;
     s.gap = w.gap;
     s.island = w.form == 1;
-    s.rim = RAIL_LINE[w.line].kind == CK_MI09 ? 1.52f : 1.28f;  // as MetroLine::rim, whatever the hall looks like
+    s.form = w.form;
+    s.air = w.air;
+    s.sign = w.sign;
     stn.push_back(s);
   }
   for (auto &w : RAIL_LINE) {
@@ -62,8 +103,39 @@ void MetroMap::paris() {
     }
     for (int i = w.lev0; i < w.lev1; i++) l.tr.lev.push_back({RAIL_LEV[i].s, RAIL_LEV[i].y});
     for (int i = w.stop0; i < w.stop1; i++) l.stop.push_back({RAIL_STOP[i].stn, RAIL_STOP[i].side, RAIL_STOP[i].s});
-    settle(l, railOpen(w.name));
+    for (int i = w.part0; i < w.part1; i++) {  // platforms are straight or lie on one steady arc; there the ends of the cars swing out and their middle swings in, so the platforms keep away
+      const RailPartRow &q = RAIL_PART[i];
+      if (q.kind) continue;
+      MetroStation &s = stn[q.flags];
+      const float k = l.tr.find(l.tr.wrap((q.s0 + q.s1) * .5f)).k, in = l.car.L * .33f, end = std::max(l.car.L * .5f, l.car.nose);
+      s.bend = fabsf(k) < 1e-6f ? 0 : k / (1 + k * s.gap * .5f);
+      s.rim = std::max(l.rim(), l.car.out + .06f) + std::max(in * in, end * end - in * in) * .5f * fabsf(k);
+    }
+    const bool open = railOpen(w.name);
+    settle(l, open);
     if (l.round > 0) l.trains = std::max(1, std::min(99, (int)lround(l.round / w.every)));  // 99: see MetroNow::key
     line.push_back(l);
+    if (!open) continue;
+    for (int i = w.part0; i < w.part1; i++) {
+      const RailPartRow &q = RAIL_PART[i];
+      const int n = (int)line.size() - 1;
+      MetroPart p{q.kind, q.kind ? n : q.flags, i, 1e9f, -1e9f, 1e9f, -1e9f, q.s0, q.s1};
+      const int m = std::max(1, (int)ceilf((q.s1 - q.s0) / 4));
+      const bool high = q.kind == 6 || (q.kind == 0 && stn[q.flags].air == 6);  // the ground below it stays what it is, but where it has to dive under a quay
+      for (int j = 0; j <= m; j++) {
+        const WayCut c = wayCut(l.tr, q, (float)j / m);
+        const float r = railRoom(q, c.g, l.wide());
+        p.x0 = std::min(p.x0, c.p.x - r), p.x1 = std::max(p.x1, c.p.x + r), p.z0 = std::min(p.z0, c.p.z - r), p.z1 = std::max(p.z1, c.p.z + r);
+        if (!high || terrainY(c.p.x, c.p.z) > c.p.y + 1.9f) stamp(c.p.x - r, c.p.x + r, c.p.z - r, c.p.z + r, high || q.kind == 9 || (!q.kind && stn[q.flags].air) ? 1 | 8 : 1);
+      }
+      part.push_back(p);
+      if (q.kind != 8) continue;
+      for (int e = 0; e < 2; e++)
+        if (railAir(railRow(w, l.tr, e ? q.s1 + .3f : q.s0 - .3f))) {
+          const WayCut c = wayCut(l.tr, q, (float)e);
+          const vec3 a = c.ahead() * (e ? 1.f : -1.f);
+          portal.push_back({c.p, a.x < 0 ? -1.f : 1.f, {a.x, a.z}});
+        }
+    }
   }
 }
