@@ -451,13 +451,28 @@ struct TrainMf67 {  // the MF 67 stands in a file of its own, train_mf67.inc
   static void sign(MB &m, const Rolling &q, int line, int way);
 };
 
+struct TrainMp05 {  // the MP 05 and the MP 89 stand in a file of their own, train_mp05.inc
+  static bool has(int kind) { return kind == CK_MP05 || kind == CK_MP89 || kind == CK_MP89C; }
+  static const TrainSkin &skin();
+  static void paint(Atlas &A, const std::vector<TrainSigns::Line> &line);
+  static void like(int a, int b);  // as TrainSigns::like
+  static void car(TrainKit &t, const Rolling &q, bool front);
+  static void leaf(TrainKit &t, const Rolling &q, float d);
+  static void strips(MB &m, const Rolling &q, vec4 map, int line);
+  static void live(MB &m, const Rolling &q, const MetroLine &l, int to, float since, float time);
+  static void bellows(MB &b, const Rolling &q, const CarPose &a, const CarPose &n, float d);
+  static void lamps(MB &m, const Rolling &q, bool tail);
+  static void sign(MB &m, const Rolling &q, int line, int way);
+};
+
 struct TrainArt {
   typedef TrainKit K;
   typedef K::Cut Cut;
   typedef K::Band Band;
-  static bool has(int kind) { return kind == CK_MP14 || kind == CK_MP14C || kind == CK_MF01 || kind == CK_MF67; }
+  static bool has(int kind) { return kind == CK_MP14 || kind == CK_MP14C || kind == CK_MF01 || kind == CK_MF67 || TrainMp05::has(kind); }
   static const TrainSkin &skin(int kind) {
     if (kind == CK_MF67) return TrainMf67::skin();
+    if (TrainMp05::has(kind)) return TrainMp05::skin();
     static const TrainSkin mp14{{{.93f, 1.170f}, {1.10f, 1.195f}, {1.50f, 1.220f}, {1.90f, 1.222f}, {2.40f, 1.190f}, {2.90f, 1.135f}, {3.16f, 1.090f}, {3.27f, 1.045f}, {3.36f, .965f}, {3.42f, .850f}, {3.455f, .660f}, {3.47f, .400f}}},
         mf01{{{.42f, 1.030f}, {.70f, 1.090f}, {.90f, 1.140f}, {1.15f, 1.175f}, {1.50f, 1.198f}, {1.90f, 1.202f}, {2.30f, 1.186f}, {2.70f, 1.146f}, {3.00f, 1.092f}, {3.09f, 1.068f}, {3.16f, 1.040f}, {3.22f, .995f}, {3.27f, .920f}, {3.295f, .800f}, {3.30f, .260f}}, .09f};
     return kind == CK_MF01 ? mf01 : mp14;
@@ -556,7 +571,7 @@ struct TrainArt {
       t.rim(t.m, out, s, c, {{door > 0 ? door : .048f, .004f}, {0, .012f}}, rubber);
     else
       t.rim(t.m, out, s, c, {{.050f, 0}, {.038f, .013f}, {0, .011f}}, rubber);
-    if (t.fine != K::FAR) t.rim(t.m, out, s, c, {{0, .010f}, {0, -wall}}, lining);
+    if (t.fine != K::FAR) t.rim(t.m, out, s, c, {{0, .013f}, {0, -wall}}, lining);  // from a little over the rubber, or light shines through between them
     t.glass(out, s, c, -.016f, pane);
   }
   // On an axle across the car; s: the side its face looks to. A dark dish in the tyre with a cap of cast metal in the middle.
@@ -685,6 +700,7 @@ struct TrainArt {
   }
   // What differs from line to line within a type: the map over the doors.
   static void strips(MB &m, const Rolling &q, vec4 map, int line) {
+    if (TrainMp05::has(q.kind)) return TrainMp05::strips(m, q, map, line);
     const TrainSkin &k = skin(q.kind);
     const float t0 = q.kind == CK_MF01 ? .12f : q.kind == CK_MF67 ? .16f : .38f, t1 = q.kind == CK_MF01 ? .86f : q.kind == CK_MF67 ? .84f : .97f, w = q.kind == CK_MF01 ? .82f : q.kind == CK_MF67 ? .78f : .70f;
     if (q.kind == CK_MF67 && (size_t)line < TrainSigns::ring.size())  // below the window in the middle
@@ -705,6 +721,7 @@ struct TrainArt {
   static void live(MB &b, const Rolling &q, const mat4 &X, vec4 name, const MetroLine &l, int to, float since, float time) {
     MB m(b.out);
     m.X = X;
+    if (TrainMp05::has(q.kind)) return TrainMp05::live(m, q, l, to, since, time);
     if (q.kind == CK_MF67 && q.look) return;  // paper maps
     if (q.kind == CK_MF01 || q.kind == CK_MF67) {  // on the map a lamp for every station still to come
       const bool old = q.kind == CK_MF67;
@@ -1488,8 +1505,8 @@ struct TrainArt {
   }
 
   // ---- for the rest of the game ----
-  static void car(K &t, const Rolling &q, bool front) { q.kind == CK_MF67 ? TrainMf67::car(t, q, front) : q.kind == CK_MF01 ? mf01(t, q, front) : mp14(t, q, front); }
-  static void leaf(K &t, const Rolling &q, float d) { q.kind == CK_MF67 ? TrainMf67::leaf(t, q, d) : q.kind == CK_MF01 ? leaf01(t, q, d) : leaf14(t, q, d); }
+  static void car(K &t, const Rolling &q, bool front) { TrainMp05::has(q.kind) ? TrainMp05::car(t, q, front) : q.kind == CK_MF67 ? TrainMf67::car(t, q, front) : q.kind == CK_MF01 ? mf01(t, q, front) : mp14(t, q, front); }
+  static void leaf(K &t, const Rolling &q, float d) { TrainMp05::has(q.kind) ? TrainMp05::leaf(t, q, d) : q.kind == CK_MF67 ? TrainMf67::leaf(t, q, d) : q.kind == CK_MF01 ? leaf01(t, q, d) : leaf14(t, q, d); }
   static void shut(K &t, const Rolling &q, bool front) {  // all leaves in their place, closed
     for (int j = 0; j < q.doors; j++)
       for (int w = 0; w < 2; w++) {
@@ -1503,6 +1520,7 @@ struct TrainArt {
   }
   // The bellows from the rear end of a car to the next one: folds outside, folds round the way through, plates on the floor. d: how far he is who looks.
   static void bellows(MB &b, const Rolling &q, const CarPose &a, const CarPose &n, float d) {
+    if (TrainMp05::has(q.kind)) return TrainMp05::bellows(b, q, a, n, d);
     const TrainSkin &k = skin(q.kind);
     const float E = q.end, F = q.floor, W = q.way + .015f, T = 2.985f, r = .17f;
     const int N = d < 12 ? 16 : d < 22 ? 8 : 4;
@@ -1541,12 +1559,13 @@ struct TrainArt {
     }
   }
   static void lamps(MB &m, const Rolling &q, bool tail) {
-    q.kind == CK_MF67 ? TrainMf67::lamps(m, q, tail) : q.kind == CK_MF01 ? lamps01(m, q, tail) : lamps14(m, q, tail);
+    TrainMp05::has(q.kind) ? TrainMp05::lamps(m, q, tail) : q.kind == CK_MF67 ? TrainMf67::lamps(m, q, tail) : q.kind == CK_MF01 ? lamps01(m, q, tail) : lamps14(m, q, tail);
     if (!tail && !driverless(q.kind)) driver(m, q);
   }
   // What the front of the trains of a line says, in the direction way: where they go, and their number.
   static void sign(MB &m, const Rolling &q, int line, int way) {
     if (q.kind == CK_MF67) return TrainMf67::sign(m, q, line, way);
+    if (TrainMp05::has(q.kind)) return TrainMp05::sign(m, q, line, way);
     if ((size_t)line * 2 + way >= TrainSigns::dest.size()) return;
     const TrainNose n = nose(q.kind);
     const bool mf = q.kind == CK_MF01;

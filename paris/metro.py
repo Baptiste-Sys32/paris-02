@@ -31,13 +31,13 @@ def say(*a): print('%5.1f' % (time.time() - TIME), *a, flush=True)
 LINES = [('1',   'main',       None,     0xffce00, 0x101010, 'MP05', 6, 150, 1), ('2',  'main',       None,   0x0064b0, 0xffffff, 'MF01', 5, 150, 0),
          ('3',   'main',       None,     0x9f9825, 0xffffff, 'MF67', 5, 150, 0), ('3bis', 'main',     None,   0x98d4e2, 0x101010, 'MF67', 3, 150, 0),
          ('4',   'main',       None,     0xc04191, 0xffffff, 'MP05', 6, 150, 1), ('5',  'main',       None,   0xf28e42, 0x101010, 'MF01', 5, 150, 0),
-         ('6',   'main',       None,     0x83c491, 0x101010, 'MP73', 5, 150, 0), ('7',  'ivry',       None,   0xf3a4ba, 0x101010, 'MF77', 5, 150, 0),
+         ('6',   'main',       None,     0x83c491, 0x101010, 'MP89C', 5, 150, 0), ('7',  'ivry',       None,   0xf3a4ba, 0x101010, 'MF77', 5, 150, 0),
          ('7bis', 'outbound', 'inbound', 0x83c491, 0x101010, 'MF19', 4, 150, 0), ('8',  'main',       None,   0xceadd2, 0x101010, 'MF77', 5, 150, 0),
          ('9',   'main',       None,     0xd5c900, 0x101010, 'MF01', 5, 150, 0), ('10', 'east',       'west', 0xe3b32a, 0x101010, 'MF67', 5, 150, 0),
          ('11',  'main',       None,     0x8d5e2a, 0xffffff, 'MP14C', 5, 150, 0), ('12', 'main',       None,   0x00814f, 0xffffff, 'MF67', 5, 150, 0),
          ('13',  'courtilles', None,     0x98d4e2, 0x101010, 'MF77', 5, 150, 0), ('14', 'main',       None,   0x662483, 0xffffff, 'MP14', 8, 150, 1),
          ('A',   'main',       None,     0xe2231a, 0xffffff, 'MI09', 5, 150, 0)]
-CAR = dict(MP05=15, MF67=15, MF19=15.4, MP73=15, MI09=22.4, MF77=15.48, MP14=15, MP14C=15, MF01=15.16)   # length of a car, as in Rolling
+CAR = dict(MP05=15, MF67=15, MF19=15.4, MP73=15, MI09=22.4, MF77=15.48, MP14=15, MP14C=15, MF01=15.16, MP89C=15)   # length of a car, as in Rolling
 GAP, GAP_A = 2.84, 3.4       # tracks apart, RER
 H = 4.0                      # the axis is worked out at points this far apart
 

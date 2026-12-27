@@ -7044,10 +7044,13 @@ struct Rolling {
   float slide() const { return slides > 0 ? slides : dw - .05f; }
   float clear(float open) const { return open * (slides > 0 ? slides : dw); }  // half of what is free in a doorway
 };
-enum CarKind { CK_MP05, CK_MF67, CK_MF19, CK_MP73, CK_MI09, CK_MF77, CK_MP14, CK_MP14C, CK_MF01, CK_N };
-static bool driverless(int kind) { return kind == CK_MP05 || kind == CK_MP14; }  // the passengers can go up to the window in front
+enum CarKind { CK_MP05, CK_MF67, CK_MF19, CK_MP73, CK_MI09, CK_MF77, CK_MP14, CK_MP14C, CK_MF01, CK_MP89, CK_MP89C, CK_N };
+static bool driverless(int kind) { return kind == CK_MP05 || kind == CK_MP14 || kind == CK_MP89; }  // the passengers can go up to the window in front
 static bool oldCar(int kind) { return kind == CK_MF67 || kind == CK_MP73; }  // built the way it was done around 1970
-static const Rolling MP05{6, 15, 1.2f, 1.05f, 3.47f, 3, 5, 1.65f, true, .84f, 7.2f, 6.75f, 7.45f, CK_MP05, true};
+// Three sisters with one body, on tyres. The two without a driver stand at platforms with doors, so theirs are as far apart as those; the one with a cab has its real measures.
+static const Rolling MP05{6, 15, 1.224f, 1.05f, 3.47f, 3, 5, 1.65f, true, .85f, 7.2f, 7.30f, 8.42f, CK_MP05, true, 1.225f, 1.085f, .80f};
+static const Rolling MP89{6, 15, 1.224f, 1.05f, 3.47f, 3, 5, 1.65f, true, .85f, 7.2f, 7.30f, 8.42f, CK_MP89, true, 1.225f, 1.085f, .80f};
+static const Rolling MP89C{5, 15, 1.224f, 1.05f, 3.47f, 3, 4.5f, 1.65f, true, .85f, 7.0f, 5.72f, 7.92f, CK_MP89C, true, 1.225f, 1.085f, .80f};
 static const Rolling MF67{5, 14.87f, 1.2f, 1.05f, 3.39f, 4, 3.72f, 1.30f, false, .785f, 7.195f, 6.06f, 7.57f, CK_MF67, false, 1.20f, 1.09f, .30f, 0, .65f, .3775f, -.43f};  // the classic: separate cars, a driver; the cars at the ends are longer. Looks: see paris/train_mf67.inc
 static const Rolling MF19{5, 15.4f, 1.2f, 1.05f, 3.47f, 3, 5, 1.65f, true, .84f, 7.4f, 6.10f, 7.65f, CK_MF19, false};  // the newest
 static const Rolling MP73{5, 15, 1.2f, 1.05f, 3.50f, 4, 3.4f, 1.30f, false, .66f, 7.1f, 5.95f, 7.45f, CK_MP73, true};      // on tyres, for the lines in the open air
@@ -7056,7 +7059,7 @@ static const Rolling MF77{5, 15.48f, 1.23f, 1.05f, 3.47f, 3, 5, 1.575f, false, .
 static const Rolling MP14{6, 15, 1.225f, 1.05f, 3.47f, 3, 5, 1.60f, true, .82f, 7.2f, 6.75f, 7.45f, CK_MP14, true, 1.23f, 1.12f, .72f};     // on tyres, without a driver
 static const Rolling MP14C{5, 15, 1.225f, 1.05f, 3.47f, 3, 5, 1.60f, true, .82f, 7.2f, 6.02f, 7.70f, CK_MP14C, true, 1.23f, 1.12f, .72f};  // the same with a cab, which makes the first and the last car longer
 static const Rolling MF01{5, 15.16f, 1.20f, 1.05f, 3.444f, 3, 5, 1.575f, true, .80f, 7.28f, 6.02f, 8.10f, CK_MF01, false, 1.21f, 1.10f, .78f};  // on steel wheels, open from end to end
-static const Rolling &rollingOf(int kind) { return kind == CK_MP14 ? MP14 : kind == CK_MP14C ? MP14C : kind == CK_MF01 ? MF01 : kind == CK_MF77 ? MF77 : kind == CK_MI09 ? MI09 : kind == CK_MP05 ? MP05 : kind == CK_MF67 ? MF67 : kind == CK_MP73 ? MP73 : MF19; }
+static const Rolling &rollingOf(int kind) { return kind == CK_MP89 ? MP89 : kind == CK_MP89C ? MP89C : kind == CK_MP14 ? MP14 : kind == CK_MP14C ? MP14C : kind == CK_MF01 ? MF01 : kind == CK_MF77 ? MF77 : kind == CK_MI09 ? MI09 : kind == CK_MP05 ? MP05 : kind == CK_MF67 ? MF67 : kind == CK_MP73 ? MP73 : MF19; }
 
 // Inside the double-deck train. A vestibule at every door on the level of the platform, and between two of them a deck above and one below: on the side z > 0
 // stairs lead up from either end, on the other side down.
@@ -38823,19 +38826,13 @@ struct MetroNow {
     int back;
     float y = 1.05f;  // the floor it stands on
   };  // back: 1 leans against x1, -1 against x0, 0 against the wall
+  static void seats05(std::vector<std::vector<Seat>> &o);  // in paris/train_mp05.inc
   static const std::vector<Seat> &seats67(bool cab, int look);  // in paris/train_mf67.inc
   static const std::vector<Seat> &seats(int kind, bool cab, int look = 0) {
     if (kind == CK_MF67) return seats67(cab, look);
     static const std::vector<std::vector<Seat>> all = [] {
       std::vector<std::vector<Seat>> o(CK_N * 2);
-      auto &v = o[CK_MP05 * 2];
-      for (float c : {-2.5f, 2.5f}) {
-        v.push_back({c - 1.40f, c - .90f, -1.10f, -.24f, -1});
-        v.push_back({c + .90f, c + 1.40f, -1.10f, -.24f, 1});
-        v.push_back({c - 1.20f, c + 1.20f, .70f, 1.10f, 0});
-      }
-      o[1] = v;
-      for (float w : {-1.10f, .70f}) o[1].push_back({5.95f, 6.55f, w, w + .40f, 0});
+      seats05(o);
       auto &a = o[CK_MP73 * 2];  // pairs that face each other, two seats wide on one side and one on the other
       for (float c : {-3.4f, 0.f, 3.4f}) {
         a.push_back({c - 1.00f, c - .54f, -1.10f, -.26f, -1});
@@ -40896,6 +40893,7 @@ static void mfLeaf(MB &m, MB &g, float d, int K) {  // as mpLeaf
 }
 #include "paris/trains.inc"
 #include "paris/train_mf67.inc"
+#include "paris/train_mp05.inc"
 static void gateLeaf(MB &m, MB &g, float d) {  // of the platform doors, seen from the platform on the right: x from 0 to d * .97, z from the middle of the barrier
   const float w = .97f, x0 = std::min(0.f, d * w), x1 = std::max(0.f, d * w);
   const Finish al = S(0xd2d5d6, M_PLAIN, .35f), dark = S(0x3a3e42, M_PLAIN, .5f);
@@ -41648,6 +41646,7 @@ struct World {
       for (auto &q : gMetro.line) l.push_back({q.name, q.col, q.ink, {q.stop.empty() ? "" : gMetro.stn[q.stop[q.end(0)].station].print(), q.stop.empty() ? "" : gMetro.stn[q.stop[q.end(1)].station].print()}});
       TrainSigns::paint(gAtlas, l, MetroSigns::plan);
       Mf67::paint(gAtlas, l);
+      TrainMp05::paint(gAtlas, l);
       if (!NEW_YORK) RoomSigns::paint();
     }
     if (NEW_YORK) AirSigns::paint();
@@ -77809,7 +77808,7 @@ struct MetroArt {
       if (k) put(t.mesh[Set::LAMP][c.tail], Y);
       if (!shut)
         for (float w : {-1.f, 1.f}) {
-          const float o = w == c.side ? c.open : 0, slide = q.slide() * o, out = (q.slides > 0 ? -.02f : .07f) * smooth(0, .12f, o);  // into the wall, or outside along it
+          const float o = w == c.side ? c.open : 0, slide = q.slide() * o, out = (q.slides > 0 ? -.02f : TrainMp05::has(q.kind) ? 0 : .07f) * smooth(0, .12f, o);  // into the wall, or outside along it; the leaves of the MP 05 and MP 89 hang outside all the time
           for (int j = 0; j < q.doors; j++) {
             const float m = q.door(j, c.cab());
             const mat4 D = w > 0 ? X * mTrans({m, 0, 0}) : X * mTrans({m, 0, 0}) * half;
@@ -79004,8 +79003,8 @@ static void metroDoors(float dt) {
   auto past = [&](float t) { return z < t && a >= t; };
   const int kind = q.kind;
   const bool m14 = kind == CK_MP14 || kind == CK_MP14C;
-  const float pitch = oldCar(kind) ? .80f : kind == CK_MF77 ? .90f : kind == CK_MF19 ? 1.12f : m14 ? 1.07f : kind == CK_MF01 ? .95f : kind == CK_MI09 ? .88f : 1;
-  const float loud = oldCar(kind) || kind == CK_MF77 ? 1.f : kind == CK_MF19 ? .6f : m14 ? .65f : .8f;
+  const float pitch = kind == CK_MP89 || kind == CK_MP89C ? .91f : oldCar(kind) ? .80f : kind == CK_MF77 ? .90f : kind == CK_MF19 ? 1.12f : m14 ? 1.07f : kind == CK_MF01 ? .95f : kind == CK_MI09 ? .88f : 1;
+  const float loud = kind == CK_MP89 || kind == CK_MP89C ? .95f : oldCar(kind) || kind == CK_MF77 ? 1.f : kind == CK_MF19 ? .6f : m14 ? .65f : .8f;
   if (past(MetroLine::OPEN)) noiseAt(SX_SLIDE, p, loud, pitch);
   if (past(MetroLine::TONE)) noiseAt(oldCar(kind) || kind == CK_MF77 ? SX_TONE_OLD : kind == CK_MF19 ? SX_TONE_NEW : kind == CK_MI09 ? SX_TONE_RER : SX_TONE, p, .6f);
   if (past(MetroLine::SHUT)) noiseAt(SX_SLIDE, p, loud, pitch * .93f);
@@ -79048,8 +79047,9 @@ struct Riders {
     const int kind = q.kind;
     auto &o = all[(q.look * CK_N + kind) * 2 + cab];
     if (!o.empty()) return o;
-    const float F = q.floor, aisle = kind == CK_MP05 ? .23f : kind == CK_MP14 || kind == CK_MF01 ? .22f : kind == CK_MI09 || kind == CK_MF77 || kind == CK_MP14C || kind == CK_MF67 ? 0 : .185f;
+    const float F = q.floor, aisle_ = kind == CK_MP05 || kind == CK_MP89 || (kind == CK_MP89C && cab) ? .22f : kind == CK_MP14 || kind == CK_MF01 ? .22f : kind == CK_MI09 || kind == CK_MF77 || kind == CK_MP14C || kind == CK_MP89C || kind == CK_MF67 ? 0 : .185f;
     for (auto &s : MetroNow::seats(kind, cab, q.look)) {
+      const float aisle = TrainMp05::has(kind) && s.x0 + s.x1 < 0 ? -aisle_ : aisle_;  // there the single seats change sides from bay to bay
       const float zm = (s.z0 + s.z1) * .5f, xm = (s.x0 + s.x1) * .5f, wall = sgn(zm);
       const int n = s.back ? (s.z1 - s.z0 > .6f ? 2 : 1) : std::max(1, (int)((s.x1 - s.x0) / (TrainArt::has(kind) ? .39f : .5f)));
       for (int i = 0; i < n; i++) {

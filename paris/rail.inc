@@ -95,7 +95,8 @@ void MetroMap::paris() {
   for (auto &w : RAIL_LINE) {
     MetroLine l{w.name, w.col, w.ink, rollingOf(w.kind), w.vmax, w.bend, 0, {}, {}, {}, 0};
     l.car.cars = w.cars;
-    if (!strcmp(w.name, "4")) l.mates = 3, l.mate = MP14, l.mate.cars = w.cars, l.mate.look = 1;  // one train in three there is new
+    if (!strcmp(w.name, "4")) l.mates = 3, l.mate = MP14, l.mate.cars = w.cars, l.mate.look = 1, l.twins = 3, l.twin = MP89, l.twin.cars = w.cars;  // a third of its trains are MP 14, a third MP 89 and a third MP 05
+    if (!strcmp(w.name, "6")) l.mates = 5, l.mate = MP89C, l.mate.cars = w.cars, l.mate.look = 1;  // some are white and blue by now, most still jade
     if (!strcmp(w.name, "9")) l.car.look = 1;                                 // silver, with green doors
     if (w.kind == CK_MF67) l.car.look = !strcmp(w.name, "3bis") ? 2 : !strcmp(w.name, "10") ? 3 : !strcmp(w.name, "12") ? 4 : 0;  // see paris/train_mf67.inc
     if (!strcmp(w.name, "10")) l.mates = 4, l.mate = MF19, l.mate.cars = w.cars, l.twins = 5, l.twin = l.car, l.twin.look = 5;  // one train in four there is new, one in five has a face of jade
