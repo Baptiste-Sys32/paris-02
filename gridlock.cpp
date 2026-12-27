@@ -9381,24 +9381,15 @@ struct Town {
     return std::min(std::min(fabsf(p.x - avX(A8)), fabsf(p.x - avX(A6))), std::min(fabsf(p.x - avX(ALEX)), fabsf(p.x - bwayX(p.z))));
   }
 
-  // ---- where the game begins: on the Champs-Elysees, looking up at the Etoile ----
+  // ---- where the game begins: on the Place de l'Opera, in front of the stairs down to the metro ----
+  static constexpr float OPERA_YAW = -2.39749f;  // the way one comes up there
   static vec3 start(float *yaw = nullptr) {
-    static float turn = 0;
     static const vec3 at = [] {
       if (NEW_YORK) return vec3{-33, 0, -1};
-      const vec2 want{-2700, -2188};
-      vec2 o = want;
-      float bd = 1e9f;
-      for (auto &q : paris().street)
-        if (q.cls == 2 && q.sw > 5)
-          for (float s = q.cut[0] + 12; s < q.len() - q.cut[1] - 12; s += 2) {
-            vec2 d;
-            const vec2 c = q.at(s, &d), n{-d.y, d.x};
-            if (len(c - want) > bd) continue;
-            bd = len(c - want), o = c + n * (q.hw + 2.6f), turn = atan2f(-2369 - o.y, -3082 - o.x);
-          }
+      const vec2 up = vec2{cosf(OPERA_YAW), sinf(OPERA_YAW)} * 6.2f, o = vec2{-351.03f, -2044.76f} + up;  // the opening of the station, and as far out of it as he stands
       return vec3{o.x, terrainY(o.x, o.y), o.y};
     }();
+    const float turn = NEW_YORK ? 0 : wrapPi(OPERA_YAW + PI);  // looking down the stairs
     if (yaw) *yaw = turn;
     return at;
   }
