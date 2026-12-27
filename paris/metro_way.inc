@@ -75,6 +75,11 @@ static const std::vector<HallDoor> &hallDoors(int stn) {
 }
 
 // ---- the pieces ----
+// The board over a platform: where its trains go, or that they end there.
+static vec4 whither(int stn, int dir) {
+  const MetroLine &l = gMetro.line[gMetro.stn[stn].line];
+  return (l.ends(stn, dir) ? MetroSigns::ended : MetroSigns::onto)[gMetro.stn[stn].line * 2 + dir];
+}
 struct WayKit {
   typedef std::vector<WayCut> Cuts;
   Kit &k;
@@ -936,7 +941,7 @@ void WayKit::hall() {
     HallDress d(*this, *look, shape, stn);
     bool ways[2] = {false, false};  // can one get out at that end?
     for (auto &q : doors) ways[(q.u0 + q.u1) > 0] = true;
-    for (float g : sides) d.wallThings(g), d.lamps(g), d.boards(g, MetroSigns::onto[line * 2 + (g > 0 ? 0 : 1)], ways), d.alarms(g);
+    for (float g : sides) d.wallThings(g), d.lamps(g), d.boards(g, whither(stn, g > 0 ? 0 : 1), ways), d.alarms(g);
     if (isle || twin) d.islands();
     return d.extras();
   }
@@ -1017,7 +1022,7 @@ void WayKit::hall() {
         d.m.st = S(0x8a8d90, M_METAL, .4f, 0, .6f);
         for (float z : {-.38f, .38f}) d.m.cyl({o, h + high * .5f, v + z * wide}, {o, s.air ? y + .05f : top(v + z * wide), v + z * wide}, .014f, .014f, 5, false);
       };
-      const vec4 to = MetroSigns::onto[line * 2 + dir];
+      const vec4 to = whither(stn, dir);
       hang(0, 1.8f, .43f, to, to);
       if (ways[0] || ways[1]) hang(-sgn(x) * 5.5f, 1.3f, .36f, ways[1] ? MetroSigns::out : vec4{}, ways[0] ? MetroSigns::out : vec4{});
     }

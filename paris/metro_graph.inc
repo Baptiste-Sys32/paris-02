@@ -24,6 +24,7 @@ struct RoomGraph {
     short seg = 0;
     float g0 = 1, g1 = 0, gy = 0;        // from g0 to g1 along u it has no vault, see Gap
     int8_t gap = -1;                     // its kind
+    bool mitre = false;                  // it ends in a bend at the line that halves the corner, not square: see shape()
     float floor(vec2 q) const { return y0 + (y1 - y0) * sat(dot(q - o, u) / L); }
     float line(vec2 q) const { return y0 + (y1 - y0) * dot(q - o, u) / L; }  // the same, going on beyond its ends
     float across(vec2 q) const { return dot(q - o, v); }
@@ -268,6 +269,25 @@ struct RoomGraph {
       const RoomNode e = RoomNode::of(k == q.p0 ? q.a : q.b);
       return e.kind == RoomNode::WAY ? std::max(0.f, inside(ROOM_WAY[e.i].hw) + .04f - s) : 0.f;
     };
+    auto deep = [&](int k, int to, float w0, float most) {  // the same where that one bends just there or runs aslant: over the whole width of this way its wall is further off, up to `most`
+      if (w0 <= 0 || most <= w0) return w0;
+      const RoomNode e = RoomNode::of(to < 0 ? q.a : q.b);
+      const RoomWayRow &h = ROOM_WAY[e.i];
+      const vec2 u = way_(to < 0 ? k : k - 1) * (float)-to, r = right(u);
+      const float W = inside(h.hw);
+      float o = w0;
+      for (float v : {-w, 0.f, w})
+        for (float s = most; s > o; s -= .02f) {
+          const vec2 p = at_(k) + u * s + r * v;
+          bool in = false;
+          for (int j = h.p0; j + 1 < h.p1 && !in; j++) {
+            const vec2 a = at_(j), d = at_(j + 1) - a;
+            in = len(a + d * sat(dot(p - a, d) / std::max(1e-6f, dot(d, d))) - p) < W;
+          }
+          if (in) o = std::min(most, s + .04f);
+        }
+      return o;
+    };
     auto spare = [&](int k, int on) {  // how much of the level piece k lies straight before or behind the stairs beside it and is free
       if (!level(k) || dot(way_(k), way_(on)) < .995f) return 0.f;
       const int far = k < on ? k : k + 1;
@@ -285,7 +305,7 @@ struct RoomGraph {
         put(a, later), later = 0;
         continue;
       }
-      const float w0 = wall(k, -1), w1 = wall(k + 1, 1), m0 = bend(k), m1 = bend(k + 1), all = m0 + m1, need = std::max(.25f, std::min(L, rise / (w0 + w1 > 0 ? .85f : .66f)));
+      const float w0 = deep(k, -1, wall(k, -1), L - rise / .85f), w1 = deep(k + 1, 1, wall(k + 1, 1), L - rise / .85f), m0 = bend(k), m1 = bend(k + 1), all = m0 + m1, need = std::max(.25f, std::min(L, rise / (w0 + w1 > 0 ? .85f : .66f)));
       float room = L - w0 - w1 - need, back = 0, on = 0;
       if (room < all) back = std::min(all - room, spare(k - 1, k)), room += back;
       if (room < all) on = std::min(all - room, spare(k + 1, k)), room += on;
@@ -443,6 +463,18 @@ struct RoomGraph {
         if ((A.x - P.x) * (B.y - P.y) - (A.y - P.y) * (B.x - P.x) > 0) c.add(A), c.add(B); else c.add(B), c.add(A);
         o.push_back(c);
       }
+    }
+    for (int k = 1; k + 1 < n; k++) {  // On the inner side of a bend the square end of a level piece reaches into the next one. Where steps begin there it would lie over them, or its floor be missing: there it ends on the line that halves the corner
+      const vec2 P = pt(i, k), m = norm(o[k - 1].u + o[k].u);
+      const float t = fabsf(wrapPi(atan2f(o[k].u.y, o[k].u.x) - atan2f(o[k - 1].u.y, o[k - 1].u.x))), far = w * (t < PI / 2 ? sinf(t) : 1.f);
+      if (t < .1f || t > 2.6f) continue;
+      auto steps = [&](int j, int to) {
+        for (float s = 0; j >= 0 && j + 1 < n && s < far; s += o[j].L, j += to)
+          if (fabsf(o[j].y1 - o[j].y0) > .011f) return true;
+        return false;
+      };
+      if (o[k - 1].kind == LEVEL && steps(k, 1)) o[k - 1].cut(m * -1.f, -dot(m, P)), o[k - 1].mitre = true;
+      if (o[k].kind == LEVEL && steps(k - 1, -1)) o[k].cut(m, dot(m, P)), o[k].mitre = true;
     }
     for (auto &g : gap[i])
       for (auto &c : o) {

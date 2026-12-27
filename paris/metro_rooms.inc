@@ -333,8 +333,9 @@ struct RoomBuild : RoomPieces {
     std::vector<Item> item;
   };
   // A board that says where ways lead. c: its middle, n: the way it faces; hung: with a back and two rods to the ceiling. Rows as high as `tall`.
+  // door: it hangs before an opening, and whoever comes through sees its back.
   // vault: c lies on the floor of a way so wide from its middle to the walls; there it hangs as low as heads allow and is as big as fits under the vault.
-  float board(vec3 c, vec2 n_, std::vector<Row> rows, float most, bool hung, float tall = .26f, float vault = 0) {
+  float board(vec3 c, vec2 n_, std::vector<Row> rows, float most, bool hung, float tall = .26f, float vault = 0, bool door = false) {
     struct Line {
       int arrow;
       std::vector<std::pair<vec4, float>> pic;  // and how wide it is for its height
@@ -355,7 +356,7 @@ struct RoomBuild : RoomPieces {
       } else
         for (auto &q : l) {
           Line a{r.arrow, {}, false, 0};
-          if (q.dir < 2) a.pic.push_back({MetroSigns::onto[q.line * 2 + q.dir], 4.8f});
+          if (q.dir < 2) a.pic.push_back({(gMetro.line[q.line].ends(q.stn, q.dir) ? MetroSigns::ended : MetroSigns::onto)[q.line * 2 + q.dir], 4.8f});
           else a.pic.push_back({MetroSigns::onward[q.line * 3 + (r.arrow == 0 ? 0 : r.arrow == 1 ? 1 : 2)], 5.8f}), a.arrow = -2;
           v.push_back(a);
         }
@@ -389,7 +390,7 @@ struct RoomBuild : RoomPieces {
     d.block({-.03f, -H * .5f - .03f, -W * .5f - .04f}, {hung ? .03f : .012f, H * .5f + .03f, W * .5f + .04f}, S(0x2c2f33, M_METAL, .4f, 0, .4f));
     if (hung)
       for (float s : {-1.f, 1.f}) d.block({-.012f, H * .5f, s * W * .4f - .012f}, {.012f, H * .5f + .6f, s * W * .4f + .012f}, S(0x2c2f33, M_METAL, .4f, 0, .4f), 12);
-    if (hung) {  // its back tells those who come the other way where they are
+    if (hung || door) {  // its back tells those who come the other way where they are
       const float h = std::min(H, W * .15f) * .5f, w = h * 2 * 400 / 60;
       const vec3 b = c - n * .034f, L = r * (W * .5f), U{0, H * .5f, 0};
       m.st = S(0xffffff, M_SIGN, .45f, .04f);
@@ -563,7 +564,8 @@ struct RoomBuild : RoomPieces {
       if (a.kind == RoomGraph::LEVEL) {
         float lo = 1e9f, hi = -1e9f;
         for (int j = 0; j < a.n; j++) lo = std::min(lo, dot(a.p[j] - a.o, a.u)), hi = std::max(hi, dot(a.p[j] - a.o, a.u));
-        box(a.o, a.u, lo, hi, -w - .1f, w + .1f, a.y0 - .35f, a.y0, SF_CONCRETE);
+        if (a.mitre) k.solidPoly(Poly(a.p, a.p + a.n), a.y0 - .35f, a.y0, SF_CONCRETE);  // cut off before steps
+        else box(a.o, a.u, lo, hi, -w - .1f, w + .1f, a.y0 - .35f, a.y0, SF_CONCRETE);
         roof(a, lo, hi);
       }
     }
@@ -1200,7 +1202,7 @@ struct RoomBuild : RoomPieces {
         }
         const vec3 c = P(q->at, std::min(2.42f, H - .27f), .03f);
         const vec3 W = xform(d.m.X, c), f = xdir(d.m.X, to);
-        board(W, {f.x, f.z}, {{2, it}}, q->hw * 2 + 1.1f, false, it.size() > 1 ? .20f : .26f);
+        board(W, {f.x, f.z}, {{2, it}}, q->hw * 2 + 1.1f, false, it.size() > 1 ? .20f : .26f, 0, true);
       }
     }
     if (pit) {  // a board over the stairs that come up through the floor

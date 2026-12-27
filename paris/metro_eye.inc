@@ -68,8 +68,11 @@ struct MetroEye {
   float down = 0, turnT = 0, askT = 0;  // down: 1 his eyes are at the seat
   std::vector<vec3> firm;               // where he last stood well below, the newest at the end
   float astray = 0;                     // seconds in which he has been nowhere
+  float hand = 9, tilt = 0, tiltV = 0, dive = 0;  // seconds since the mouse moved; so far his eyes are turned down the stairs he walks down, how fast that changes, and how far it goes on these
   float swing = 0, side = 0;            // so far the camera outside him is turned round him, and has to be, where a wall is right behind it
   bool chair(Chair &o) const;           // a free seat before him
+  static bool due(int line, int train, int car, int place);  // is somebody on his way to that seat?
+  static float slope(vec3 p, vec3 way);                      // how steep the stairs at p are for somebody who walks that way, below 0 down
 };
 static MetroEye gEye;
 int MetroEye::gate(vec3 p, float R) {
@@ -293,6 +296,15 @@ template <class L> bool MetroEye::climb(bool key, L &l) {
   return player.findLedge(norm(to), .9f, 2.35f, l);
 }
 // ---- sitting ----
+bool MetroEye::due(int line, int train, int car, int place) {
+  const MetroLine &l = gMetro.line[line];
+  for (auto &v : gRiders.visit)
+    if (v.line == line && v.train == train)
+      if (const double w = gTrains.clock + l.round * train / l.trains - l.stop[v.stop].came; w - l.round * floor(w / l.round + .5) > -14 && w - l.round * floor(w / l.round + .5) < 30)
+        for (auto &p : v.who)
+          if (p.boards && p.car == car && p.place == place) return true;
+  return false;
+}
 bool MetroEye::chair(Chair &o) const {
   float best = 1e9f;
   std::vector<vec3> sit;  // who sits near him. They are where the last picture showed them; since then the train has taken them along
@@ -301,10 +313,16 @@ bool MetroEye::chair(Chair &o) const {
     if (b.n.pose == PK_SIT) sit.push_back(gTrains.ride >= 0 ? P.at(P0.in(b.n.p)) : b.n.p);
   auto offer = [&](vec3 hip, float floor, const Chair &c) {
     const vec3 to = flat(hip - hero.p);
-    const float L = len(to), ahead = dot(to, norm(flat(gaze))), q = .04f * L - dot(norm(vec3{to.x, floor + .5f - hero.p.y - H, to.z}), gaze);  // the one he looks at
+    const float L = len(to), ahead = dot(to, norm(flat(gaze)));
+    float q = .04f * L - dot(norm(vec3{to.x, floor + .5f - hero.p.y - H, to.z}), gaze);  // the one he looks at
     if (L > 1.3f || ahead < .35f * L || q >= best || fabsf(floor - hero.p.y) > .3f) return;
     for (vec3 q : sit)  // on that seat, or on the way there
       if (const vec3 d = flat(q - hero.p); fabsf(q.y - hip.y) < .6f && len(d - to * sat(dot(d, to) / std::max(L * L, .01f))) < .33f) return;
+    for (vec3 e : sit)
+      if (len(flat(e - hip)) < .62f && fabsf(e.y - hip.y) < .3f) {  // rather one with nobody close beside it, if he may mean either
+        if ((q += .04f) >= best) return;
+        break;
+      }
     best = q, o = c;
   };
   for (auto &c : gTrains.car) {
@@ -312,16 +330,10 @@ bool MetroEye::chair(Chair &o) const {
     const MetroLine &l = gMetro.line[c.line];
     const auto &all = Riders::places(l.of(c.train), c.head || c.tail);
     const float f = c.tail ? -1.f : 1.f;
-    std::vector<bool> taken(all.size());
-    for (auto &v : gRiders.visit)  // somebody is on his way to it
-      if (v.line == c.line && v.train == c.train)
-        if (const double w = gTrains.clock + l.round * c.train / l.trains - l.stop[v.stop].came; w - l.round * floor(w / l.round + .5) > -14 && w - l.round * floor(w / l.round + .5) < 30)
-          for (auto &p : v.who)
-            if (p.boards && p.car == c.car) taken[p.place] = true;
     for (int i = 0; i < (int)all.size(); i++) {
       const vec3 h{all[i].hip.x * f, all[i].hip.y, all[i].hip.z * f};
       const float yaw = all[i].yaw + (c.tail ? PI : 0.f), y = h.y - .43f;
-      if (!taken[i]) offer(c.P.at(h), c.P.at({h.x, y, h.z}).y, {c.line, c.train, c.car, i, gTrains.ride, vec3{h.x, y + SIT, h.z} + yawDir(yaw) * .08f, yaw, {h.x, y, h.z}, {}});
+      if (len(flat(c.P.at(h) - hero.p)) < 1.3f && !due(c.line, c.train, c.car, i)) offer(c.P.at(h), c.P.at({h.x, y, h.z}).y, {c.line, c.train, c.car, i, gTrains.ride, vec3{h.x, y + SIT, h.z} + yawDir(yaw) * .08f, yaw, {h.x, y, h.z}, {}});
     }
   }
   if (const RoomGraph::Here h = roomGraph().find(hero.p); gTrains.ride < 0 && h.kind == RoomNode::PLATFORM)
@@ -361,10 +373,24 @@ bool MetroEye::sitting(bool key, float want) {
   seat = c, turnT = GLIDE;
   seat.by = (c.ride >= 0 ? MetroNow::poseOf(c.ride, gTrains.clock) : CarPose()).in(hero.p);
   if (c.ride >= 0 && !mine(c.line, c.train, c.car, c.place)) kept.push_back(c);
+  if (c.ride >= 0) {  // a head right beside his own fills half the picture: a seat there that is free now stays so
+    const MetroLine &l = gMetro.line[c.line];
+    const bool tail = c.car == l.car.cars - 1;
+    const auto &all = Riders::places(l.of(c.train), !c.car || tail);
+    const CarPose P0 = MetroNow::poseOf(c.ride, metro);  // see chair()
+    for (int i = 0; i < (int)all.size(); i++) {
+      const vec3 h = all[i].hip;
+      bool free_ = i != c.place && len(h - all[c.place].hip) < .62f && fabsf(wrapPi(all[i].yaw - all[c.place].yaw)) < .2f && !mine(c.line, c.train, c.car, i) && !due(c.line, c.train, c.car, i);
+      for (auto &b : gRiders.body)
+        if (free_ && b.n.pose == PK_SIT) free_ = len(P0.in(b.n.p) - vec3{tail ? -h.x : h.x, h.y, tail ? -h.z : h.z}) > .3f;
+      if (free_) kept.push_back(c), kept.back().place = i;
+    }
+  }
   return sits = true;
 }
 bool MetroEye::turn(float &yaw, float &pitch, float mx, float my) {
   mouse = true;
+  if (mx != 0 || my != 0) hand = 0;
   if (!in) return false;
   yaw = wrapPi(yaw + mx * .0032f);
   pitch = clampf(pitch + my * .0028f, -1.35f, 1.35f);
@@ -382,6 +408,15 @@ vec3 MetroEye::lead(vec3 p, vec3 to) {
   return trail[k];
 }
 // ---- the picture ----
+float MetroEye::slope(vec3 p, vec3 way) {
+  const RoomGraph &g = roomGraph();
+  const RoomGraph::Here h = g.find(p);
+  if (h.kind == RoomNode::WAY && h.cell >= 0) {
+    const RoomGraph::Cell &c = g.cell[h.i][h.cell];
+    return (c.y1 - c.y0) / c.L * (c.u.x * way.x + c.u.y * way.z);
+  }
+  return h.kind == RoomNode::MOUTH ? (ROOM_MOUTH[h.i].y - ROOM_MOUTH[h.i].floor) / ROOM_MOUTH[h.i].run * dot(yawDir(ROOM_MOUTH[h.i].yaw), way) : 0;
+}
 bool MetroEye::see(View &v, const Snap &s, float dt, float &yaw, float &pitch) {
   const bool eyes = in && s.mode == PM_FOOT && !hero.dead && !hero.busted;
   if (!eyes && w <= 0) {
@@ -414,7 +449,23 @@ bool MetroEye::see(View &v, const Snap &s, float dt, float &yaw, float &pitch) {
   phase = wrapPi(phase + wrapPi(player.phase - phase) * (1 - expf(-4 * dt)));
   const float a = .011f * sat(pace / 4) + .011f * sat((pace - 4) / 3);
   dip = damp(dip, std::max(player.dip, player.act == Player::A_LAND ? .9f : 0.f), 12, dt);
-  vec3 dir{cosf(yaw) * cosf(pitch), -sinf(pitch), sinf(yaw) * cosf(pitch)}, r{-sinf(yaw), 0, cosf(yaw)}, e = s.pos;
+  // Down the stairs he looks where he goes: with a level view there would be nothing but the vault before him. Only while he walks that way and the mouse rests; the
+  // mouse itself always does what it does elsewhere, for this comes on top of it.
+  hand += dt;
+  if (jump || w <= 0) tilt = tiltV = dive = 0;
+  else if (hand > .3f) {
+    const vec3 go = norm(flat(s.vel) + vec3{1e-4f, 0, 0});
+    const bool stairs = eyes && !sits && s.ride < 0 && sp > .8f && dot(go, yawDir(yaw)) > .7f && slope(s.pos, go) < -.25f;
+    if (stairs && dive <= 0) dive = .24f * sat((.34f - pitch) / .24f) + 1e-4f;  // less for whoever looks down already
+    if (!stairs && (sp > .8f || !eyes || slope(s.pos, yawDir(yaw)) > -.25f)) dive = 0;  // whoever stops on the stairs keeps his view
+    for (float t = dt; t > 0; t -= .01f) {
+      const float q = std::min(t, .01f);
+      tiltV += (16 * (dive - tilt) - 8 * tiltV) * q, tilt += tiltV * q;
+    }
+  } else
+    tiltV = 0;
+  const float down_ = pitch + tilt;
+  vec3 dir{cosf(yaw) * cosf(down_), -sinf(down_), sinf(yaw) * cosf(down_)}, r{-sinf(yaw), 0, cosf(yaw)}, e = s.pos;
   if (sits) e = (seat.ride >= 0 ? MetroNow::poseOf(seat.ride, s.metro) : CarPose()).at(seat.by);  // his eyes come from there, and from there they go back
   e.y += H + lag - a * cosf(2 * phase - .6f) - .22f * dip;
   e += r * (a * .55f * sinf(phase));

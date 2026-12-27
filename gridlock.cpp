@@ -7225,6 +7225,7 @@ struct MetroLine {
   float plat(const MetroStop &q, float in) const { return q.v + q.way * q.side * (rim(q) + in); }  // on the platform of a stop, that far from its edge, in the frame of the station
   int last(int j) const { return j + stop[j].left; }                                      // where a train that comes to stop j ends its run
   int end(int way) const { return last(way ? (int)stop.size() - 1 : 0); }                 // and where those of one direction do, 0 out and 1 back
+  bool ends(int station, int way) const { const MetroStop &q = stop[end(way)]; return q.station == station && q.pair >= 0; }  // a platform where the trains of that direction end: nobody gets in there
   float bore() const { return wide() ? 3.6f : 3.0f; }                                     // the running tunnel: half its width, and above the platforms
   float spring() const { return wide() ? 2.2f : 1.35f; }                                  // where it begins to close
   float crown() const { return wide() ? 4.3f : 3.45f; }                                   // and its top
@@ -36224,6 +36225,8 @@ static void hallPicture(struct Paint &p, int i);  // Paris: what is on them, see
 struct MetroSigns {
   inline static std::vector<vec4> plate, onto, disc, strip;  // plate: per station; onto: per line, two directions; strip: per line, the map over the doors
   inline static std::vector<vec4> mosaic, toward, onward;     // mosaic: a name in tiles; toward: the same for directions; onward: the way to a line, arrow right, left, ahead
+  inline static std::vector<vec4> ended;   // in Paris, like onto: for the platform where that direction ends and only gets out
+  inline static vec4 noway;                // and there in place of the minutes
   inline static std::vector<vec4> change;  // per end of a station: which lines one changes to there, with an arrow up (straight on) and down (behind)
   inline static vec4 metropolitain, hublot[3], nogo, train;
   inline static vec4 shop[5], wallArt[3], menu;  // over the shops in the halls; big pictures in glazed tiles
@@ -36281,6 +36284,7 @@ struct MetroSigns {
     auto tiled = [](const MetroStation &s) { return s.look == LK_NORDSUD || s.look == LK_NORDSUD_X || s.look == LK_HONEY; };  // names in little tiles
     plate.clear();
     onto.clear();
+    ended.clear();
     disc.clear();
     strip.clear();
     mosaic.clear();
@@ -36473,7 +36477,7 @@ struct MetroSigns {
     }
     for (auto &l : gMetro.line) {
       if (!l.trains) {
-        disc.push_back({}), onto.resize(onto.size() + 2);
+        disc.push_back({}), onto.resize(onto.size() + 2), ended.resize(onto.size());
         continue;
       }
       disc.push_back(A.add(128, 128, [&](Paint &p) { bullet(p, l, 64, 64, 62); }));
@@ -36484,6 +36488,14 @@ struct MetroSigns {
           letter(p, 70, 88, 46, 0x16357f, 0xf6f6f2);
           bullet(p, l, 176, 88, 46);
           p.text(gMetro.stn[l.stop[l.end(d)].station].print(), F_HELV, 58, 246, 88, 0x16357f, 455, -1);
+        }));
+      for (int d = 0; d < 2; d++)
+        ended.push_back(NEW_YORK || l.stop[l.end(d)].pair < 0 ? vec4{} : A.add(720, 150, [&](Paint &p) {
+          p.all(0xf6f6f2);
+          p.fill(l.col, 0, 0, 720, 26);
+          bullet(p, l, 70, 88, 46);
+          p.text("Terminus. No boarding", F_HELV, 50, 138, 110, 0xb01c22, 565, -1);
+          p.text((std::string("Trains to ") + gMetro.stn[l.stop[l.end(1 - d)].station].print() + (gMetro.stn[l.stop[l.end(d)].station].island ? ": other side" : ": other platform")).c_str(), F_HELV, 34, 138, 56, 0x16357f, 565, -1);
         }));
     }
     for (auto &l : gMetro.line) strip.push_back(l.trains ? Fine.add(1000, 100, [&](Paint &p) { stops(p, l); }) : vec4{});
@@ -36514,6 +36526,11 @@ struct MetroSigns {
       p.text("2nd train", F_HELV, 40, 24, 50, 0xf2f2ec, 250, -1);
       p.text("min", F_HELV, 32, 503, 142, 0xf2f2ec);
       p.text("min", F_HELV, 32, 503, 42, 0xf2f2ec);
+    });
+    noway = NEW_YORK ? vec4{} : A.add(560, 200, [](Paint &p) {
+      p.all(0x0a0b0c);
+      p.text("TERMINUS", F_HELV, 62, 280, 138, 0xffd428);
+      p.text("No boarding here", F_HELV, 44, 280, 58, 0xf2f2ec);
     });
     step_ = A.add(256, 160, [](Paint &p) {  // where to wait for the doors: people get out down the middle and in at the sides
       const unsigned c = 0xf0c020;
@@ -78028,7 +78045,9 @@ struct MetroArt {
               b.quadUV(xform(X, c - rt * (ww * .5f) - vec3{0, h * .5f, 0}), xform(X, c + rt * (ww * .5f) - vec3{0, h * .5f, 0}), xform(X, c + rt * (ww * .5f) + vec3{0, h * .5f, 0}),
                        xform(X, c - rt * (ww * .5f) + vec3{0, h * .5f, 0}), uv);
             };
-            pic(0, 0, 1.4f, .5f, MetroSigns::board, .10f);
+            const bool over = !NEW_YORK && !l.stop[j].left && l.stop[j].pair >= 0;  // here they only arrive
+            pic(0, 0, 1.4f, .5f, over ? MetroSigns::noway : MetroSigns::board, over ? .22f : .10f);
+            if (over) continue;
             const bool blink = best < 0 && sinf(s.t * 7) < 0;
             for (int row = 0; row < 2; row++) {
               const int mn = std::min(99, std::max(0, (int)((row ? next : best) / 60)));
@@ -79033,19 +79052,22 @@ static void metroGuide() {
   const MetroLine &l = gMetro.line[r / 10000];
   const TrainPos t = l.at(r / 100 % 100, gTrains.clock);
   auto name = [&](int j) { return std::string(gMetro.stn[l.stop[j].station].name); };
+  auto over = [&](int j) { return !NEW_YORK && !l.stop[j].left && l.stop[j].pair >= 0; };
   const bool got = was < 0;
   was = r;
   if (t.stop >= 0 && !got) {
     if (said != t.stop + 100 && t.since < 1) {
-      const std::string c = gMetro.changes(l.stop[t.stop].station);
-      gDash.hint(name(t.stop) + (c.empty() ? "" : ". Change here for " + c), c.empty() ? 5 : 7);
+      const std::string c = gMetro.changes(l.stop[t.stop].station), end = over(t.stop) ? ". Terminus. All change" : "";
+      gDash.hint(name(t.stop) + end + (c.empty() ? "" : ". Change here for " + c), c.empty() && end.empty() ? 5 : 7);
       said = t.stop + 100;
     }
     if (t.since < MetroLine::SHUT + MetroLine::SHUTS) return;
   }
   if (said == t.next) return;
+  if (t.stop < 0 && over((t.next + (int)l.stop.size() - 1) % (int)l.stop.size())) return;  // see turnedOut
   said = t.next;
   const bool turns = t.stop >= 0 && !l.stop[t.stop].left;
+  if (turns && over(t.stop)) return gDash.hint("Terminus. All change. Trains to " + name(l.last(t.next)) + " leave from the " + (gMetro.stn[l.stop[t.stop].station].island ? "other side of this platform" : "other platform"), 7);
   gDash.hint((l.wide() ? "RER " : "Line ") + std::string(l.name) + (turns ? ", end of the line. The train turns round for " : " to ") + name(l.last(t.next)) +
                  (turns ? "" : ". Next stop " + name(t.next) + (gMetro.changes(l.stop[t.next].station).empty() ? "" : ", change for " + gMetro.changes(l.stop[t.next].station))),
              7);
@@ -79312,6 +79334,11 @@ struct Riders {
     const Rolling &car = l.of(v.train);
     const float edge = l.rim(here), F = car.floor, lane = NEW_YORK ? 0 : hallSet(here.station).lane;
     std::vector<uint8_t> taken(NEW_YORK ? 0 : hallSet(here.station).seat.size(), 0);
+    struct Leaves {
+      int who;
+      float at;
+    };
+    std::vector<Leaves> file[2], comes[2];  // who walks along the platform to either end, and when he would be there; and who comes from there
     for (int c = 0; c < car.cars; c++) {
       const bool tail = c == car.cars - 1;
       const float f = tail ? -1.f : 1.f;
@@ -79334,7 +79361,7 @@ struct Riders {
         const float x = f * q.door, lat = .24f * (part(mix(was, 9, 1)) * .4f + .8f);
         Person w{was, false, c, z, 0, 0, 0, {}, {}};
         w.go = 2.0f + .75f * out[doorOf(x)]++;
-        w.a.pace = 1.25f + .3f * part(mix(was, 1, 1));
+        w.a.pace = NEW_YORK ? 1.25f + .3f * part(mix(was, 1, 1)) : 1.4f;
         for (size_t n = q.way.size(); n-- > 0;) w.a.to(P.at({f * q.way[n].x, q.way[n].y, f * q.way[n].z}));
         round_(w.a, q, side, &P);
         w.a.to(P.at({x + lat, F, side * .7f}));
@@ -79346,6 +79373,7 @@ struct Riders {
         const vec3 e = P.at({x + lat, F, 0});
         const float u = MetroMap::local(s, e.x, e.z).x, v_ = l.plat(here, lane > 0 ? lane + .4f * part(mix(was, 3, 3)) : 2.1f + .6f * part(mix(was, 3, 3))), far_ = MetroMap::local(s, r.p[0].x, r.p[0].z).x, u1 = u + (far_ > u ? 1.2f : -1.2f);
         stroll(s, u1, u1, v_, w.a);
+        file[far_ > u].push_back({(int)v.who.size(), w.go + w.a.time() + (far_ > u ? s.half - u1 : s.half + u1) / w.a.pace});
         if (s.bend != 0) stroll(s, u1, far_, v_, w.a);
         for (size_t n = 0; n < r.p.size(); n++) w.a.to(r.p[n], r.k[n]);
         v.who.push_back(std::move(w));
@@ -79358,12 +79386,13 @@ struct Riders {
         const float g = n & 1 ? 1.f : -1.f, off = part(mix(h, 4, 4));
         Person w{h, true, c, q_.first, 0, 0, 0, {}, {}};
         const vec3 spot{x + g * (car.dw + .42f + .56f * (n / 2) + .1f * off), F, side * (edge + .95f + .45f * off)};
-        w.a.pace = w.b.pace = 1.25f + .3f * part(mix(h, 1, 1));
+        w.a.pace = w.b.pace = NEW_YORK ? 1.25f + .3f * part(mix(h, 1, 1)) : 1.4f;
         wayIn(s, dir, mix(h, 2, 2), w.a, true);
         if (w.a.p.empty()) continue;
         const vec3 to = P.at(spot);
         const float u = MetroMap::local(s, to.x, to.z).x, v_ = l.plat(here, lane > 0 ? lane + .35f * off : 2.3f + .5f * off), far_ = MetroMap::local(s, w.a.p.back().x, w.a.p.back().z).x, u1 = u + (far_ > u ? .9f : -.9f);
         const float early = 4 + 58 * part(mix(h, 6, 6));  // so long before the train he is there
+        const float in_ = w.a.time();
         if (early > 21 && part(mix(h, 6, 9)) < .8f) {     // time enough to sit down, if there is a free seat not far from his door
           const auto &seat = hallSet(here.station).seat;
           float best = 19;
@@ -79392,6 +79421,7 @@ struct Riders {
         }
         w.go = std::min(13.4f, std::min(8.f, 3.2f + .75f * out[d]) + .8f * n);
         w.from = -early - w.a.time();
+        comes[far_ > u].push_back({(int)v.who.size(), w.from + in_});
         const float lat = -.24f;
         w.b.to(spot);
         w.b.to({x + lat, F, side * (edge + .42f)});
@@ -79400,6 +79430,23 @@ struct Riders {
         for (auto &p : q.way) w.b.to({f * p.x, p.y, f * p.z});
         w.sat_ = w.go + w.b.time();
         v.who.push_back(std::move(w));
+      }
+    }
+    // In Paris all who got off walk at one pace, and whoever would walk in another one on the way to that end gets up a moment later.
+    for (auto &f : file) {
+      std::sort(f.begin(), f.end(), [](const Leaves &a, const Leaves &b) { return a.at < b.at; });
+      float last = -1e9f;
+      for (auto &q : f) {
+        const float wait = NEW_YORK ? 0 : clampf(last + .42f - q.at, 0, 4);
+        v.who[q.who].go += wait, last = q.at + wait;
+      }
+    }
+    for (auto &f : comes) {  // and in the same way whoever comes sets out a moment earlier
+      std::sort(f.begin(), f.end(), [](const Leaves &a, const Leaves &b) { return a.at > b.at; });
+      float last = 1e9f;
+      for (auto &q : f) {
+        const float soon = NEW_YORK ? 0 : clampf(q.at - last + .42f, 0, 4);
+        v.who[q.who].from -= soon, last = q.at - soon;
       }
     }
   }
@@ -82587,6 +82634,39 @@ struct ModeCam {
   }
 };
 static ModeCam mcam;
+// In Paris nobody rides through the dark loop behind the last stop, minutes long: whoever is still in the train when it leaves for it, asleep perhaps, finds himself
+// on the platform where the trains back leave. The trains know nothing of it.
+static void turnedOut(float dt) {
+  static float gone = 0;  // seconds since it left
+  const int r = gTrains.ride;
+  const MetroLine *l = r < 0 || NEW_YORK || hero.dead || hero.busted ? nullptr : &gMetro.line[r / 10000];
+  const TrainPos t = l ? l->at(r / 100 % 100, gTrains.clock) : TrainPos();
+  const int n = l ? (int)l->stop.size() : 1;
+  const MetroStop *q = l && t.stop < 0 ? &l->stop[(t.next + n - 1) % n] : nullptr;
+  if (!q || q->left || q->pair < 0) {
+    gone = 0;
+    return;
+  }
+  gone += dt;
+  player.fadeT = std::max(player.fadeT, smooth(.6f, 1.3f, gone));
+  if (gone < 1.5f || hero.mode != PM_FOOT) return;
+  gone = 0;
+  const MetroStop &to = l->stop[q->pair];
+  const MetroStation &s = gMetro.stn[to.station];
+  const float u = clampf(MetroMap::local(s, hero.p.x, hero.p.z).x, -s.half + 4, s.half - 4);
+  for (int i = 0; i < 80; i++) {  // the nearest free place, there or a little further along
+    const float a = clampf(u + (i & 1 ? .25f : -.25f) * i, -s.half + 2, s.half - 2);
+    const vec2 e = MetroMap::place(s, a, l->plat(to, 1.5f));
+    const vec3 p{e.x, s.y, e.y};
+    if (!Player::roomAt(p) || fabsf(Player::floorAt(p, p.y + .4f) - p.y) > .2f) continue;
+    gEye.sits = false;
+    const float yaw = s.yaw + s.bend * a + (a > 0 ? PI : 0.f);  // along the platform, to where most of it is
+    player.toFoot(p, wrapPi(yaw));
+    mcam.yaw = cam.yaw = hero.yaw, mcam.pitch = .06f;
+    gDash.hint("Terminus. All change. Trains to " + std::string(gMetro.stn[l->stop[l->last(q->pair)].station].name) + " leave from this platform", 7);
+    return;
+  }
+}
 // ---- cars against people -----------------------------------------------------
 // Reads where everybody stood in the last recorded instant and reports who was struck. Whoever owns the person decides what happens to them; the car only feels
 // the weight.
@@ -95750,6 +95830,7 @@ struct Game {
     if (gMetro.runs) {
       metroDoors(DT);
       metroGuide();
+      turnedOut(DT);
       changeGuide();
       hallSounds();
     }

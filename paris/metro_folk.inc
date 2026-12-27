@@ -186,7 +186,9 @@ template <class Road> struct RoomCrowd {
           r.pace = 1.15f + .4f * ((h >> 12 & 255) / 255.f);
           const int s = stn[(h >> 3) % stn.size()];
           const bool down = h >> 21 & 1;
-          roomRoad(s, h >> 22 & 1 ? 1 : -1, h, r, down);
+          const MetroLine &l = gMetro.line[gMetro.stn[s].line];
+          const int last = l.ends(s, 0) ? 1 : l.ends(s, 1) ? -1 : 0;  // the platform where trains only arrive: nobody goes there, and nobody comes from the other one
+          roomRoad(s, last ? (down ? -last : last) : h >> 22 & 1 ? 1 : -1, h, r, down);
           if (r.p.size() < 2) continue;
           if (!down) r = back(r);  // now it begins at the platform
           const RailStnRow &q = RAIL_STN[s];  // and some steps along that
