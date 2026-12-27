@@ -1588,18 +1588,20 @@ R"GLSL(  if(lid){ float g=texture(uNoise,vP.xz*.9).b,l=ns(vP.xz*.031); alb=mix(v
     alb=mix(bc,mort,m); float soot=ns(uv*vec2(.35,.035)), blot=ns(uv*.09); alb*=.80+.40*blot; alb*=mix(1.,.80,smoothstep(.48,.78,soot)); alb=mix(alb,alb*vec3(1.12,1.08,1.04)+.012,smoothstep(.62,.8,ns(uv*vec2(.22,.11)+.4))*.6);
     rough=.92; if(hi&&fb.y<.8) N=bump(N,v*.25*(1.-m)-m,.0032*(1.-far));
   } else if(id==31){                               // the metro; param = which lining
-    int k=int(par*8.+.5); float g=texture(uNoise,uv*.9).b,l=ns(uv*.11);
-    if(k<=1||k==3){                                // 0: white tiles with bevelled edges in running bond, 1: flat ones, 3: little square ones
+    int k=int(par*8.+.5); float g=texture(uNoise,uv*.9).b,l=ns(uv*.11),worn=max(par*8.-float(k),0.)*2.6;      // worn: what is over a whole number, how much of the glaze or the paint is gone
+    if(k<=1||k==3||k==8){                          // 0: white tiles with bevelled edges in running bond, 1: flat ones, 3: little square ones, 8: flat ones without bond
       vec2 sz=k==3?vec2(.025):vec2(.15,.075),b=uv/sz,fb=f2/sz; float rw=floor(b.y); if(k<3) b.x+=.5*mod(rw,2.); vec2 c=vec2(floor(b.x),rw),q=fract(b)-.5,wj=k==3?vec2(.05):vec2(.009,.018); float far=smoothstep(.22,.8,fb.y),v=mix(h21(c),.5,far);
       float j=max(pline(b.y,wj.y,fb.y),pline(b.x,wj.x,fb.x)); alb*=(k==3?.72+.5*v:.92+.11*v)*(.90+.16*l); alb=mix(alb,vec3(.30,.285,.25),j*.8); alb*=mix(1.,.86,smoothstep(.52,.85,ns(uv*vec2(.5,.06)+.3))); rough=mix(rough+.05*v,.8,max(j,far*.25));
+      if(worn>.06){ float z=smoothstep(.54,.80,ns(uv*vec2(.13,.19)+.37)),y=mix(step(1.-worn*z*.8,h21(c+17.)),worn*z*.8,far); alb=mix(alb,vec3(.31,.29,.26)*(.65+.6*g),y*.85); alb*=1.-.22*worn*z; rough=mix(rough,.9,y); }      // whole tiles gone
       vec3 px=dFdx(vP),py=dFdy(vP); vec2 ux=dFdx(uv),uy=dFdy(uv); float dt=sign(ux.x*uy.y-uy.x*ux.y); vec3 T=normalize((px*uy.y-py*ux.y)*dt+1e-9),B=normalize((py*ux.x-px*uy.x)*dt+1e-9); vec2 t=(h22(c+3.)-.5)*.022;
-      if(k==0){ vec2 e=(.5-abs(q))*sz; float r=smoothstep(.0135,.0115,min(e.x,e.y)); t+=(e.x<e.y?vec2(sign(q.x),0.):vec2(0.,sign(q.y)))*r*.42; }
+      if(k==0){ vec2 e=(.5-abs(q))*sz; float r=smoothstep(.0135,.0115,min(e.x,e.y)); t+=(e.x<e.y?vec2(sign(q.x),0.):vec2(0.,sign(q.y)))*r*.42*(1.-smoothstep(.10,.42,max(fb.y,fb.x))); }      // slants finer than a pixel would only sparkle
       if(dt!=0.) N=normalize(N+(T*t.x+B*t.y)*(1.-far));
     } else if(k==2){                               // speckled floor tiles
       vec2 b=uv/.30,fb=f2/.30; vec2 c=floor(b); float far=smoothstep(.22,.8,fb.y),j=max(pline(b.y,.008,fb.y),pline(b.x,.008,fb.x)); alb*=(.86+.18*mix(h21(c),.5,far))*(.78+.40*g)*(.84+.28*l); alb=mix(alb,vec3(.09,.085,.08),j*.6); rough=mix(rough,.8,max(j,smoothstep(.5,.8,l)*.4));
     } else if(k==4){                               // asphalt underfoot, polished by feet
       float h=texture(uNoise,uv*3.1).b; alb*=(.72+.36*h)*(.80+.34*l); alb*=mix(1.,.72,smoothstep(.62,.78,ns(uv*.9+.2))*.5); rough=clamp(rough+.25*(h-.4)+.18*l,.18,1.);
     } else if(k==5){ alb*=(.90+.12*g)*(.86+.22*l); alb*=mix(1.,.80,smoothstep(.62,.86,ns(uv*.21+.7)));
+      if(worn>.06){ float z=ns(uv*.17+.2)*.6+ns(uv*.71)*.3+g*.16,y=smoothstep(.70-.2*worn,.705-.2*worn+fw,z); alb=mix(alb,vec3(.36,.345,.315)*(.75+.4*g),y*.75); alb*=1.-.35*smoothstep(.05,.0,abs(z-(.70-.2*worn)))*(1.-y); }      // paint that peels
     } else {                                       // 6: the walls of the tunnels, 7: steel in them; both far from any light
       dim=.30; if(k==7){ metal=.75; alb*=.8+.35*l; } else { vec2 b=uv/vec2(1.2,.9); float j=max(pline(b.x,.008,f2.x/1.2),pline(b.y,.010,f2.y/.9))*(1.-smoothstep(.2,.7,fw)); alb*=(.55+.55*g)*(.55+.75*l); alb*=1.-.4*j; alb=mix(alb,vec3(.045,.040,.034),smoothstep(.46,.74,ns(uv*vec2(.7,.10)+.5))*.7); if(hi) N=bump(N,g*close,.004); }
     }
@@ -10398,7 +10400,7 @@ struct Kit {
       p.disc(0xf23c78, 346, 238, 9);
       p.poly(0xd8301f, {{206, 284}, {300, 292}, {292, 330}, {226, 326}});
       p.poly(0xd8301f, {{290, 292}, {346, 288}, {344, 300}, {292, 304}});
-      p.text("NYC", F_IMPACT, 26, 252, 309, 0xffffff, 60, 0, 0, 0, .05f);
+      p.text(NEW_YORK ? "NYC" : "75", F_IMPACT, 26, 252, 309, 0xffffff, 60, 0, 0, 0, .05f);
       weather(p, 79, 34, 8, .04f);
     });
     tGate = A.add(256, 256, [](Paint &p) {
@@ -10587,7 +10589,7 @@ struct Kit {
       unsigned c, o;
       const char *f;
       float r;
-    } tg[] = {{"KROM", 0x3ad0e8, 0x10103a, F_MARK, .08f},       {"ZEPH 1", 0xf23c78, 0x2a0a20, F_CHALK, -.05f}, {"SK8 NYC", 0xf7d02c, 0x1a1a1a, F_MARK, .03f},
+    } tg[] = {{"KROM", 0x3ad0e8, 0x10103a, F_MARK, .08f},       {"ZEPH 1", 0xf23c78, 0x2a0a20, F_CHALK, -.05f}, {NEW_YORK ? "SK8 NYC" : "SK8 PARIS", 0xf7d02c, 0x1a1a1a, F_MARK, .03f},
               {"OLLIE", 0x7ee04a, 0x103010, F_FUTURA, -.06f},   {"DUSK", 0xb070ff, 0x180830, F_IMPACT, .1f},    {"TRE 02", 0xff7a2a, 0x2a1000, F_MARK, -.1f},
               {"no comply", 0xf0f0f0, 0x202020, F_BRUSH, .05f}, {"RAD!", 0xe23030, 0xffffff, F_FUTURA, .12f}};
     for (int i = 0; i < 8; i++)
@@ -10601,7 +10603,7 @@ struct Kit {
       p.all(0xf5b81c);
       for (int i = 0; i < 16; i++) p.fill(i % 2 ? 0x111114 : 0xf5b81c, i * 50.f, 0, 50, 26);
       for (int i = 0; i < 16; i++) p.fill(i % 2 ? 0xf5b81c : 0x111114, i * 50.f, 184, 50, 26);
-      p.text("NYC", F_IMPACT, 190, 400, 105, 0xd8301f, 420, 0, 0xfff4e0, 18);
+      p.text(NEW_YORK ? "NYC" : "PARIS", F_IMPACT, 190, 400, 105, 0xd8301f, 420, 0, 0xfff4e0, 18);
       p.disc(0x111114, 110, 105, 50);
       p.disc(0xfff4e0, 110, 105, 34);
       p.disc(0x111114, 690, 105, 50);
@@ -36202,6 +36204,7 @@ enum TileLook { TI_BEVEL, TI_FLAT, TI_FLOOR, TI_MOSAIC, TI_BITUME, TI_PLASTER, T
 static Finish tiles(TileLook k, unsigned col, float rough = .16f) { return S(col, M_TILE, rough, 0, k / 8.f); }
 
 // Everything printed: names, line numbers, directions, the way out.
+static void hallPicture(struct Paint &p, int i);  // Paris: what is on them, see RoomArt
 struct MetroSigns {
   inline static std::vector<vec4> plate, onto, disc, strip;  // plate: per station; onto: per line, two directions; strip: per line, the map over the doors
   inline static std::vector<vec4> mosaic, toward, onward;     // mosaic: a name in tiles; toward: the same for directions; onward: the way to a line, arrow right, left, ahead
@@ -36283,6 +36286,7 @@ struct MetroSigns {
       });
       for (int i = 0; i < 3; i++)
         wallArt[i] = A.add(1000, 280, [&](Paint &p) {
+          if (!NEW_YORK && i != 1) return hallPicture(p, i);
           Rng r(77 + i);
           if (i == 0) {  // the river in the evening, with its ferries
             for (int k = 0; k < 14; k++) p.fill(Kit::hex(lerp(vec3{.96f, .62f, .32f}, vec3{.20f, .30f, .52f}, k / 13.f)), 0, 120 + k * 11.5f, 1000, 12);
@@ -36939,6 +36943,8 @@ static std::vector<HallShop> hallShops(const MetroStation &s) {
 }
 static bool hallMusic(const MetroStation &s, int e) { return (s.exits[e] != MetroStation::NONE || s.walk[e]) && ((int)fabsf(s.x + s.z * 3) + e) % 2 == 0; }  // somebody plays there
 static constexpr float BUSK_U = 3.6f, BUSK_V = 6.15f;
+static vec4 stallPaper(int n, bool magazine);  // Paris: what its newsstands sell, see RoomArt
+static vec4 stallMenu();
 static void hallShop(Dig &d, const MetroStation &s, const HallShop &q) {
   const float g = q.e ? -1.f : 1.f, w = (float)q.w, H = Dug::HALL, HV = Dug::HALL_V, F = 6.02f, u0 = q.u0, u1 = q.u1, mid = (u0 + u1) * .5f;
   static const unsigned col[] = {0x1d4e89, 0x8a4b1e, 0x2f6b45, 0xb03a3a, 0x3a2b24};
@@ -36950,7 +36956,7 @@ static void hallShop(Dig &d, const MetroStation &s, const HallShop &q) {
   Rng r(seed);
   auto ball = [&](vec3 c, float x, Finish f) {
     d.m.st = f;
-    d.m.ball(c, {x, x, x}, 8, 5);
+    d.m.ball(c, {x, x, x}, NEW_YORK || x > .1f ? 8 : 6, NEW_YORK || x > .1f ? 5 : 3);
   };
   if (q.kind == 3) {  // a booth for photographs, and a machine for cold drinks beside it
     const float m = u0 + 1.75f;
@@ -37034,10 +37040,10 @@ static void hallShop(Dig &d, const MetroStation &s, const HallShop &q) {
     for (int y = 0; y < 2; y++)
       for (int k = 0; k < 7; k++) {
         const vec3 c = P(u0 + .36f + k * .45f, .22f + y * .37f, F - .012f - .02f * y);
-        d.sign(c, .34f, .33f, to, k % 3 ? Kit::tPosters[(seed + k * 5 + y * 3) % 12] : Kit::tNews[(k + y) & 3]);
+        d.sign(c, .34f, .33f, to, NEW_YORK ? k % 3 ? Kit::tPosters[(seed + k * 5 + y * 3) % 12] : Kit::tNews[(k + y) & 3] : stallPaper(k + y * 3, y == 0));
       }
     for (int y = 0; y < 3; y++)
-      for (int k = 0; k < 11; k++) d.sign(P(u0 + .27f + k * .286f, 1.21f + y * .42f, HV - .13f), .25f, .32f, to, Kit::tPosters[(seed + k * 7 + y) % 12]);
+      for (int k = 0; k < 11; k++) d.sign(P(u0 + .27f + k * .286f, 1.21f + y * .42f, HV - .13f), .25f, .32f, to, NEW_YORK ? Kit::tPosters[(seed + k * 7 + y) % 12] : stallPaper(k * 3 + y, true));
     static const unsigned wrap[] = {0xd8372c, 0xf3b52b, 0x3a78c0, 0x54a052, 0x7b4a2a, 0xe87fa6};
     for (int k = 0; k < 22; k++) {
       const float u = u0 + .3f + (k % 11) * .13f, v = F + .02f + (k / 11) * .13f;
@@ -37079,7 +37085,7 @@ static void hallShop(Dig &d, const MetroStation &s, const HallShop &q) {
       d.m.st = S(0xf6f3ea, M_PLAIN, .4f);
       d.m.cyl(c, c + vec3{0, .10f + .05f * (k % 3), 0}, .035f, .045f, 10);
     }
-    d.sign(P(u0 + .75f, 1.70f, HV - .06f), 1.05f, .68f, to, MetroSigns::menu, .08f);
+    d.sign(P(u0 + .75f, 1.70f, HV - .06f), 1.05f, .68f, to, NEW_YORK ? MetroSigns::menu : stallMenu(), .08f);
     for (int y = 0; y < 3; y++)
       for (int k = 0; k < 6; k++) {
         const vec3 c = P(u1 - 1.6f + k * .24f, 1.05f + y * .42f, HV - .14f);
@@ -41648,12 +41654,13 @@ struct World {
     paintPlaces();
     if (gMetro.runs) {
       MetroSigns::paint();
+      if (!NEW_YORK) LookArt::paint();
       std::vector<TrainSigns::Line> l;
       for (auto &q : gMetro.line) l.push_back({q.name, q.col, q.ink, {q.stop.empty() ? "" : gMetro.stn[q.stop[q.end(0)].station].print(), q.stop.empty() ? "" : gMetro.stn[q.stop[q.end(1)].station].print()}});
       TrainSigns::paint(gAtlas, l, MetroSigns::plan);
       Mf67::paint(gAtlas, l);
       TrainMp05::paint(gAtlas, l);
-      if (!NEW_YORK) RoomSigns::paint();
+      if (!NEW_YORK) RoomSigns::paint(), RoomArt::paint();
     }
     if (NEW_YORK) AirSigns::paint();
     if (NEW_YORK) ParkSigns::paint();
@@ -77925,10 +77932,12 @@ struct MetroArt {
           else
             next = std::min(next, (float)w);
         }
-        const float v = l.plat(l.stop[j], l.wide() ? 2.28f : 1.7f);
+        const HallLook *look = NEW_YORK ? nullptr : hallLook(l.stop[j].station);
+        const vec3 h = look ? HallDress::board(*look, q, l.plat(l.stop[j], 1)) : vec3{l.plat(l.stop[j], l.wide() ? 2.28f : 1.7f), 3, 0};  // across, up, how far to where it hangs from
+        const float v = h.x;
         for (float u : {-9.f, 9.f}) {
           const vec2 at = MetroMap::place(q, u, v);
-          const mat4 X = mAt({at.x, q.y + 3, at.y}, q.yaw + q.bend * u);
+          const mat4 X = mAt({at.x, q.y + h.y, at.y}, q.yaw + q.bend * u);
           for (float g : {-1.f, 1.f}) {
             auto pic = [&](float r, float y, float ww, float h, vec4 uv, float em, float out = .064f) {
               const vec3 rt = vec3{0, 0, -g}, c = vec3{g * out, y, 0} + rt * r;
@@ -77950,7 +77959,7 @@ struct MetroArt {
           m.X = X;
           m.st = S(0x2a2c30, M_METAL, .4f);
           m.box({0, 0, 0}, {.050f, .27f, .72f});
-          for (float g : {-.5f, .5f}) m.cyl({0, .25f, g}, {0, l.wide() ? 2.4f : q.look == LK_OPEN ? 1.0f : q.air ? .8f : q.outside() ? 1.6f : 1.9f, g}, .014f, .014f, 5, false);
+          for (float g : {-.5f, .5f}) m.cyl({0, .25f, g}, {0, look ? h.z : l.wide() ? 2.4f : q.look == LK_OPEN ? 1.0f : q.air ? .8f : q.outside() ? 1.6f : 1.9f, g}, .014f, .014f, 5, false);
         }
       }
   }
@@ -79108,6 +79117,9 @@ struct Riders {
     int car, place;
     float from, go, sat_;  // seconds after the train has come to rest: boards: when he sets out, when he gets in and when he is at his seat. Else go: when he walks off
     Road a, b;             // from the street to where he waits, in the world, and from there to the seat in the frame of the car; or from the seat to the street, in the world
+    int seat = -1;         // where he sits while he waits, by its number in hallSet, and when he gets up again
+    float up = 0;
+    Road c;                // from there to where he will get in
   };
   struct Visit {
     int line, stop, train, pass;
@@ -79208,7 +79220,8 @@ struct Riders {
     const float dir = here.v < 0 ? -1.f : 1.f, side = (float)here.side;
     const MetroStation &s = gMetro.stn[here.station];
     const Rolling &car = l.of(v.train);
-    const float edge = l.rim(here), F = car.floor;
+    const float edge = l.rim(here), F = car.floor, lane = NEW_YORK ? 0 : hallSet(here.station).lane;
+    std::vector<uint8_t> taken(NEW_YORK ? 0 : hallSet(here.station).seat.size(), 0);
     for (int c = 0; c < car.cars; c++) {
       const bool tail = c == car.cars - 1;
       const float f = tail ? -1.f : 1.f;
@@ -79241,7 +79254,7 @@ struct Riders {
         if (r.p.empty()) continue;
         r = turned(r);
         const vec3 e = P.at({x + lat, F, 0});
-        const float u = MetroMap::local(s, e.x, e.z).x, v_ = l.plat(here, 2.1f + .6f * part(mix(was, 3, 3))), far_ = MetroMap::local(s, r.p[0].x, r.p[0].z).x, u1 = u + (far_ > u ? 1.2f : -1.2f);
+        const float u = MetroMap::local(s, e.x, e.z).x, v_ = l.plat(here, lane > 0 ? lane + .4f * part(mix(was, 3, 3)) : 2.1f + .6f * part(mix(was, 3, 3))), far_ = MetroMap::local(s, r.p[0].x, r.p[0].z).x, u1 = u + (far_ > u ? 1.2f : -1.2f);
         stroll(s, u1, u1, v_, w.a);
         if (s.bend != 0) stroll(s, u1, far_, v_, w.a);
         for (size_t n = 0; n < r.p.size(); n++) w.a.to(r.p[n], r.k[n]);
@@ -79259,11 +79272,36 @@ struct Riders {
         wayIn(s, dir, mix(h, 2, 2), w.a, true);
         if (w.a.p.empty()) continue;
         const vec3 to = P.at(spot);
-        const float u = MetroMap::local(s, to.x, to.z).x, v_ = l.plat(here, 2.3f + .5f * off), far_ = MetroMap::local(s, w.a.p.back().x, w.a.p.back().z).x, u1 = u + (far_ > u ? .9f : -.9f);
-        stroll(s, s.bend != 0 ? far_ : u1, u1, v_, w.a);
-        w.a.to(to);
+        const float u = MetroMap::local(s, to.x, to.z).x, v_ = l.plat(here, lane > 0 ? lane + .35f * off : 2.3f + .5f * off), far_ = MetroMap::local(s, w.a.p.back().x, w.a.p.back().z).x, u1 = u + (far_ > u ? .9f : -.9f);
+        const float early = 4 + 58 * part(mix(h, 6, 6));  // so long before the train he is there
+        if (early > 21 && part(mix(h, 6, 9)) < .8f) {     // time enough to sit down, if there is a free seat not far from his door
+          const auto &seat = hallSet(here.station).seat;
+          float best = 19;
+          for (int z = 0; z < (int)seat.size(); z++) {
+            if (taken[z] || (s.island ? (z & 1) == (l.plat(here, 1) > 0) : seat[z].v * l.plat(here, 1) < 0)) continue;  // on an island every other one is for the other track
+            if (const float d = fabsf(seat[z].u - u) + 5 * part(mix(h, z, 12)); d < best) best = d, w.seat = z;
+          }
+          if (w.seat >= 0) {
+            const HallSeat &q_ = seat[w.seat];
+            const vec2 f = MetroMap::place(s, q_.u, q_.v + q_.to * .55f);
+            const Road was = w.a;
+            stroll(s, s.bend != 0 ? far_ : q_.u, q_.u, v_, w.a);
+            w.a.to({f.x, s.y, f.y}), w.c.pace = w.a.pace, w.c.to({f.x, s.y, f.y});
+            stroll(s, q_.u, u1, v_, w.c);
+            w.c.to(to);
+            w.up = -w.c.time() - 7 - 4 * off;
+            if (w.up > 4 - early)
+              taken[w.seat] = 1;
+            else  // not worth sitting down
+              w.a = was, w.c = {}, w.seat = -1;
+          }
+        }
+        if (w.seat < 0) {
+          stroll(s, s.bend != 0 ? far_ : u1, u1, v_, w.a);
+          w.a.to(to);
+        }
         w.go = std::min(13.4f, std::min(8.f, 3.2f + .75f * out[d]) + .8f * n);
-        w.from = -4 - 58 * part(mix(h, 6, 6)) - w.a.time();
+        w.from = -early - w.a.time();
         const float lat = -.24f;
         w.b.to(spot);
         w.b.to({x + lat, F, side * (edge + .42f)});
@@ -79409,8 +79447,24 @@ struct Riders {
                 const CarPose P = l.pose(now, p.car, k);
                 walk(o.n, p.b, w - p.go, &P, *o.l);
               } else {
-                const float u = w - p.from, T = p.a.time();
-                walk(o.n, p.a, std::min(u, T), nullptr, *o.l);
+                float u = w - p.from, T = p.a.time();
+                if (p.seat >= 0 && u >= T) {
+                  if (w < p.up) {  // on a seat of the platform
+                    const HallSeat &c = hallSet(l.stop[j].station).seat[p.seat];
+                    const vec2 at = MetroMap::place(q, c.u, c.v), to = MetroMap::place(q, c.u, c.v + c.to);
+                    const float m = part(mix(p.h, 8, 8));
+                    o = person(p.h, true);
+                    o.n.p = {at.x, q.y + c.y, at.y}, o.n.yaw = atan2f(to.y - at.y, to.x - at.x), o.n.pose = PK_SIT, o.n.b = 1;
+                    o.n.a = std::min(1.f, (u - T) / .9f) * (1 - smooth(p.up - .9f, p.up, w));
+                    if (o.n.a >= 1 && m < .45f) o.n.hold = m < .22f ? HD_PAPER : m < .34f ? HD_TEXT : HD_NOD, o.n.phone = 1;
+                    else o.n.gaze = .5f * sinf((float)fmod(s.metro, 6283.) * (.12f + .1f * m) + o.n.id);
+                    put(o, false);
+                    continue;
+                  }
+                  u = w - p.up, T = p.c.time();
+                  walk(o.n, p.c, std::min(u, T), nullptr, *o.l);
+                } else
+                  walk(o.n, p.a, std::min(u, T), nullptr, *o.l);
                 if (u >= T) {  // waits
                   const CarPose P = l.pose(l.stop[j].s, p.car, k);
                   const float m = part(mix(p.h, 8, 8)), side = (float)l.stop[j].side;
@@ -79438,6 +79492,15 @@ struct Riders {
           }
         }
       }
+    }
+    if (!NEW_YORK && (in || foot < 45)) {  // on their way through the rooms
+      static RoomCrowd<Road> crowd;
+      crowd.around(s.metro, late, [&](uint32_t h, const Road &r, float u) {
+        if (len(r.at(u) - eye) > 60) return;
+        Body o = person(h, false);
+        walk(o.n, r, u, nullptr, *o.l);
+        put(o, true);
+      }, turned);
     }
     // in the halls: who sells there, who looks at what there is, and who makes music
     if (!NEW_YORK && (in || foot < 45))

@@ -296,3 +296,7 @@ static const Plants &plants() {
   static const Plants p;
   return p;
 }
+static bool housesBy(vec2 p, float r) {  // is a wall closer to p than r?
+  vec2 q;
+  return plants().built(p) || plants().wall.near(p, r, q);
+}

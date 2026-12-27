@@ -5,18 +5,6 @@
 //     or where another way comes in, each is cut by the others, so that walls,
 //     floor and vault close without teeth. What the signs say comes from the net.
 // ============================================================================
-struct RoomLook {  // how a station looks away from its platforms: one kit, coloured by its lines
-  Finish tile, frieze, line, floor, step;
-  static RoomLook of(int g) {
-    unsigned c[2] = {0x16357f, 0x16357f};
-    int n = 0;
-    for (int i = 0; i < RoomGraph::NS; i++)
-      if (metroRooms().group[i] == g && RoomGraph::runs(i) && n < 2) c[n++] = RAIL_LINE[RAIL_STN[i].line].col;
-    if (n == 1) c[1] = c[0];
-    static const unsigned FLOOR[4] = {0xa9a59b, 0x9c9a94, 0xb0a896, 0x8f9296};
-    return {tiles(TI_BEVEL, 0xf3f1ea, .10f), tiles(TI_FLAT, c[0], .12f), tiles(TI_FLAT, c[1], .12f), tiles(TI_FLOOR, FLOOR[(g * 7) & 3], .30f), HALL_STEP};
-  }
-};
 // What is written in the halls and ways and on the street: names with their accents, the exits with their numbers.
 struct RoomSigns {
   inline static std::vector<vec4> name, exit, number;  // per group; per opening; 1 and up
@@ -45,40 +33,36 @@ struct RoomSigns {
   }
 };
 
-// Where things stand in a ticket hall, in its frame. Found by trying: nothing may stand where one walks from any of its doors to any other.
-struct HallPlan {
-  struct Thing {
-    char what;           // o the ticket office, m a ticket machine, s a shop, p a poster, b a poster over a bench, w a big picture, k somebody with a keyboard, n the plan of the lines
-    int wall, kind;      // as in RoomGraph::Door, or -1: across the gates; kind of shop or number of the picture
-    float at, len, deep;
-    bool in;
-  };
-  std::vector<Thing> thing;
-  static float depth(char w) { return w == 'o' ? 1.5f : w == 'm' ? .62f : w == 's' ? 1.0f : w == 'k' ? 1.1f : w == 'b' ? .55f : .08f; }
-};
+#include "metro_halls.inc"
 static HallPlan planHall(int i) {
   const RoomGraph &G = roomGraph();
   const RoomHallRow &h = ROOM_HALL[i];
   HallPlan o;
   const float GATE_ = G.gate[i];
   const float U = h.hl - RoomGraph::HWALL, V = h.hw - RoomGraph::HWALL;
-  std::vector<vec2> a, b;  // the ways through it
+  std::vector<vec2> a, b;  // the ways through it: first those by the nearest gate, then those of people who keep to one side and so take the next
+  size_t main_ = 0;
   const int n = (int)G.door[i].size();
-  for (int p = 0; p < n; p++)
-    for (int q = 0; q < p; q++) {
-      std::vector<vec3> w;
-      G.through(i, p, q, w);
-      for (size_t k = 1; k < w.size(); k++) a.push_back(RoomGraph::local(h, {w[k - 1].x, w[k - 1].z})), b.push_back(RoomGraph::local(h, {w[k].x, w[k].z}));
-    }
+  for (float side : {0.f, -.7f, -.35f, .35f, .7f}) {
+    if (side != 0 && !roomLooks().hall[i]) break;
+    for (int p = 0; p < n; p++)
+      for (int q = 0; q < p; q++) {
+        if (side != 0 && G.door[i][p].in == G.door[i][q].in) continue;
+        std::vector<vec3> w;
+        G.through(i, p, q, w, side);
+        for (size_t k = 1; k < w.size(); k++) a.push_back(RoomGraph::local(h, {w[k - 1].x, w[k - 1].z})), b.push_back(RoomGraph::local(h, {w[k].x, w[k].z}));
+      }
+    if (side == 0) main_ = a.size();
+  }
   struct Box {
     float u0, u1, v0, v1;
   };
   std::vector<Box> taken;
-  auto free_ = [&](Box q, float room) {
+  auto free_ = [&](Box q, float room, bool all = false) {
     if (q.u0 < -U - .02f || q.u1 > U + .02f || q.v0 < -V - .02f || q.v1 > V + .02f) return false;
     for (auto &t : taken)
       if (q.u0 < t.u1 && q.u1 > t.u0 && q.v0 < t.v1 && q.v1 > t.v0) return false;
-    for (size_t k = 0; k < a.size(); k++) {
+    for (size_t k = 0, n_ = all ? a.size() : main_; k < n_; k++) {
       const int m = std::max(1, (int)(len(b[k] - a[k]) / .25f));
       for (int j = 0; j <= m; j++)
         if (const vec2 p = a[k] + (b[k] - a[k]) * ((float)j / m); p.x > q.u0 - room && p.x < q.u1 + room && p.y > q.v0 - room && p.y < q.v1 + room) return false;
@@ -135,6 +119,28 @@ static HallPlan planHall(int i) {
   };
   const int s0 = seed & 1 ? 2 : 3, s1 = 5 - s0;
   if (!office) office = place('o', 0, 3.2f, 0, {0, s0, s1});
+  if (const RoomFace *q = roomLooks().hall[i]) {
+    auto stand = [&](char what, int kind, float u, float v, float half, float room, float yaw) {  // free on the floor
+      const Box b{u - half, u + half, v - half, v + half};
+      if (!free_(b, room, what != 'x')) return false;
+      o.thing.push_back({what, -2, kind, u, v, yaw, u < GATE_}), taken.push_back(b);
+      return true;
+    };
+    if (!office) place('o', 0, 3.2f, -1, {0, s0, s1, 1});
+    furnish(*q, seed, U, V, s0, s1, place, stand);
+    for (size_t k = 0, n_ = o.thing.size(); k < n_; k++) {  // who waits his turn at the office and the machines
+      const HallPlan::Thing t = o.thing[k];
+      if (t.what != 'o' && t.what != 'T') continue;
+      const vec2 n = t.wall < 0 ? vec2{1, 0} : RoomGraph::outOf(t.wall) * -1.f, r = RoomGraph::right(n) * -1.f;
+      const vec2 at = t.wall == -1 ? vec2{t.at + .95f, t.kind * (V - t.len * .5f)} : t.wall < 2 ? vec2{-n.x * U, t.at} : vec2{t.at, -n.y * V};
+      for (int l = 0; l < (t.what == 'T' ? 2 : 1); l++)
+        for (int j = 1; j < 1 + (q->busy + 1) / 2; j++) {
+          const vec2 p = at + r * (t.what == 'T' ? (l ? .80f : -.80f) : t.len * .14f) + n * ((t.wall < 0 ? .60f : t.deep + .62f) + j * .68f);
+          if (!stand('x', 2, p.x, p.y, .22f, .35f, atan2f(-n.y, -n.x))) break;
+        }
+    }
+    return o;
+  }
   int m = 0;
   for (int k = 0; k < 3; k++) m += place('m', 0, .95f, 0, {s0, 0, s1});
   if (!m) place('m', 0, .95f, -1, {0, s0, s1, 1});
@@ -147,26 +153,20 @@ static HallPlan planHall(int i) {
   for (int k = 0; k < 6; k++) place('p', (seed >> 17) + k * 3 & 7, 2.5f, -1, k & 1 ? std::vector<int>{s0, s1, 0, 1} : std::vector<int>{s1, 1, s0, 0});
   return o;
 }
-static const HallPlan &hallPlan(int i) {
-  static const std::vector<HallPlan> all = [] {
-    std::vector<HallPlan> v(RoomGraph::NH);
-    for (int k = 0; k < RoomGraph::NH; k++)
-      if (roomGraph().hall[k]) v[k] = planHall(k);
-    return v;
-  }();
+static const HallPlan &hallPlan(int i) {  // each when it is first asked for: all at once would be felt in the picture
+  static std::vector<HallPlan> all(RoomGraph::NH);
+  static std::vector<std::once_flag> once(RoomGraph::NH);
+  std::call_once(once[i], [i] {
+    if (roomGraph().hall[i]) all[i] = planHall(i);
+  });
   return all[i];
 }
 
-struct RoomBuild {
+struct RoomBuild : RoomPieces {
   typedef RoomGraph::Cell Cell;
   typedef std::vector<vec2> Shape;
-  Kit &k;
-  MB m;
-  const RoomGraph &G = roomGraph();
-  RoomLook look;
-  int group;
   vec2 org{0, 0};  // tiles are counted from here
-  RoomBuild(Kit &k_, int g) : k(k_), m(&k_.mesh), look(RoomLook::of(g)), group(g) {}
+  using RoomPieces::RoomPieces;
 
   // ---- shapes on the plan ----
   static Shape cut(const Shape &s, vec2 n, float d) {  // keeps what lies beyond d along n
@@ -271,7 +271,6 @@ struct RoomBuild {
     const vec2 c = o + u * ((a + b) * .5f) + RoomGraph::right(u) * ((v0 + v1) * .5f);
     k.solid(SOL_BOX, {c.x, 0, c.y}, {(b - a) * .5f, 0, fabsf(v1 - v0) * .5f}, atan2f(u.y, u.x), y0, y1, y1, surf, thin);
   }
-  Dig frame(vec2 o, float y, float yaw) { return Dig(k, {o.x, y, o.y}, yaw); }
 
   // ---- signs ----
   struct Item {
@@ -425,10 +424,14 @@ struct RoomBuild {
     d.block({-.02f, -h * .5f - .05f, -w * .5f - .05f}, {.035f, h * .5f + .05f, w * .5f + .05f}, S(0x2c2f33, M_METAL, .4f, 0, .4f), 1);
     d.sign({.042f, 0, 0}, w, h, {1, 0, 0}, uv, em);
   }
-  void cabinets(Dig &d, float u, float pitch, float from, int n, float ends) {  // a row of gates across u: between its cabinets one walks; the flaps are folded away. ends: the row is fenced up to here
+  void cabinets(Dig &d, float u, float pitch, float from, int n, float ends, bool plain = true) {  // a row of gates across u: between its cabinets one walks; the flaps are folded away. ends: the row is fenced up to here; plain: else gateArt draws them
     const Finish steel = S(0xc2c6c8, M_PLAIN, .32f), dark = S(0x2a2c30, M_PLAIN, .3f);
     for (int i = 0; i <= n; i++) {
       const float v = from + (i - .5f) * pitch;
+      if (!plain) {
+        d.hard({u - .75f, 0, v - .13f}, {u + .75f, 1.02f, v + .13f}, SF_METAL, true);
+        continue;
+      }
       d.both({u - .75f, 0, v - .13f}, {u + .75f, 1.02f, v + .13f}, steel, SF_METAL, true);
       d.block({u - .74f, 1.02f, v - .11f}, {u + .74f, 1.05f, v + .11f}, dark);
       d.block({u - .55f, 1.05f, v - .07f}, {u - .25f, 1.13f, v + .07f}, dark, 4);  // where the ticket goes in, from either side
@@ -498,7 +501,7 @@ struct RoomBuild {
     const auto &own = G.cell[i];
     const int segs = (int)G.run[i].size() - 1;
     const RoomNode end[2] = {RoomNode::of(q.a), RoomNode::of(q.b)};
-    org = G.pt(i, 0);
+    org = G.pt(i, 0), wayNow = i;
     std::vector<const Cell *> host, all;  // pieces of ways this one ends at; and of those that end at it as well
     for (int e : {0, 1})
       if (end[e].kind == RoomNode::WAY && G.live(e ? q.b : q.a))
@@ -647,9 +650,12 @@ struct RoomBuild {
     const float ya = a.line(p), yb = a.line(q), low = sloped ? .4f : LAP, s0 = dot(p - org, a.u);
     wall(p, q, n, ya - low, yb - low, ya + RoomGraph::SPRING + LAP, yb + RoomGraph::SPRING + LAP, look.tile, s0, ya);
     const vec2 e = n * .008f;
-    wall(p + e, q + e, n, ya - low, yb - low, ya + .15f, yb + .15f, S(0x4a4742, M_PLAIN, .5f), s0);
-    wall(p + e, q + e, n, ya + 1.70f, yb + 1.70f, ya + 1.79f, yb + 1.79f, look.frieze, s0, ya);
-    wall(p + e, q + e, n, ya + 1.815f, yb + 1.815f, ya + 1.845f, yb + 1.845f, look.line, s0, ya);
+    wall(p + e, q + e, n, ya - low, yb - low, ya + .15f, yb + .15f, look.skirt, s0, ya);
+    if (!look.row) {
+      wall(p + e, q + e, n, ya + 1.70f, yb + 1.70f, ya + 1.79f, yb + 1.79f, look.frieze, s0, ya);
+      wall(p + e, q + e, n, ya + 1.815f, yb + 1.815f, ya + 1.845f, yb + 1.845f, look.line, s0, ya);
+    } else
+      bandOn(p + e, q + e, n, ya + 1.70f, yb + 1.70f, sloped);
     // the solid wall stands behind it; on stairs in short pieces, since other rooms may lie above and below
     const int c = sloped ? std::max(1, (int)ceilf((t.b - t.a) / 1.1f)) : 1;
     for (int j = 0; j < c; j++) {
@@ -669,6 +675,32 @@ struct RoomBuild {
       }
     }
   }
+  // The band of the ways of a name with a row: two courses of tiles in its colour, or a pattern; and fields of mosaic between it and the lowest course where they have those.
+  void bandOn(vec2 p, vec2 q, vec2 n, float ya, float yb, bool sloped) {
+    const vec2 u = norm(q - p);
+    const float L = len(q - p), s0 = dot(p - org, u);
+    if (!look.has('a')) wall(p, q, n, ya, yb, ya + .15f, yb + .15f, look.frieze, s0, ya);
+    else {
+      const int c = std::max(1, (int)roundf(L / 1.2f));
+      const bool turn = dot(cross(vec3{u.x, 0, u.y}, vec3{0, 1, 0}), vec3{n.x, 0, n.y}) < 0;
+      m.st = S(0xffffff, M_SIGN, .3f);
+      for (int j = 0; j < c; j++) {
+        const float s = (float)(turn ? j + 1 : j) / c, r = (float)(turn ? j : j + 1) / c;
+        const vec2 a = lerp2(p, q, s), b = lerp2(p, q, r);
+        const float h = lerp(ya, yb, s), g = lerp(ya, yb, r);
+        m.quadUV({a.x, h, a.y}, {b.x, g, b.y}, {b.x, g + .15f, b.y}, {a.x, h + .15f, a.y}, RoomArt::frieze);
+      }
+    }
+    if (!look.has('q') || sloped) return;
+    const float P = 3.2f;
+    for (float f = ceilf((s0 - 1.7f) / P) * P; f < s0 + L; f += P) {  // counted along the way, so that both of its walls have them in the same places
+      const float a = std::max(f, s0), b = std::min(f + 1.7f, s0 + L);
+      if (b - a < .3f) continue;
+      const bool deep = ((int)lroundf(f / P) & 1) == 0;
+      wall(p + u * (a - s0), p + u * (b - s0), n, ya - 1.40f, ya - 1.40f, ya - .10f, ya - .10f, tiles(TI_MOSAIC, deep ? 0x24336a : 0xd9d6cc, .2f), a, ya);
+    }
+  }
+  static vec2 lerp2(vec2 a, vec2 b, float t) { return a + (b - a) * t; }
   void low(const Cell &a, vec2 o, vec2 out, Span t) {  // the same where there is no vault: up to the floor it comes up through, or only a rail
     const vec2 p = o + a.u * t.a, q = o + a.u * t.b, n = out * -1.f;
     const float ya = a.line(p), yb = a.line(q), d = dot(out, RoomGraph::right(a.u));
@@ -799,6 +831,7 @@ struct RoomBuild {
     Dig d = frame(a.o, a.y0, atan2f(a.u.y, a.u.x));
     if (rise > 0) flight(d, 0, a.L, -a.w, a.w, 0, rise, n);
     else flight(d, a.L, 0, -a.w, a.w, rise, 0, n);
+    if (look.row) studs(a, rise);
     if (a.w > 1.5f && fabsf(rise) > 1.2f) {  // a wide one has a rail down its middle
       const vec3 A{0, .92f, 0}, B{a.L, rise + .92f, 0}, e = norm(B - A);
       d.m.st = HALL_PIPE;
@@ -814,6 +847,21 @@ struct RoomBuild {
       }
     }
   }
+  void studs(const Cell &a, float rise) {  // for the soles, on the level floor above stairs
+    const vec2 end = rise > 0 ? a.o + a.u * a.L : a.o, u = rise > 0 ? a.u : a.u * -1.f, v = RoomGraph::right(u);
+    const float y = std::max(a.y0, a.y1) + .007f;
+    bool room = false;
+    for (const auto &c : G.cell[wayNow]) room |= c.kind == RoomGraph::LEVEL && fabsf(c.y0 - y) < .03f && c.has(end + u * .85f, -.05f) && c.has(end + u * .05f, .02f);
+    if (!room) return;
+    const int n = std::max(1, (int)roundf(a.w * 2 / 1.2f));
+    m.st = S(0xffffff, M_SIGN, .6f);
+    for (int j = 0; j < n; j++) {
+      const float v0 = lerp(-a.w + .05f, a.w - .05f, (float)j / n), v1 = lerp(-a.w + .05f, a.w - .05f, (j + 1.f) / n);
+      auto P = [&](float s, float w) { const vec2 p = end + u * s + v * w; return vec3{p.x, y, p.y}; };
+      m.quadUV(P(.34f, v0), P(.34f, v1), P(.76f, v1), P(.76f, v0), RoomArt::studs);
+    }
+  }
+  int wayNow = -1;
   void rides(const Cell &a) {  // two escalators side by side; the steps move, see MetroArt
     const bool up = a.y1 > a.y0;
     const vec2 u = up ? a.u : a.u * -1.f, foot = up ? a.o : a.o + a.u * a.L, r = RoomGraph::right(u);
@@ -851,7 +899,7 @@ struct RoomBuild {
       const float at = since + s;
       if (at > 6.4f) {
         const vec2 p = a.o + a.u * s;
-        lamp({p.x, a.y0 + tilt * s + y - .45f, p.y}, 9.5f, .95f);
+        k.lights.push_back({{p.x, a.y0 + tilt * s + y - .45f, p.y}, NEON * look.light * .95f, 9.5f, {0, 0, 0}, 0});
         since = -s;
       }
     }
@@ -1029,7 +1077,9 @@ struct RoomBuild {
       if (w.w < V - .3f) rail_({w.x, 0, w.w + .04f}, {w.y, 0, w.w + .04f});
       if (const float x = open_ > 0 ? w.x - .04f : w.y + .04f; fabsf(x) < U - .3f) rail_({x, 0, w.z}, {x, 0, w.w});
     }
-    d.deck(-U, U, -V, V, H, ceil_, -1);
+    const bool dressed = look.row && !h.kind;  // a row in the table says how; halls on the street keep their plain ceilings
+    if (dressed) ceiling(d, U, V);
+    else d.deck(-U, U, -V, V, H, ceil_, -1);
     box(o, u, -h.hl, h.hl, -h.hw, h.hw, h.y + H, h.y + H + .28f, SF_BRICK);
     // walls with the holes where ways end
     for (int w = 0; w < 4; w++) {
@@ -1045,8 +1095,17 @@ struct RoomBuild {
         if (b - a < .005f) return;
         d.face(P(a, -LAP), P(b, -LAP), P(b, H + LAP), P(a, H + LAP), to, look.tile);
         auto band = [&](float y0, float y1, Finish f) { d.face(P(a, y0, .010f), P(b, y0, .010f), P(b, y1, .010f), P(a, y1, .010f), to, f); };
-        band(0, .16f, S(0x5a5650, M_PLAIN, .5f));
-        band(.92f, 1.04f, look.frieze), band(1.07f, 1.10f, look.line);
+        band(0, .16f, look.row ? look.skirt : S(0x5a5650, M_PLAIN, .5f));
+        if (!look.row) band(.92f, 1.04f, look.frieze), band(1.07f, 1.10f, look.line);
+        else if (look.has('a')) {
+          const int n_ = std::max(1, (int)roundf((b - a) / 1.2f));
+          for (int j = 0; j < n_; j++) {
+            const vec3 p = P(lerp(a, b, (float)j / n_), .92f, .010f), q = P(lerp(a, b, (j + 1.f) / n_), .92f, .010f);
+            const bool turn = dot(cross(q - p, vec3{0, 1, 0}), to) < 0;
+            d.m.st = S(0xffffff, M_SIGN, .3f);
+            d.m.quadUV(turn ? q : p, turn ? p : q, (turn ? p : q) + vec3{0, .15f, 0}, (turn ? q : p) + vec3{0, .15f, 0}, RoomArt::frieze);
+          }
+        } else band(.92f, 1.07f, look.frieze);
         const vec3 p = P(a, -.3f), q = P(b, H + .1f, -RoomGraph::HWALL);
         d.hard(p, q, SF_BRICK);
       };
@@ -1108,6 +1167,7 @@ struct RoomBuild {
     }
     if (h.kind) shell(i, d);
     // ceiling: beams, and light strips between them
+    if (!dressed) {
     const int nb = std::max(2, (int)roundf(U * 2 / 3.9f));
     for (int j = 0; j <= nb; j++) {
       const float x = lerp(-U + .11f, U - .11f, (float)j / nb);
@@ -1121,10 +1181,14 @@ struct RoomBuild {
         d.m.st = S(0xffffff, M_GLOW, .4f, .12f);
         d.m.box({x, H - .105f, v}, {.70f, .006f, .11f}, 8);
       }
+    }
     for (int j = 0; j < (h.hl > 5 ? 2 : 1); j++)
-      for (float v : {-V * .5f, V * .5f}) d.lamp({h.hl > 5 ? (j ? .5f : -.5f) * U : 0, H - .6f, v}, NEON * .95f, 9.5f);
+      for (float v : {-V * .5f, V * .5f}) d.lamp({h.hl > 5 ? (j ? .5f : -.5f) * U : 0, H - .6f, v}, NEON * look.light * .95f, 9.5f);
     // a border on the floor
-    for (float s : {-1.f, 1.f}) {
+    if (look.row) {
+      const vec4 w = pit ? G.well(i, *pit) : vec4{};
+      field(d, U, V, GATE_, pit ? &w : nullptr, plan);
+    } else for (float s : {-1.f, 1.f}) {
       d.deck(-U + .5f, U - .5f, s * (V - .72f), s * (V - .58f), .004f, dark), d.deck(-U + .7f, U - .7f, s * (V - .84f), s * (V - .78f), .004f, look.line);
       d.deck(s * (U - .72f), s * (U - .58f), -V + .72f, V - .72f, .004f, dark), d.deck(s * (U - .84f), s * (U - .78f), -V + .84f, V - .84f, .004f, look.line);
     }
@@ -1136,19 +1200,28 @@ struct RoomBuild {
       if (t.what == 'o' && t.wall < 0) office = t.len, side_ = t.kind;
     {
       Dig e = d;
-      cabinets(e, GATE_, g.pitch, g.from, g.n, 0);
+      cabinets(e, GATE_, g.pitch, g.from, g.n, 0, !look.row);
+      if (look.row) gateArt(e, GATE_, g.pitch, g.from, g.n);
+      const float fence = look.has('g') ? 2.20f : 1.34f;  // glass beside them, in one place up to over the heads
       const Finish steel = S(0xb4b8ba, M_METAL, .35f, 0, .6f);
       const float a = g.lane(g.n - 1) + g.pitch * .5f + .13f;
+      const float a_ = a;
       for (float s : {-1.f, 1.f}) {
         const float b = side_ == (int)s ? V - office : V;
-        if (b - a < .06f) continue;
-        d.block({GATE_ - .03f, 1.28f, s * a}, {GATE_ + .03f, 1.34f, s * b}, steel);
+        if (b - a_ < .06f) continue;
+        const float a = look.row && (side_ ? side_ != (int)s : s > 0) ? wayOut(e, GATE_, s, a_, b) : a_;
+        d.block({GATE_ - .03f, fence - .06f, s * a}, {GATE_ + .03f, fence, s * b}, steel);
         d.block({GATE_ - .02f, .06f, s * a}, {GATE_ + .02f, .12f, s * b}, steel);
         const int c = std::max(1, (int)((b - a) / 1.3f));
-        for (int j = 0; j <= c; j++) d.block({GATE_ - .025f, 0, s * lerp(a, b, (float)j / c) - .025f}, {GATE_ + .025f, 1.32f, s * lerp(a, b, (float)j / c) + .025f}, steel);
-        d.g.st = S(0xb8ccca, M_PANE, .1f, 0, .05f);
-        d.g.bbox({GATE_ - .008f, .12f, std::min(s * a, s * b)}, {GATE_ + .008f, 1.28f, std::max(s * a, s * b)}, 4 | 8);
-        d.hard({GATE_ - .05f, 0, s * a}, {GATE_ + .05f, 1.34f, s * b}, SF_METAL, true);
+        for (int j = 0; j <= c; j++) d.block({GATE_ - .025f, 0, s * lerp(a, b, (float)j / c) - .025f}, {GATE_ + .025f, fence - .02f, s * lerp(a, b, (float)j / c) + .025f}, steel);
+        if (look.row && !look.has('g')) {
+          d.m.st = S(0xffffff, M_SIGN, .7f);
+          for (int j = 0; j < c; j++) d.m.quadUV({GATE_, .12f, s * lerp(a, b, (float)j / c)}, {GATE_, .12f, s * lerp(a, b, (j + 1.f) / c)}, {GATE_, fence - .06f, s * lerp(a, b, (j + 1.f) / c)}, {GATE_, fence - .06f, s * lerp(a, b, (float)j / c)}, RoomArt::reeds);
+        } else {
+          d.g.st = S(0xb8ccca, M_PANE, .1f, 0, .05f);
+          d.g.bbox({GATE_ - .008f, .12f, std::min(s * a, s * b)}, {GATE_ + .008f, fence - .06f, std::max(s * a, s * b)}, 4 | 8);
+        }
+        d.hard({GATE_ - .05f, 0, s * a}, {GATE_ + .05f, fence, s * b}, SF_METAL, true);
       }
     }
     {  // over the gates: the lines for who comes from the street, the way out for who comes from the trains
@@ -1161,8 +1234,8 @@ struct RoomBuild {
           q.line = RAIL_STN[s].line, q.dir = 2, q.stn = s;
           if (!have) l.push_back(q);
         }
-      const vec2 c = RoomGraph::world(h, GATE_, 0);
-      board({c.x + u.x * .05f, h.y + H - .36f, c.y + u.y * .05f}, u, {{2, l}}, 3.4f, true, l.size() > 2 ? .34f : .24f);
+      const vec2 c = RoomGraph::world(h, GATE_, 0), by = RoomGraph::right(u) * (look.row ? 1.25f : 0);  // side by side: one hides the name on the back of the other otherwise
+      board({c.x + u.x * .05f + by.x, h.y + H - .36f, c.y + u.y * .05f + by.y}, u, {{2, l}}, 3.4f, true, l.size() > 2 ? .34f : .24f);
       std::vector<Item> x;
       for (int s = ROOM_GROUP[group].mouth0; s < ROOM_GROUP[group].mouth1; s++)
         if (G.mouth[s]) {
@@ -1171,20 +1244,30 @@ struct RoomBuild {
           x.push_back(q);
         }
       std::sort(x.begin(), x.end(), [](const Item &a, const Item &b) { return ROOM_MOUTH[a.mouth].no < ROOM_MOUTH[b.mouth].no; });
-      board({c.x - u.x * .05f, h.y + H - .36f, c.y - u.y * .05f}, u * -1.f, {{2, x}}, 3.4f, true, .26f);
+      board({c.x - u.x * .05f - by.x, h.y + H - .36f, c.y - u.y * .05f - by.y}, u * -1.f, {{2, x}}, 3.4f, true, .26f);
     }
     hung = 0;
-    for (auto &t : plan.thing) thing(h, i, t);
+    for (auto &t : plan.thing) {
+      const size_t n = k.lights.size();
+      thing(h, i, t);
+      if (look.row && t.what == 's' && k.lights.size() > n + 1) k.lights.resize(n + 1);  // one lamp a stall: with three of them in a hall every one more is felt in the time a picture takes
+    }
   }
   int hung = 0;  // posters in this hall so far
   void thing(const RoomHallRow &h, int i, const HallPlan::Thing &t) {
     const float U = h.hl - RoomGraph::HWALL, V = h.hw - RoomGraph::HWALL;
+    if (t.wall == -2) {  // free on the floor
+      Dig e = frame(RoomGraph::world(h, t.at, t.len), h.y, h.yaw);
+      if (t.what != 'x') RoomPieces::thing(h, i, t, e);
+      return;
+    }
     const vec2 n = t.wall < 0 ? vec2{0, 0} : RoomGraph::outOf(t.wall);
     // its own frame: x along the wall to the right of who looks at it, z out of the wall towards him
     const vec2 at = t.wall < 0 ? vec2{t.at, t.kind * (V - t.len * .5f)} : t.wall < 2 ? vec2{n.x * U, t.at} : vec2{t.at, n.y * V}, W = RoomGraph::world(h, at.x, at.y);
     const float out = h.yaw + (t.wall < 0 ? 0 : atan2f(-n.y, -n.x));
     Dig e = frame(W, h.y, out - PI * .5f);
     const Finish steel = S(0xb4b8ba, M_METAL, .35f, 0, .6f), blue = S(0x24344e, M_PLAIN, .4f), dark = S(0x2c2f33, M_METAL, .4f, 0, .4f);
+    if (look.row && RoomPieces::thing(h, i, t, e)) return;
     switch (t.what) {
       case 'o': {  // the ticket office: a counter behind glass, light inside, a clerk (see Riders)
         const float L = t.len * .5f, z0 = t.wall < 0 ? -.95f : 0, z1 = t.wall < 0 ? .95f : t.deep, top = 2.45f;
@@ -1232,6 +1315,12 @@ struct RoomBuild {
       case 'w': {
         e.block({-2.68f, .50f, 0}, {2.68f, 2.08f, .03f}, dark);
         const bool old = NEW_YORK && t.kind == 3;  // the picture over the block party hung there
+        if (t.kind == 9) {
+          e.block({-2.75f, .36f, 0}, {2.75f, 2.37f, .045f}, dark), e.sign({0, 1.365f, .05f}, 5.4f, 1.98f, {0, 0, 1}, RoomArt::splinters, .05f);
+          e.block({-2.5f, 0, .10f}, {2.5f, .10f, .24f}, dark), e.deck(-2.45f, 2.45f, .12f, .22f, .102f, S(0xfff0d8, M_GLOW, .4f, .12f));
+          e.lamp({0, .7f, 1.0f}, NEON * .5f, 4);
+          break;
+        }
         e.sign({0, 1.29f, .04f}, 5.2f, 1.46f, {0, 0, 1}, old ? Kit::tMural : MetroSigns::wallArt[t.kind % 3], .03f);
         break;
       }
@@ -1377,19 +1466,13 @@ struct RoomBuild {
       wall(a, b, n, y(a) - CURB - .1f, y(b) - CURB - .1f, y(a), y(b), S(0x9a948b, M_STONE, .7f, 0, .9f));
     }
   }
-  std::vector<int> linesOf() const {
-    std::vector<int> l;
-    for (int s = 0; s < RoomGraph::NS; s++)
-      if (metroRooms().group[s] == group && RoomGraph::runs(s) && std::find(l.begin(), l.end(), RAIL_STN[s].line) == l.end()) l.push_back(RAIL_STN[s].line);
-    std::sort(l.begin(), l.end());
-    return l;
-  }
   void street_(int i, Dig &d, float low) {  // what stands on the pavement round the stairs
     const RoomMouthRow &q = ROOM_MOUTH[i];
     const float A = 2.9f, W = 1.1f, t = .17f;
     const Finish stone = S(0xb3aca0, M_STONE, .8f, 0, .3f), cap = S(0xc7c1b4, M_STONE, .75f, 0, .3f), iron = S(0x2f4a3a, M_METAL, .45f);
     MB &b = d.m;
     const std::vector<int> l = linesOf();
+    if (const bool dressed = street(i, d, low); dressed) return overStairs(i, d);
     if ((group * 37 + 11) % 5 == 0) {  // one of the entrances of 1900
       ironEntrance(d, [&](float u, float y, float v) { return vec3{A - u, y, v}; }, 0, A * 2, -W, W, 0, RoomSigns::name[group]);
       d.block({-A - t, low - .3f, -W - t}, {-A, .02f, W + t}, stone, 4);
@@ -1451,6 +1534,20 @@ struct RoomBuild {
     const bool old = (group * 37 + 11) % 5 == 0;
     name({-A - t - .035f, .76f, 0}, {-1, 0, 0}, 2.3f);
     for (float s : {-1.f, 1.f}) name({-.6f, old ? 1.35f : .76f, s * (W + t + .035f)}, {0, 0, s}, 4);
+    overStairs(i, d);
+  }
+  void overStairs(int i, Dig &d) {
+    const RoomMouthRow &q = ROOM_MOUTH[i];
+    const float A = 2.9f;
+    if (look.row)  // round lamps in the lintel
+      for (int j = 0; j < 4; j++) {
+        const float v = (j - 1.5f) * .5f;
+        d.m.st = S(0xfff3dc, M_GLOW, .4f, .14f);
+        for (int n = 1; n < 7; n++) {
+          auto c = [&](int k_) { return vec3{-A + .006f, -.455f + cosf(TAU * k_ / 8) * .036f, v + sinf(TAU * k_ / 8) * .036f}; };
+          d.face(c(0), c(n), c(n + 1), c(0), {1, 0, 0}, d.m.st);
+        }
+      }
     if (q.no > 0 && RoomSigns::exit[i].z > 0) {  // over the lip, for who comes up or looks down
       d.block({-A + .0f, -.40f, -1.0f}, {-A + .03f, -.08f, 1.0f}, S(RoomSigns::BLUE, M_PLAIN, .4f));
       d.sign({-A + .033f, -.24f, 0}, 2, .32f, {1, 0, 0}, RoomSigns::plain(), .04f);
@@ -1495,6 +1592,7 @@ struct RoomBuild {
     const RoomMouthRow &q = ROOM_MOUTH[i];
     if (q.kind) return;
     Dig d = frame({q.x, q.z}, q.y + CURB, q.yaw);
+    if (farStreet(i, d)) return;
     const Finish stone = S(0x8d8a80, M_STONE, .8f, 0, .3f), dark = S(0x26282a, M_PLAIN, .9f);
     d.block({-3.07f, -.6f, -1.27f}, {-2.9f, .75f, 1.27f}, stone, 4);
     for (float s : {-1.f, 1.f}) d.block({-2.9f, -.6f, s * 1.1f}, {2.9f, .75f, s * 1.27f}, stone, 4);
@@ -1507,7 +1605,7 @@ struct RoomBuild {
   }
 };
 static void metroRoom(Kit &k, const MetroPart &q, bool fine) {
-  RoomBuild b(k, q.kind == 20 ? ROOM_HALL[q.a].group : q.kind == 21 ? ROOM_WAY[q.a].group : ROOM_MOUTH[q.a].group);
+  RoomBuild b(k, q.kind == 20 ? ROOM_HALL[q.a].group : q.kind == 21 ? ROOM_WAY[q.a].group : ROOM_MOUTH[q.a].group, q.kind == 20 ? q.a : -1);
   if (!fine) return b.far_(q.kind, q.a);
   if (q.kind == 20) b.hallOf(q.a);
   if (q.kind == 21) b.way(q.a);

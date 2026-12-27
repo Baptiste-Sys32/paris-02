@@ -45,7 +45,7 @@ static bool gRailAll = true;
 static bool gRailAll = false;
 #endif
 // The lines that have their stations. The others are only drawn on the transport map: no train runs there, and nothing of them is built.
-static const char *const RAIL_OPEN[] = {"3", "5", "8", "9", "11"};
+static const char *const RAIL_OPEN[] = {"3", "3bis", "5", "8", "9", "11"};
 static bool railOpen(const char *name) {
   for (const char *n : RAIL_OPEN)
     if (!strcmp(n, name)) return true;
@@ -78,7 +78,7 @@ static int railRow(const RailLineRow &l, const RailPath &t, float s) {
 }
 static bool railAir(int row) { return row >= 0 && (RAIL_PART[row].kind == 6 || RAIL_PART[row].kind == 9 || (RAIL_PART[row].kind == 0 && RAIL_STN[RAIL_PART[row].flags].air)); }  // does it lie in the open?
 static float railRoom(const RailPartRow &q, float g, bool wide) {  // from the middle to the outer side of all that belongs to a piece
-  return q.kind == 0 ? (wide ? 9.9f : 7.5f) : q.kind == 6 ? g * .5f + 3.2f : g * .5f + (wide ? 2.6f : 2.f) + (q.kind == 9 ? .6f : 0);
+  return q.kind == 0 ? (wide ? 9.9f : !strcmp(RAIL_STN[q.flags].name, "Porte de Champerret") ? 10.9f : 7.5f) : q.kind == 6 ? g * .5f + 3.2f : g * .5f + (wide ? 2.6f : 2.f) + (q.kind == 9 ? .6f : 0);
 }
 
 void MetroMap::paris() {

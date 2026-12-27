@@ -161,7 +161,7 @@ struct RoomGraph {
     return {1, 0};
   }
 
-  std::vector<vec2> beside(int stn, vec2 a, vec2 b) const {  // along the middle of the platform from somewhere at its ends to somewhere else there
+  std::vector<vec2> beside(int stn, vec2 a, vec2 b) const {  // along the platform from somewhere at its ends to somewhere else there
     const RailLineRow &l = RAIL_LINE[RAIL_STN[stn].line];
     std::vector<vec2> o;
     for (int i = l.part0; i < l.part1; i++) {
@@ -175,7 +175,7 @@ struct RoomGraph {
         for (float x = q.s0; x <= q.s1; x += .5f)
           if (const vec2 c = track(l, x, &u); len(p - c) < best) best = len(p - c), s[e] = x, v[e] = dot(p - c, right(u)) + q.gap0 * .5f;
       }
-      const float w = RAIL_STN[stn].form == 1 ? 0.f : sgn(v[0]) * (pit[stn] ? 3.4f : 5.1f), g = sgn(s[1] - s[0]);
+      const float g = sgn(s[1] - s[0]), w = RAIL_STN[stn].form == 1 ? g * std::min(1.25f, q.gap0 * .25f - .65f) : sgn(v[0]) * (pit[stn] ? 3.4f : 5.1f);  // on an island beside its seats and boards, on the right
       for (float x = s[0] + g * 3; (s[1] - x) * g > 2; x += g * 6) {
         vec2 u;
         const vec2 c = track(l, x, &u);
@@ -210,6 +210,13 @@ struct RoomGraph {
         if (const vec2 a = track(l, s, &u); fabsf(dot(p - a, u)) < best) best = fabsf(dot(p - a, u)), o = dot(p - a, right(u)) + q.gap0 * .5f;
     }
     return o;
+  }
+  static bool ashore(int stn, vec3 &p) {  // from a way that opens in the wall along a platform straight out on it: only then does one turn, or one would walk through the jamb
+    const float v = fabsf(across(stn, {p.x, p.z}));
+    if (v < 6 || v > 1e8f) return false;
+    const vec2 q = vec2{p.x, p.z} - quay(stn, {p.x, p.z}) * (1.3f + std::max(0.f, v - 7));
+    p.x = q.x, p.z = q.y;
+    return true;
   }
   static bool onQuay(int stn, vec2 p) {  // do stairs begin there on the platform itself, away from its walls?
     const bool wide = !strncmp(RAIL_LINE[RAIL_STN[stn].line].name, "A", 1);
@@ -471,7 +478,7 @@ struct RoomGraph {
       if (const int g = metroRooms().group[i]; g >= 0 && runs(i)) open[g] = 1;
     for (int i = 0; i < NH; i++) hall[i] = open[ROOM_HALL[i].group] && (!ROOM_HALL[i].kind || runs(ROOM_HALL[i].stn));
     for (int i = 0; i < NW; i++) way[i] = open[ROOM_WAY[i].group];
-    for (int i = 0; i < NM; i++) mouth[i] = open[ROOM_MOUTH[i].group];
+    for (int i = 0; i < NM; i++) mouth[i] = open[ROOM_MOUTH[i].group] && !(ROOM_MOUTH[i].no == 9 && !strcmp(ROOM_GROUP[ROOM_MOUTH[i].group].name, "Saint-Lazare"));  // Cour du Havre, closed for good
     for (bool more = true; more;) {
       more = false;
       std::vector<int> h(NH, 0), w(NW, 0);

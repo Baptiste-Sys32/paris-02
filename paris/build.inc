@@ -1431,7 +1431,9 @@ struct CityKit {
     const vec3 col = Facade::paint(q.lay, un);
     const int trade = ShopTrade::pick(r);
     const ShopTrade &t = ShopTrade::of(trade);
-    const bool closed = r.chance(.07f), cafe = trade < 2, blind = Facade::awning(q.lay, un) || cafe;
+    const bool closed = r.chance(.07f), cafe = trade < 2;
+    bool blind = Facade::awning(q.lay, un) || cafe;
+    for (float s = .5f; s < w && blind; s += 1) blind = openingBy(A + u * s + o * (bulge + 1.2f), .7f) < 0;  // none through the ironwork over the stairs to the metro
     const Finish wood = S(col * r.r(.95f, 1.08f), M_PLAIN, .45f), dark = S(col * .72f, M_PLAIN, .5f);
     const bool rightDoor = r.chance(.5f);
     const float dw = .96f, dx = w < 3 ? (rightDoor ? w - .18f - dw : .18f) : r.chance(.4f) ? (w - dw) * .5f : rightDoor ? w - .18f - dw : .18f;
@@ -1480,7 +1482,7 @@ struct CityKit {
       auto open = [&](float s, float out, float &g) {  // is this spot on the pavement, with room to walk past?
         const vec2 p = A + u * s + o * (bulge + out), e = p + o * 2.0f;
         g = P.land(p.x, p.y) + CURB;
-        return P.zone(p.x, p.y) >= 0 && P.zone(e.x, e.y) >= 0 && C.soilAt(e.x, e.y) == City::PAVED && !plants().treeBy(p, 1.1f) && !plants().itemBy(p, 1.6f);
+        return P.zone(p.x, p.y) >= 0 && P.zone(e.x, e.y) >= 0 && C.soilAt(e.x, e.y) == City::PAVED && !plants().treeBy(p, 1.1f) && !plants().itemBy(p, 1.6f) && openingBy(p, .9f) < 0;
       };
       const float yaw = atan2f(o.y, o.x);
       float g;
