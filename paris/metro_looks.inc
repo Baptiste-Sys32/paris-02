@@ -771,9 +771,20 @@ struct HallDress {
   }
 
   // ---- the lamps over the platform of side g; v: how far across they hang ----
+  // From where to where such a row runs: up to stairs that climb through it, where heads would meet it.
+  vec2 row(float v, float y) const {
+    vec2 o{-half + .5f, half - .5f};
+    for (auto &d : hallDoors(stn))
+      if (d.kind == HallDoor::UP && v > d.v0 - .3f && v < d.v1 + .3f) {
+        const float u = lerp(d.u0, d.u1, sat((y - 2.7f) / d.y));
+        d.u1 > d.u0 ? o.y = std::min(o.y, u) : o.x = std::max(o.x, u);
+      }
+    return o;
+  }
   // The outline (across, up) of something that glows, drawn along the hall with a picture that covers `every` metres of it.
   void glow(float every, const std::vector<vec2> &p, vec4 uv, float em) const {
-    const float a = -half + .5f, L = 2 * half - 1;
+    const vec2 r = row(p[0].x, p[1].y);
+    const float a = r.x, L = r.y - r.x;
     const int n = std::max(1, (int)roundf(L / every));
     float all = 0, sum = 0;
     for (size_t j = 0; j + 1 < p.size(); j++) all += len(p[j + 1] - p[j]);
@@ -787,8 +798,11 @@ struct HallDress {
   }
   void hung(float v, float y, float every, float r, const Finish &f) const {  // rods up to the ceiling
     const int n = (int)roundf(2 * half / every);
+    const vec2 from = row(v, y);
     for (int i = 0; i < n; i++) {
-      Dig d = here(-half + (i + .5f) * 2 * half / n);
+      const float x = -half + (i + .5f) * 2 * half / n;
+      if (x < from.x || x > from.y) continue;
+      Dig d = here(x);
       rod(d, 0, v, y, h.top(v), r, f);
     }
   }
@@ -807,7 +821,7 @@ struct HallDress {
     return {v, y, (k.lamp == 'a' || k.lamp == 'c' ? lampY(k) + .02f : k.lamp == 'o' ? lampY(k) + .30f : h.top(fabsf(v) + .5f)) - y};
   }
   void lamps(float g) const {
-    const float v = lampV(g), y = lampY(), a = -half + .5f, b = half - .5f;
+    const float v = lampV(g), y = lampY(), a = row(v, y).x, b = row(v, y).y;
     const Finish iron = S(k.iron, M_PLAIN, .35f);
     if (k.lamp == 'r') {
       w.sweep(along(a, b), {{v - .10f, UP + y + .10f, 0}, {v - .06f, UP + y + .02f, 0}, {v + .06f, UP + y + .02f, 0}, {v + .10f, UP + y + .10f, 0}}, {v, UP + y + .3f, 0}, true, S(0xa3a19a, M_PLAIN, .5f), true);
@@ -875,6 +889,7 @@ struct HallDress {
       }
       if (k.vault == 'L') y_ = 2.6f, v_ = v - g * .5f;
       if (h.twin && k.lamp == 'c') r = 11.5f;
+      if (const float e = x < a ? a - x : x - b; e > .5f) y_ = std::min(h.top(v_) - .4f, y_ + e * .5f);  // over the stairs
       here(x).lamp({0, y_, v_}, c, r);
     }
   }

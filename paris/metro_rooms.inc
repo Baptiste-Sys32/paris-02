@@ -185,8 +185,20 @@ struct RoomBuild : RoomPieces {
     return a * .5f;
   }
   static Shape shape(const Cell &c) { return Shape(c.p, c.p + c.n); }
+  static Shape grown(const Shape &s, float by) {  // a hair larger all round: no light falls through where two pieces meet that were rounded each in its own way
+    Shape a, o;
+    for (vec2 p : s)
+      if (a.empty() || (len(p - a.back()) > 1e-3f && len(p - a[0]) > 1e-3f)) a.push_back(p);
+    const size_t n = a.size();
+    if (n < 3) return s;
+    for (size_t i = 0; i < n; i++) {
+      const vec2 e = norm(RoomGraph::right(a[i] - a[(i + n - 1) % n])), g = norm(RoomGraph::right(a[(i + 1) % n] - a[i]));  // both look inside
+      o.push_back(a[i] - (e + g) * (by / std::max(.5f, 1 + dot(e, g))));
+    }
+    return o;
+  }
   static void minus(std::vector<Shape> &v, const Shape &h) {  // takes a convex shape out of all of them
-    if (h.size() < 3 || size(h) < 1e-4f) return;
+    if (h.size() < 3 || size(h) < 4e-6f) return;
     vec2 lo{1e9f, 1e9f}, hi{-1e9f, -1e9f};
     for (vec2 p : h) lo = {std::min(lo.x, p.x), std::min(lo.y, p.y)}, hi = {std::max(hi.x, p.x), std::max(hi.y, p.y)};
     std::vector<Shape> o;
@@ -203,7 +215,7 @@ struct RoomBuild : RoomPieces {
         if (len(e) < 1e-4f) continue;
         const vec2 n = norm(RoomGraph::right(e));  // looks inside
         const Shape out = cut(rest, n * -1.f, -dot(n, h[i]));
-        if (out.size() > 2 && size(out) > 1e-4f) o.push_back(out);
+        if (out.size() > 2 && size(out) > 4e-6f) o.push_back(out);  // what is dropped is a pinhole: no more than two millimetres square
         rest = cut(rest, n, dot(n, h[i]));
       }
     }
@@ -239,7 +251,7 @@ struct RoomBuild : RoomPieces {
 
   // ---- faces ----
   void flat(const Shape &s, const std::function<float(vec2)> &y, float up, Finish f) {
-    if (s.size() < 3 || size(s) < 2e-4f) return;
+    if (s.size() < 3 || size(s) < 4e-6f) return;
     m.st = f;
     uint32_t v0 = 0;
     for (size_t i = 0; i < s.size(); i++) {
@@ -512,7 +524,16 @@ struct RoomBuild : RoomPieces {
       for (auto &c : G.cell[j.way]) all.push_back(&c);
     auto level = [&](const Cell &a, const Cell &b) {  // of another way only what lies at the very same height opens a wall: one that passes a metre lower is another room
       const bool mine = &b >= own.data() && &b < own.data() + own.size();
-      return std::min(fabsf(a.y0 - b.y0), std::min(fabsf(a.y1 - b.y1), fabsf(a.y0 - b.y1))) < (mine ? 1.2f : .35f);
+      const float most = mine ? 1.2f : .35f;
+      if (std::min(fabsf(a.y0 - b.y0), std::min(fabsf(a.y1 - b.y1), fabsf(a.y0 - b.y1))) >= most) return false;
+      if (a.y0 == a.y1 && b.y0 == b.y1) return true;
+      Shape both = shape(a);  // stairs may end at that height and still pass far below or above it here
+      for (int j = 0; j < b.n && both.size() > 2; j++)
+        if (const vec2 e = b.p[(j + 1) % b.n] - b.p[j]; len(e) > 1e-4f) both = cut(both, norm(RoomGraph::right(e)), dot(norm(RoomGraph::right(e)), b.p[j]));
+      if (both.size() < 3) return true;
+      float near_ = 1e9f;
+      for (vec2 p : both) near_ = std::min(near_, fabsf(a.floor(p) - b.floor(p)));
+      return near_ < most;
     };
     const float w = own[0].w;
     // floor
@@ -522,7 +543,7 @@ struct RoomBuild : RoomPieces {
       if (a.kind == RoomGraph::RIDES) rides(a);
       if (a.kind == RoomGraph::STEPS || a.kind == RoomGraph::RIDES)  // stairs that begin right at a hall: the floor through its wall
         for (int e : {0, 1})
-          if (end[e].kind == RoomNode::HALL && a.seg == (e ? segs - 1 : 0)) {
+          if (end[e].kind == RoomNode::HALL && !(G.stub[i] >> e & 1) && a.seg == (e ? segs - 1 : 0)) {
             const vec2 n = a.u * (e ? 1.f : -1.f);
             flat(cut(shape(a), n, dot(n, G.last(i, e))), [&](vec2) { return e ? a.y1 : a.y0; }, 1, look.floor);
           }
@@ -534,7 +555,7 @@ struct RoomBuild : RoomPieces {
         if (level(a, *b)) minus(v, shape(*b));
       const bool there = a.gap >= 0 && fabsf(a.gy - a.y0) < .02f && a.g1 - a.g0 > a.L - .05f;  // it lies on the floor of a platform or of a hall
       for (auto &s : v)
-        if (!there) flat(s, [&](vec2) { return a.y0; }, 1, look.floor);
+        if (!there) flat(grown(s, .002f), [&](vec2) { return a.y0; }, 1, look.floor);
       if (a.kind == RoomGraph::LEVEL) {
         float lo = 1e9f, hi = -1e9f;
         for (int j = 0; j < a.n; j++) lo = std::min(lo, dot(a.p[j] - a.o, a.u)), hi = std::max(hi, dot(a.p[j] - a.o, a.u));
@@ -645,7 +666,7 @@ struct RoomBuild : RoomPieces {
       if (in.b - in.a > .004f) low(a, o, out, in);
       return;
     }
-    const vec2 p = o + a.u * t.a, q = o + a.u * t.b, n = out * -1.f;
+    const vec2 p = o + a.u * (t.a - .0015f), q = o + a.u * (t.b + .0015f), n = out * -1.f;  // a little over its ends, so that no light falls through where two walls meet
     const bool sloped = a.kind == RoomGraph::STEPS || a.kind == RoomGraph::RIDES;
     const float ya = a.line(p), yb = a.line(q), low = sloped ? .4f : LAP, s0 = dot(p - org, a.u);
     wall(p, q, n, ya - low, yb - low, ya + RoomGraph::SPRING + LAP, yb + RoomGraph::SPRING + LAP, look.tile, s0, ya);
@@ -786,11 +807,17 @@ struct RoomBuild : RoomPieces {
           }
         }
         for (auto &h : o) {
-          if (size(h) < 2e-4f) continue;
+          float reach_ = 0;
+          for (vec2 q : h) reach_ = std::max(reach_, len(q - h[0]));
+          if (size(h) < std::max(4e-6f, reach_ * .0004f)) continue;  // thinner than a hair
+          h = grown(h, .0008f);
           m.st = look.tile;
           uint32_t v0 = 0;
           for (size_t c = 0; c < h.size(); c++) {
-            const float d = clampf(a.w - dot(h[c] - a.o, v), 0, a.w), t = 1 - sat(d / R_), e = sqrtf(std::max(0.f, 1 - t * t));
+            float d = clampf(a.w - dot(h[c] - a.o, v), 0, a.w);
+            for (float e : {d0, d1})  // a corner of a strip: at the very same height for both pieces that meet there, for near the wall half a millimetre across is two in height
+              if (fabsf(d - e) < .0012f) d = e;
+            const float t = 1 - sat(d / R_), e = sqrtf(std::max(0.f, 1 - t * t));
             const vec3 nn = norm(vec3{-v.x * t / R_, -std::max(e, .05f) / (RoomGraph::CROWN - RoomGraph::SPRING), -v.y * t / R_});
             const float f = j < ARC ? sat((d - d0) / std::max(1e-4f, d1 - d0)) : 0;
             const uint32_t x = m.vert({h[c].x, a.line(h[c]) + (j < ARC ? lerp(RoomGraph::vault(d0), RoomGraph::vault(d1), f) : RoomGraph::CROWN), h[c].y}, nn, {dot(h[c] - org, a.u), (j < ARC ? lerp(arc[j], arc[j + 1], f) : arc[ARC] + d - R_)});
@@ -910,16 +937,31 @@ struct RoomBuild : RoomPieces {
     const Cell &c = own[e ? G.run[i].size() - 2 : 0];
     const vec2 p = G.last(i, e), u = c.u * (e ? 1.f : -1.f), r = c.v;
     const float y = e ? c.y1 : c.y0;
+    if (G.stub[i] >> e & 1) {  // walled up: what it led to belongs to a line that does not run
+      const vec2 n = u * -1.f, a = p - r * c.w, b = p + r * c.w, k_ = n * .008f;
+      std::vector<vec3> q{{b.x, y - LAP, b.y}, {a.x, y - LAP, a.y}};
+      std::vector<vec2> uv{{c.w * 2, 0}, {0, 0}};
+      for (float v : across(c.w, -c.w, c.w)) {
+        const vec2 g = p + r * v;
+        q.push_back({g.x, y + shell(c.w - fabsf(v)) + LAP, g.y}), uv.push_back({v + c.w, shell(c.w - fabsf(v))});
+      }
+      poly(q, {n.x, 0, n.y}, look.tile, uv);
+      wall(a + k_, b + k_, n, y - LAP, y - LAP, y + .15f, y + .15f, look.skirt, 0, y);
+      if (look.row) bandOn(a + k_, b + k_, n, y + 1.70f, y + 1.70f, false);
+      else wall(a + k_, b + k_, n, y + 1.70f, y + 1.70f, y + 1.79f, y + 1.79f, look.frieze, 0, y), wall(a + k_, b + k_, n, y + 1.815f, y + 1.815f, y + 1.845f, y + 1.845f, look.line, 0, y);
+      box(p, u, 0, .25f, -c.w - .2f, c.w + .2f, y - .3f, y + 2.9f, SF_BRICK);
+      return;
+    }
     if (to.kind == RoomNode::MOUTH) {  // the wall round the foot of the stairs that come down from the street. They may come aslant: then the way is cut aslant too
       const vec2 n = RoomGraph::dirOf(ROOM_MOUTH[to.i].yaw), t = RoomGraph::right(n);
-      const float W = 1.1f, top = 2.5f - LAP, k_ = std::max(.5f, fabsf(dot(t, r))), O = c.w / k_;
+      const float W = 1.1f, W_ = W - .012f, top = 2.5f - LAP, k_ = std::max(.5f, fabsf(dot(t, r))), O = c.w / k_;
       for (float s : {-1.f, 1.f}) {
-        const vec2 a = p + t * (s * (W - LAP)), b = p + t * (s * O);  // a little over the corner of the side wall, so that no slit opens there
+        const vec2 p_ = p - n * .002f, a = p_ + t * (s * W_), b = p_ + t * (s * O);  // a little over the corner of the side wall, so that no slit opens there, and before the face of the first step
         std::vector<vec3> q{{a.x, y - LAP, a.y}, {b.x, y - LAP, b.y}};
-        std::vector<vec2> uv{{W - LAP, 0}, {O, 0}};
-        const auto x = across(c.w, (W - LAP) * k_, c.w);
+        std::vector<vec2> uv{{W_, 0}, {O, 0}};
+        const auto x = across(c.w, W_ * k_, c.w);
         for (size_t j = x.size(); j-- > 0;) {
-          const vec2 g = p + t * (s * x[j] / k_);
+          const vec2 g = p_ + t * (s * x[j] / k_);
           q.push_back({g.x, y + shell(c.w - x[j]), g.y}), uv.push_back({x[j] / k_, shell(c.w - x[j])});
         }
         poly(q, {-n.x, 0, -n.y}, look.tile, uv);
@@ -1025,6 +1067,7 @@ struct RoomBuild : RoomPieces {
     for (int e : {0, 1}) {
       const float to = e ? -1.f : 1.f, s = e ? d.back() : 0;
       const int at = spotOn(i, s);
+      if (G.stub[i] >> e & 1) continue;
       if (end[e].kind == RoomNode::PLATFORM) {
         const auto on = beyond(at, [&](const RoomGraph::Step &t) { return t.way == i || (t.way >= 0 && t.way != i); });
         hang(s + to * .30f, to, {{2, on}});

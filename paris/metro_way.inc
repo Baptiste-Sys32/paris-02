@@ -805,6 +805,7 @@ void WayKit::hall() {
             edge.push_back({C + W * cosf(a) * k_, SP + RISE * sinf(a) * k_});
           }
         std::sort(edge.begin(), edge.end(), [](vec2 a, vec2 b) { return a.y < b.y; });
+        if (!edge.empty() && fabsf(edge[0].y) < .05f) edge[0].y = -.02f;  // behind the floor, which lies a little lower than its edge
         for (float e : {-1.f, 1.f}) {  // its cheeks
           const WayCut x = cut(part(e > 0 ? d->u1 : d->u0));
           for (size_t j = 0; j + 1 < edge.size(); j++) {

@@ -9919,8 +9919,10 @@ struct Kit {
     int i = solid(SOL_POLY, {c.x, 0, c.y}, {(hi.x - lo.x) * .5f, 0, (hi.y - lo.y) * .5f}, 0, y0, y1, y1, surf, thin);
     Solid &s = sol[i];
     s.np = std::min(6, (int)p.size());
-    bool rev = polyArea(p) < 0;
-    for (int k = 0; k < s.np; k++) s.pt[k] = p[rev ? s.np - 1 - k : k] - c;
+    Poly o = p;  // round its middle: far out in the town two coordinates multiplied leave nothing of a small piece, and wound the wrong way nobody can stand on it
+    for (vec2 &q : o) q = q - c;
+    bool rev = polyArea(o) < 0;
+    for (int k = 0; k < s.np; k++) s.pt[k] = o[rev ? s.np - 1 - k : k];
     return i;
   }
   // While a tile is being built only its own solids and the land exist.
@@ -41087,7 +41089,7 @@ struct World {
     for (int i : ride ? none : cell[cz(z) * GX + cx(x)]) {
       const Solid &s = sol[i];
       float u, v;
-      if (!s.local(x, z, u, v)) continue;
+      if (!s.local(x, z, u, v, dug ? .002f : 0)) continue;  // far from the middle of the town a float is no finer than half a millimetre: below ground he fell through the line between two floors
       float sl, y = s.top(u, &sl);
       if (y <= yMax && y > g.y && !cone(s)) {
         g.y = y;
