@@ -100,6 +100,9 @@ void MetroMap::paris() {
     if (!strcmp(w.name, "9")) l.car.look = 1;                                 // silver, with green doors
     if (w.kind == CK_MF67) l.car.look = !strcmp(w.name, "3bis") ? 2 : !strcmp(w.name, "10") ? 3 : !strcmp(w.name, "12") ? 4 : 0;  // see paris/train_mf67.inc
     if (!strcmp(w.name, "10")) l.mates = 4, l.mate = MF19, l.mate.cars = w.cars, l.twins = 5, l.twin = l.car, l.twin.look = 5;  // one train in four there is new, one in five has a face of jade
+    if (w.kind == CK_MF77) l.car.look = !strcmp(w.name, "13") ? 3 : !strcmp(w.name, "7") ? 1 : 0;  // see paris/train_mf77.inc
+    if (!strcmp(w.name, "8")) l.mates = 4, l.mate = l.car, l.mate.look = 2;                       // one train in four there still waits for its refit: white and jade
+    if (!strcmp(w.name, "7bis")) l.car.look = 1;  // see paris/train_mf19.inc
     l.gates = w.gates;
     for (int i = w.bit0; i < w.bit1; i++) {
       const RailBitRow &b = RAIL_BIT[i];

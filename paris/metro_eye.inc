@@ -111,9 +111,11 @@ bool MetroEye::poles(const Rolling &q, int cab, vec3 &l, float r) {
   if (NEW_YORK) return false;
   bool hit = false;
   const float side = q.kind == CK_MI09 ? .45f : q.kind == CK_MF67 && q.look ? .38f : 0;  // two in a doorway, or one in the middle; look 0 is line 3
+  const float along = q.kind == CK_MF77 && q.look != 3 ? .43f : 0;                       // or two one after the other, but not on line 13
+  const float thick = q.kind == CK_MF19 ? .06f : .02f;                                   // three strands round one
   for (int i = 0; i < q.doors; i++)
-    for (float z : {-side, side}) {
-      const float x = l.x - q.door(i, cab), y = l.z - z, d = sqrtf(x * x + y * y), R = r + .02f;
+    for (float e : {-1.f, 1.f}) {
+      const float x = l.x - q.door(i, cab) - e * along, y = l.z - e * side, d = sqrtf(x * x + y * y), R = r + thick;
       if (d >= R || d < 1e-4f) continue;
       const float u = fabsf(x), v = fabsf(y), k = R / d - 1, a = 1.2f * sgn(x * y) * (u > v ? 1 - v / u : u / v - 1);  // a little to the side, so that nobody stands before it for ever
       l.x += (x - y * a) * k, l.z += (y + x * a) * k;
@@ -161,7 +163,7 @@ float MetroEye::stoop(const Snap &s) {
     const Rolling &q = gMetro.line[c.line].of(c.train);
     const vec3 l = (his ? MetroNow::poseOf(s.ride, s.metro) : c.P).in(s.pos);
     if (fabsf(l.x) > q.reach(c.cab()) || fabsf(l.z) > 2 || fabsf(l.y - q.floor) > .6f) continue;
-    const float head = TrainMp05::has(q.kind) ? Sisters::HEAD : q.kind == CK_MF67 ? Mf67::HEAD : TrainArt::has(q.kind) ? TrainArt::HEAD : q.kind == CK_MI09 ? MI_DOOR : liveryOf(q.kind).head;  // lower edge of the side over the doorways
+    const float head = TrainMp05::has(q.kind) ? Sisters::HEAD : q.kind == CK_MF67 ? Mf67::HEAD : q.kind == CK_MF77 ? Mf77::HEAD : q.kind == CK_MF19 ? Mf19::IN : TrainArt::has(q.kind) ? TrainArt::HEAD : q.kind == CK_MI09 ? MI_DOOR : liveryOf(q.kind).head;  // lower edge of the side over the doorways
     const float d = fabsf(l.z) - (q.in + q.out) * .5f + .04f, need = l.y + H + .16f - head;
     for (int i = 0; i < q.doors && need > 0; i++)
       most = std::max(most, need * (1 - smooth(-.25f, .35f, fabsf(l.x - q.door(i, c.cab())) - q.dw)) * (d < 0 ? 1 - smooth(.1f, 1, -d) : (1 - smooth(.1f, .55f, d)) * (his ? 1.f : sat(c.open * 3))));
