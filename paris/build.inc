@@ -91,9 +91,18 @@ struct CityKit {
       const StairMouth &q = gMetro.mouth[dug[i]];
       const vec2 c{(q.x0 + q.x1) * .5f, (q.z0 + q.z1) * .5f};
       const float hx = (q.x1 - q.x0) * .5f, hz = (q.z1 - q.z0) * .5f;
+      auto side = [&](int k) { return k == 0 ? vec2{q.cs, q.sn} : k == 1 ? vec2{-q.sn, q.cs} : k == 2 ? vec2{-q.cs, -q.sn} : vec2{q.sn, -q.cs}; };
       Shape rest = s;
+      for (int k = 0; k < 4 && rest.n > 2; k++) {
+        const vec2 n = side(k);
+        Shape in;
+        clip(rest, -n.x, -n.y, -dot(n, c) - (k & 1 ? hz : hx), in);
+        rest = in;
+      }
+      if (rest.n < 3) continue;  // they do not touch: it stays in one piece
+      rest = s;
       for (int k = 0; k < 4 && rest.n > 2; k++) {  // cut off what lies beyond each of its sides, go on with what is left
-        const vec2 n = k == 0 ? vec2{q.cs, q.sn} : k == 1 ? vec2{-q.sn, q.cs} : k == 2 ? vec2{-q.cs, -q.sn} : vec2{q.sn, -q.cs};
+        const vec2 n = side(k);
         const float d = dot(n, c) + (k & 1 ? hz : hx);
         Shape o, in;
         clip(rest, n.x, n.y, d, o), clip(rest, -n.x, -n.y, -d, in);
@@ -107,7 +116,7 @@ struct CityKit {
   void quadOn(vec2 a, vec2 b, vec2 c, vec2 d, float lift) {
     Shape s;
     s.put(a), s.put(b), s.put(c), s.put(d);
-    drape(s, lift, false);
+    without(s, 0, lift, false);
   }
   static std::vector<float> folds(vec2 a, vec2 b) {  // where a line crosses the edges of the triangles, 0 and 1 included
     std::vector<float> t{0};

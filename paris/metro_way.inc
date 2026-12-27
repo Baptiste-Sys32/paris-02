@@ -38,7 +38,7 @@ static const std::vector<HallDoor> &hallDoors(int stn) {
     std::vector<std::vector<HallDoor>> o(sizeof RAIL_STN / sizeof *RAIL_STN);
     for (int i = 0; i < (int)(sizeof ROOM_WAY / sizeof *ROOM_WAY); i++) {
       const RoomWayRow &w = ROOM_WAY[i];
-      for (int e = 0; e < 2; e++) {
+      for (int e = 0; e < 2 && roomGraph().way[i]; e++) {  // what leads nowhere as long as some lines do not run is not built, so there is no door to it
         const RoomNode n = RoomNode::of(e ? w.b : w.a);
         if (n.kind != RoomNode::PLATFORM) continue;
         const MetroStation &s = gMetro.stn[n.i];
@@ -658,6 +658,11 @@ void WayKit::hall() {
 
   // ---- below ground: the vault and the walls at the ends ----
   std::vector<vec4> roof;  // where stairs pass through it: from u to u, from v to v
+  struct Lintel {
+    float u, v, y;  // where their own vault begins: along, its middle across, the steps there above the platforms
+    const HallDoor *d;
+  };
+  std::vector<Lintel> lintel;
   if (!s.air) {
     const float a0 = rer ? 0 : kit.flat ? -atanf(SP / RISE) : -asinf(SP / RISE), aDoor = kit.flat ? atanf((HallDoor::H - SP) / RISE) : asinf(clampf((HallDoor::H - SP) / RISE, -1, 1));
     auto over = [&](float v) { return kit.flat ? atan2f(1, (v - C) / W) : acosf(clampf((v - C) / W, -1, 1)); };  // the angle of what is above a place on the floor
@@ -679,7 +684,17 @@ void WayKit::hall() {
     for (auto &d : doors) {
       if (d.kind == HallDoor::RIGHT || d.kind == HallDoor::LEFT) u.push_back(d.u0), u.push_back(d.u1);
       if (d.kind != HallDoor::UP) continue;
-      const float vm = std::max(fabsf(d.v0 - C), fabsf(d.v1 - C)) + C, x = d.u0 + (d.u1 - d.u0) * clampf((top(vm) - HallDoor::H) / std::max(.1f, d.y), 0, 1);
+      const float vm = std::max(fabsf(d.v0 - C), fabsf(d.v1 - C)) + C;
+      float x = d.u0 + (d.u1 - d.u0) * clampf((top(vm) - HallDoor::H) / std::max(.1f, d.y), 0, 1);
+      const RoomGraph &rooms = roomGraph();
+      for (auto &g : rooms.gap[d.way])
+        if (g.kind == RoomGraph::Gap::FREE) {
+          const vec3 p = rooms.onWay(d.way, g.s0 < .01f ? g.s1 : g.s0);
+          const vec2 l = MetroMap::local(s, p.x, p.z);
+          if (fabsf(l.x) >= half - END || p.y < s.y) continue;
+          x = l.x;
+          lintel.push_back({l.x, l.y, p.y - s.y, &d});
+        }
       roof.push_back({std::min(x, d.u1), std::max(x, d.u1), d.v0, d.v1});
       u.push_back(x);
     }
@@ -714,19 +729,31 @@ void WayKit::hall() {
           wall(r, {V, 0}, w, rer ? .5f : .75f, foot - .4f, UP + 3.2f, SF_BRICK);
           continue;
         }
-        const float O = d->v0, y1 = HallDoor::H;  // the outer side of the wall, where the way begins
-        sheet(c, {V, UP, 0}, {O, UP, 0}, true, kit.floor);
-        sheet(c, {wallV(w, y1), UP + y1, 0}, {O, UP + y1, 0}, false, kit.trim);
+        const float O = d->v0, y1 = HallDoor::H, O_ = O + w * .04f;  // the outer side of the wall, where the way begins. In a bend that side is round and the face of the way is flat: a little is seen to go on behind it
+        sheet(c, {V - w * .05f, UP - .004f, 0}, {O_, UP - .004f, 0}, true, kit.floor);  // where the hall bends, the floor of the way reaches a little into it
+        sheet(c, {wallV(w, y1), UP + y1, 0}, {O_, UP + y1, 0}, false, kit.trim);
         if (fine) w > 0 ? floor(r, {V, 0}, {O, 0}, UP, THICK, SF_CONCRETE) : floor(r, {O, 0}, {V, 0}, UP, THICK, SF_CONCRETE);
         wall(r, {wallV(w, y1), 0}, w, std::max(.05f, fabsf(O - wallV(w, y1))), UP + y1, UP + CROWN, SF_BRICK);
+        std::vector<vec2> edge;  // of the vault beside it, at the very corners it is built with: between two of them it is flat, and a slit would stay open beside a round one
+        if (rer) edge.push_back({V, 0});
+        for (float a : ang)
+          if (w > 0 ? a < aDoor + 1e-4f : a > PI - aDoor - 1e-4f) {
+            const float k_ = kit.flat ? 1 / std::max(fabsf(cosf(a)), sinf(a)) : 1;
+            edge.push_back({C + W * cosf(a) * k_, SP + RISE * sinf(a) * k_});
+          }
+        std::sort(edge.begin(), edge.end(), [](vec2 a, vec2 b) { return a.y < b.y; });
         for (float e : {-1.f, 1.f}) {  // its cheeks
           const WayCut x = cut(part(e > 0 ? d->u1 : d->u0));
-          for (int j = 0; j < 6; j++) {
-            const float a = y1 * j / 6, b = y1 * (j + 1) / 6;
-            Dig::face(m, at(x, wallV(w, a), UP + a), at(x, O, UP + a), at(x, O, UP + b), at(x, wallV(w, b), UP + b), x.ahead() * -e, kit.trim);
+          for (size_t j = 0; j + 1 < edge.size(); j++) {
+            const vec2 a = edge[j], b = edge[j + 1];
+            Dig::face(m, at(x, a.x, UP + a.y), at(x, O_, UP + a.y), at(x, O_, UP + b.y), at(x, b.x, UP + b.y), x.ahead() * -e, kit.trim);
           }
         }
       }
+    }
+    for (auto &e : lintel) {  // what stays open in the vault above and beside the stairs, before it is their own that one sees
+      const float hw = ROOM_WAY[e.d->way].hw, g = sgn(e.d->u1 - e.d->u0);
+      curtain(cut(part(e.u)), 0, e.d->v0 - .02f, e.d->v1 + .02f, {e.v - hw, e.v + hw}, [&](float mid, float v) { return vec2{UP + e.y + (fabsf(mid - e.v) < hw ? HallDoor::H - .25f : -.3f), UP + top(v) + .004f}; }, -g, kit.wall);
     }
     if (fine)  // the vault as the camera feels it
       for (float w : {1.f, -1.f})
@@ -888,6 +915,8 @@ void WayKit::hall() {
         d.block({o - .05f, h - high * .5f - .02f, v - wide * .5f - .03f}, {o + .05f, h + high * .5f + .02f, v + wide * .5f + .03f}, S(0xd8dade, M_METAL, .4f));
         if (a.z > a.x) d.sign({o - .056f, h, v}, wide, high, {-1, 0, 0}, a, .05f);
         if (b.z > b.x) d.sign({o + .056f, h, v}, wide, high, {1, 0, 0}, b, .05f);
+        for (float g : {-1.f, 1.f})  // no way out over there: then it says where he is
+          if (const vec4 &e = g < 0 ? a : b; e.z <= e.x) d.sign({o + g * .056f, h, v}, wide, wide * .2f, {g, 0, 0}, name, .05f);
         d.m.st = S(0x8a8d90, M_METAL, .4f, 0, .6f);
         for (float z : {-.38f, .38f}) d.m.cyl({o, h + high * .5f, v + z * wide}, {o, s.air ? y + .05f : top(v + z * wide), v + z * wide}, .014f, .014f, 5, false);
       };

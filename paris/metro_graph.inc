@@ -65,6 +65,7 @@ struct RoomGraph {
     float at, hw;         // place along the wall and half the width, in the frame of the hall
     bool in;              // on the side of the platforms, before the gates
     vec2 p, d;            // the middle of it on the outer face of the wall, and the way into the hall
+    float mid = 0, w = 0, k = 1;  // of its way: its middle where it comes through the wall, half its width, and the cosine of the angle at which it comes
   };
   struct Spot {
     vec3 p;
@@ -94,6 +95,7 @@ struct RoomGraph {
   std::vector<std::vector<Gap>> gap;        // per way
   std::vector<std::vector<short>> house;    // per square of MetroRooms: the halls on the street that reach near it
   std::vector<uint8_t> pit;                 // per station: stairs go down through its platforms
+  std::vector<MetroStation> axis;           // per station: where its platforms lie and how they bend
   std::vector<uint8_t> airy;                // per way: it hangs from a viaduct, so it has an outside
   std::vector<float> gate;                  // per hall: where the line of gates stands, as in the table but for halls with stairs in their floor
   std::vector<std::vector<float>> run;      // per way: metres up to each of its points
@@ -219,6 +221,25 @@ struct RoomGraph {
     const float SP = 1.4f, rise = (s.form == 1 ? 5.0f : s.form == 2 ? 4.8f : s.form == 3 ? 4.3f : 5.2f) - SP, W = W0 / sqrtf(1 - SP * SP / (rise * rise)), v = fabsf(across(stn, p) - C) + hw;
     return SP + rise * sqrtf(std::max(0.f, 1 - v * v / (W * W)));
   }
+  // The plane in which an end of a way opens: the inner face of the wall of a hall, the outer face of that of a platform, the foot of the stairs from the street. m looks
+  // into the way, d is its place along m. False where it ends in the middle of a floor or at another way.
+  bool plane(int i, int e, vec2 *m, float *d) const {
+    const RoomWayRow &q = ROOM_WAY[i];
+    const RoomNode to = RoomNode::of(e ? q.b : q.a);
+    const vec2 P = last(i, e);
+    if (to.kind == RoomNode::WAY || (to.kind == RoomNode::PLATFORM && onQuay(to.i, P))) return false;
+    if (to.kind == RoomNode::HALL) {
+      const RoomHallRow &h = ROOM_HALL[to.i];
+      const Door g = doorOf(h, P, pt(i, e ? (int)path[i].size() - 2 : 1));
+      if (g.wall == 4) return false;
+      const vec2 f = outOf(g.wall), x = dirOf(h.yaw);
+      *m = x * f.x + right(x) * f.y, *d = dot(*m, world(h, 0, 0)) + (g.wall < 2 ? h.hl : h.hw) - HWALL;
+    } else if (to.kind == RoomNode::PLATFORM)
+      *m = quay(to.i, P), *d = dot(*m, P);
+    else
+      *m = dirOf(ROOM_MOUTH[to.i].yaw) * -1.f, *d = dot(*m, P);
+    return true;
+  }
   void lay(int i) {  // in the table stairs may begin right at a bend; here first comes as much level floor as the corner takes up, and the stairs are a little steeper for it
     const RoomWayRow &q = ROOM_WAY[i];
     const float w = inside(q.hw);
@@ -266,6 +287,37 @@ struct RoomGraph {
       later = on;
     }
     o.push_back(ROOM_PT[q.p1 - 1]);
+    for (int e : {0, 1})  // a few platforms lie some centimetres off what the table of the rooms thinks: the level floor before them follows
+      if (const RoomNode to = RoomNode::of(e ? q.b : q.a); to.kind == RoomNode::PLATFORM) {
+        const float was = (e ? o.back() : o[0]).y, d = RAIL_STN[to.i].y - was;
+        size_t k = 0;
+        while (k < o.size() && fabsf(o[e ? o.size() - 1 - k : k].y - was) < .011f) k++;
+        if (fabsf(d) > .0002f && fabsf(d) < .06f && k < o.size())
+          for (size_t j = 0; j < k; j++) o[e ? o.size() - 1 - j : j].y += d;
+      }
+    for (int e : {0, 1}) {  // where it comes aslant to its door the floor is level as far as the corner of the door reaches
+      vec2 m;
+      float at_1;
+      if (o.size() < 2 || !plane(i, e, &m, &at_1)) continue;
+      auto T = [&](int k) -> RoomPoint & { return o[e ? o.size() - 1 - k : k]; };
+      auto P = [&](int k) { return vec2{T(k).x, T(k).z}; };
+      const float L = len(P(1) - P(0));
+      const vec2 u = norm(P(1) - P(0));
+      const float need = w * slant(dot(u, m)) + .04f;
+      if (need < .06f) continue;
+      if (fabsf(T(1).y - T(0).y) > .011f) {
+        const float s = std::min(need, L * .4f);
+        const RoomPoint p{T(0).x + u.x * s, T(0).z + u.y * s, T(0).y};
+        o.insert(e ? o.end() - 1 : o.begin() + 1, p);
+      } else if (L < need && o.size() > 2 && fabsf(T(2).y - T(1).y) > .011f && dot(norm(P(2) - P(1)), u) > .995f) {
+        const float s = std::min(need - L, len(P(2) - P(1)) * .4f);
+        T(1).x += u.x * s, T(1).z += u.y * s;
+      }
+    }
+  }
+  static float slant(float c) {  // the tangent of the angle at which a way comes to a door, c its cosine
+    c = clampf(fabsf(c), .5f, 1);
+    return sqrtf(1 - c * c) / c;
   }
   void shape(int i) {  // the inside of a way, cut where walls of halls and platforms stand
     const RoomWayRow &q = ROOM_WAY[i];
@@ -310,22 +362,17 @@ struct RoomGraph {
       c.kind = rise < .011f ? LEVEL : (q.flags & 1) && rise > 3 ? RIDES : STEPS;
       float more[2] = {0, 0};
       for (int e = 0; e < 2; e++)
-        if (k == (e ? n - 2 : 0) && !inner[e] && (end[e].kind == RoomNode::HALL || end[e].kind == RoomNode::PLATFORM)) more[e] = .7f;
+        if (k == (e ? n - 2 : 0) && !inner[e] && end[e].kind != RoomNode::WAY) {
+          vec2 m;
+          float at_;
+          more[e] = plane(i, e, &m, &at_) ? std::max(.7f, w * slant(dot(m, c.u)) + .1f) : .7f;
+        }
       const vec2 A = a - c.u * more[0], B = b + c.u * more[1];
       c.add(A - c.v * w), c.add(B - c.v * w), c.add(B + c.v * w), c.add(A + c.v * w);
       for (int e = 0; e < 2; e++) {
-        if (more[e] == 0) continue;
-        const vec2 P = e ? b : a;
         vec2 m;
         float at_;
-        if (end[e].kind == RoomNode::HALL) {
-          const RoomHallRow &h = ROOM_HALL[end[e].i];
-          const Door g = doorOf(h, P, P);
-          const vec2 f = outOf(g.wall), x = dirOf(h.yaw);
-          m = x * f.x + right(x) * f.y, at_ = dot(m, world(h, 0, 0)) + (g.wall < 2 ? h.hl : h.hw) - HWALL;
-        } else
-          m = quay(end[e].i, P), at_ = dot(m, P);
-        c.cut(m, at_);
+        if (more[e] > 0 && plane(i, e, &m, &at_)) c.cut(m, at_ - (end[e].kind == RoomNode::MOUTH ? .01f : 0));  // under the first step of the stairs to the street
       }
       o.push_back(c);
     }
@@ -747,6 +794,16 @@ struct RoomGraph {
     prune(), islands();
     path.resize(NW), cell.resize(NW), gap.resize(NW), airy.assign(NW, 0), pit.assign(NS, 0), gate.resize(NH), run.resize(NW), join.resize(NW), door.resize(NH), net.resize(NG), at.resize((size_t)GX_ * GZ_);
     for (int i = 0; i < NH; i++) gate[i] = ROOM_HALL[i].gate;
+    axis.resize(NS);
+    for (int i = 0; i < NS; i++) axis[i].x = RAIL_STN[i].x, axis[i].z = RAIL_STN[i].z, axis[i].yaw = RAIL_STN[i].yaw, axis[i].y = RAIL_STN[i].y, axis[i].half = RAIL_STN[i].half;
+    for (auto &l : RAIL_LINE)
+      for (int k = l.part0; k < l.part1; k++)
+        if (const RailPartRow &q = RAIL_PART[k]; !q.kind) {
+          vec2 a, b;
+          track(l, q.s0, &a), track(l, q.s1, &b);
+          const float t = atan2f(turn(a, b), dot(a, b)) / (q.s1 - q.s0);  // as MetroStation::bend
+          axis[q.flags].bend = fabsf(t) < 1e-6f ? 0 : t / (1 + t * q.gap0 * .5f);
+        }
     for (int i = 0; i < NW; i++)
       if (way[i]) shape(i);
     for (int i = 0; i < NW; i++) {
@@ -759,8 +816,11 @@ struct RoomGraph {
         if (q.kind == RoomNode::WAY) join[q.i].push_back({i, e, along(q.i, p)});
         if (q.kind == RoomNode::HALL) {
           Door d = doorOf(ROOM_HALL[q.i], p, pt(i, e ? (int)path[i].size() - 2 : 1));
-          d.way = i, d.end = e, d.hw = inside(ROOM_WAY[i].hw);
+          d.way = i, d.end = e, d.w = inside(ROOM_WAY[i].hw), d.hw = d.w;
           if (d.wall < 4) {  // a wide way may reach beyond the corner of the hall: the door is what lies inside
+            const vec2 c = dirOf(ROOM_HALL[q.i].yaw), g = norm(p - pt(i, e ? (int)path[i].size() - 2 : 1)), l{dot(g, c), dot(g, right(c))};  // the way it comes, which may be aslant
+            const float over_ = d.wall < 2 ? l.x : l.y, off = d.wall < 2 ? l.y : l.x;
+            d.k = clampf(fabsf(over_), .5f, 1), d.at += off / d.k * HWALL, d.mid = d.at, d.hw = d.w / d.k;
             const float W = (d.wall < 2 ? ROOM_HALL[q.i].hw : ROOM_HALL[q.i].hl) - HWALL, lo = std::max(d.at - d.hw, -W), hi = std::min(d.at + d.hw, W);
             d.at = (lo + hi) * .5f, d.hw = (hi - lo) * .5f, (d.wall < 2 ? d.p.y : d.p.x) = d.at;
           }
@@ -842,9 +902,9 @@ struct RoomGraph {
             if (cell[i][k].has(q, .1f)) take(cell[i][k].floor(q), RoomNode::WAY, i, (int)k);
           break;
         case RoomNode::PLATFORM: {
-          const RailStnRow &s = RAIL_STN[i];
-          const vec2 c = dirOf(s.yaw), d = q - vec2{s.x, s.z};
-          if (fabsf(dot(d, c)) < s.half + .5f && fabsf(dot(d, right(c))) < 11 && p.y > s.y - 2 && p.y < s.y + 5.5f && o.kind < 0) o = {RoomNode::PLATFORM, i, -1};
+          const MetroStation &s = axis[i];
+          const vec2 l = MetroMap::local(s, q.x, q.y);
+          if (fabsf(l.x) < s.half + .5f && fabsf(l.y) < 11 && p.y > s.y - 2 && p.y < s.y + 5.5f && o.kind < 0) o = {RoomNode::PLATFORM, i, -1};
           break;
         }
         default: {
@@ -855,6 +915,13 @@ struct RoomGraph {
       }
     }
     return o;
+  }
+  bool holds(vec3 p) const {  // is there a room round this place, with its floor right below it or no lower than the top of a gate?
+    const Here h = find(p);
+    const vec2 q{p.x, p.z};
+    if (h.kind == RoomNode::PLATFORM || h.kind == RoomNode::MOUTH) return true;
+    const float y = h.kind == RoomNode::HALL ? ROOM_HALL[h.i].y : h.kind == RoomNode::WAY ? cell[h.i][h.cell].floor(q) : 1e9f;
+    return p.y > y - .6f && p.y < y + 1.5f;
   }
   bool below(std::initializer_list<vec2> p) const {  // may one walk below one of these places?
     for (vec2 q : p) {
@@ -932,6 +999,10 @@ struct RoomGraph {
       }
     }
   }
+  static void tidy(Reach &o) {  // every room once, with the shortest way to it
+    std::sort(o.room.begin(), o.room.end());
+    o.room.erase(std::unique(o.room.begin(), o.room.end(), [](auto &a, auto &b) { return a.first == b.first; }), o.room.end());
+  }
   void reach(vec3 p, bool in, float most, Reach &o) const {
     if (o.in == in && len(p - o.p) < 1.5f) return;
     o.p = p, o.in = in, o.room.clear();
@@ -948,7 +1019,7 @@ struct RoomGraph {
               if (g.spot[i].way >= 0 && g.spot[e.to].stn == s) from.push_back({i, len(vec2{g.spot[i].p.x - p.x, g.spot[i].p.z - p.z}) * .5f});
           spread(g, from, most, o);
         }
-        std::sort(o.room.begin(), o.room.end());
+        tidy(o);
         return;
       }
       const Net &g = net[gi];
@@ -978,8 +1049,7 @@ struct RoomGraph {
             if (g.spot[i].mouth == m) spread(g, {{i, d < 9 ? most - 55 : most - 24}}, most, o);
         }
       }
-    std::sort(o.room.begin(), o.room.end());
-    o.room.erase(std::unique(o.room.begin(), o.room.end(), [](auto &a, auto &b) { return a.first == b.first; }), o.room.end());
+    tidy(o);
   }
 
   // ---- what is in sight ----

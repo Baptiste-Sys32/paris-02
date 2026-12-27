@@ -38875,6 +38875,11 @@ struct MetroNow {
   }
   std::vector<int> open;  // the stations close by where one can get down to the track
   bool near(vec3 p) const { return (!car.empty() || !gate.empty() || !open.empty()) && len(p - at) < 40; }
+  bool slows() const {  // does the train he is in brake for a station, or stand there?
+    const MetroLine &l = gMetro.line[ride / 10000];
+    const int k = ride / 100 % 100;
+    return l.at(k, clock).stop >= 0 || l.due(k, clock) < 12;
+  }
   bool aboard(vec3 p) const {  // inside the car the player is in? Whatever it passes stays outside
     if (ride < 0 || len(p - at) > 6) return false;
     for (auto &c : car)
@@ -41615,6 +41620,20 @@ struct World {
   }
   RoomGraph::Reach roomWalk;  // Paris: how far the rooms of the metro are on foot
   RoomGraph::Sight roomSight;  // and which of them can be seen
+  float out = 0;  // Paris: metres to where he may come up to the street, see wayOut; 0 while he is up there
+  // Below, the town is wanted only round the openings he may leave by, so what counts is how far it is to them on foot; in a train nothing is, but where it brakes for
+  // a station or stands there. foot: as the crow flies, for the catacombs.
+  bool restless = false;  // for the test programs: the street goes on all the time as it did before
+  bool awake = false;     // he is hunted or has a task: the town over him stays
+  float wayOut(float foot) const {
+    if (restless || awake) return foot;
+    if (gTrains.ride >= 0 && !gTrains.slows()) return 1e9f;
+    if (roomWalk.room.empty()) return foot;
+    float d = 1e9f;
+    for (auto &q : roomWalk.room)
+      if (q.first / 1000000 == RoomNode::MOUTH) d = std::min(d, q.second);
+    return d;
+  }
   // Keeps the right tiles loaded around p; v lets it look ahead. Call once per frame. With block set it finishes everything in range before returning.
   void stream(vec3 p, vec3 v, bool block = false) {
     for (;;) {
@@ -41624,25 +41643,27 @@ struct World {
       vec3 q = p + v * 1.6f;
       // Under the street only the metro is needed, until a way out is near; up there only what one can see of it down its stairs, or soon will.
       const bool in = gMetro.under(p);
-      const float foot = std::min(gMetro.toMouth(p.x, p.z), gMetro.toMouth(q.x, q.z)), sky = std::min(gMetro.toSky(p), gMetro.toSky(q)), way = std::min(foot, std::max(0.f, sky - 130)),
-                  dug = in ? 140 : foot < 70 && NEW_YORK ? 60 : 0;
+      const float foot = std::min(gMetro.toMouth(p.x, p.z), gMetro.toMouth(q.x, q.z)), sky = std::min(gMetro.toSky(p), gMetro.toSky(q)), dug = in ? 140 : foot < 70 && NEW_YORK ? 60 : 0;
       const bool deep = NEW_YORK || in || foot < 30;  // in Paris there are openings all over the town: tunnels and platforms wait until somebody is about to go down
       const bool lot = gPark.in(p) >= 0;
       if (!NEW_YORK) roomGraph().reach(p, in, 110, roomWalk);
-      auto needs = [&](const Tile &t) { return t.afoot() ? t.d < 75 : t.kind == TK_GARAGE && t.b ? t.d < 60 && !in : t.kind == TK_METRO ? t.d < dug || (sky < 320 && t.sky < 90) : t.d < near_ && (!in || way < 90); };
-      auto must = [&](const Tile &t) { return t.afoot() ? in && t.d < 3 : t.d < 1 && (t.kind == TK_GARAGE && t.b ? lot : t.kind == TK_METRO ? in || (NEW_YORK && foot < 2) : !in || foot < 10); };
+      const float way = std::min(NEW_YORK || !in ? foot : wayOut(foot), std::max(0.f, sky - 130)), WAY = NEW_YORK ? 90 : 62;
+      out = NEW_YORK || !in ? 0 : way;
+      int gone = 0;  // below nobody waits for the town to go away, so only a little of it goes at a time
+      auto needs = [&](const Tile &t) { return t.afoot() ? t.d < 75 : t.kind == TK_GARAGE && t.b ? t.d < 60 && !in : t.kind == TK_METRO ? t.d < dug || (sky < 320 && t.sky < 90) : t.d < near_ && (!in || way < WAY); };
+      auto must = [&](const Tile &t) { return t.afoot() ? in && t.d < 3 : t.d < 1 && (t.kind == TK_GARAGE && t.b ? lot : t.kind == TK_METRO ? in || (NEW_YORK && foot < 2) : !in || (NEW_YORK ? foot : way) < 10); };
       for (auto &t : tile) {
         if (t->kind == TK_WATER || t->kind == TK_SHELL) continue;
         t->d = t->afoot() ? roomWalk.of(t->room / 1000000, t->room % 1000000) : std::min(t->dist(p), t->dist(q));
         int s = t->state;
         if (s == Tile::QUEUED) busy++;
         if (s == Tile::LIVE) {
-          const bool out = !hold && (t->afoot() ? t->d > 110 : t->kind == TK_GARAGE && t->b ? t->d > 110 || in : t->kind == TK_METRO ? t->d > (in ? 190 : foot < 110 ? 90 : 0) && !(sky < 360 && t->sky < 90) : t->d > near_ + 80 || (in && way > 130));
-          if (out != t->going) {
-            t->going = out;
+          const bool away = !hold && (t->afoot() ? t->d > 110 : t->kind == TK_GARAGE && t->b ? t->d > 110 || in : t->kind == TK_METRO ? t->d > (in ? 190 : foot < 110 ? 90 : 0) && !(sky < 360 && t->sky < 90) : t->d > near_ + 80 || (in && way > WAY + 40));
+          if (away != t->going) {
+            t->going = away;
             t->swap = gTime - std::max(0.f, SWAP - (gTime - t->swap));
           }
-          if (out && (block || gTime - t->swap >= SWAP)) drop(*t);
+          if (away && (block || (gTime - t->swap >= SWAP && (NEW_YORK || !in || gone++ < 2)))) drop(*t);
         }
         if (s == Tile::EMPTY && needs(*t)) want.push_back(t.get());
       }
@@ -70348,10 +70369,21 @@ struct Life {
     for (Fig &f : fig) f.link = -1;
     figs = 0;
     staff(true);
-    for (int k = 0; k < 900 && tally() < wantIn; k++) arrive(true);
-    for (Npc &n : folk())
-      if (n.on && n.mode == M_WALK) n.stopT *= r.f();
-    for (int k = 0; k < 2400 && figs < wantFar; k++) newcomer(true);
+    toCome = 900;
+    if (NEW_YORK || !gMetro.under(me)) come(900);
+  }
+  // So many tries to bring people in after a jump, and more than twice as many for those far away. Below the street, where he comes back to a town that rested, some
+  // in every step: all at once they would hold up a picture.
+  int toCome = 0;
+  void come(int most) {
+    const int far_ = most * 8 / 3;
+    for (int k = 0; k < most && toCome > 0 && tally() < wantIn; k++, toCome--) {
+      const int i = arrive(true);
+      if (i >= 0 && npc[i].mode == M_WALK) npc[i].stopT *= r.f();
+    }
+    for (int k = 0; k < far_ && figs < wantFar; k++) newcomer(true);
+    if (tally() >= wantIn && figs >= wantFar) toCome = 0;
+    toCome = std::max(0, toCome - (tally() < wantIn ? 0 : most));
   }
   void populate(float dt) {
     if (tick % 60 == 0) {
@@ -70399,6 +70431,8 @@ struct Life {
     if (tick % 3 == 0) threats(dt * 3);
     if (fresh)
       fill();
+    else if (toCome > 0)
+      come(6);
     else
       populate(dt);
     hushT -= dt;
@@ -70708,6 +70742,7 @@ struct Traffic {
   Rng r{313};
   long tick = 0;
   uint32_t tickets = 0;
+  int warm = 0;  // so many steps are left until the traffic has settled after a jump
   vec3 last{1e6f, 0, 0}, mid{1e6f, 0, 0}, spotMid{1e6f, 0, 0};
   float actT = 0, jam = 0, hum = 0, hornAt = 0, clock_ = 0, ease = 1;
   bool ready = false;
@@ -70743,6 +70778,7 @@ struct Traffic {
 
  private:
   friend struct TrafficTest;
+  void settle(int most);
   void reset(vec3 c);
   void survey();
   void coverage(vec3 c);
@@ -72883,7 +72919,9 @@ struct Player {
       o.land.y = floorAt(o.land, top + .15f);
       if (!roomAt(o.land, car) || o.land.y < top - .3f) return false;
     }
-    if (!NEW_YORK && (gMetro.bits(hero.p.x, hero.p.z) & 1) && gMetro.under(hero.p) && !gMetro.under(o.land)) return false;  // on the stairs to the metro nobody pulls himself up on the edge of the street over his head
+    // On the stairs to the metro nobody pulls himself up on the edge of the street over his head, and in its rooms nobody climbs higher than a gate or the edge of a
+    // platform: the walls have a top as well, and behind them there is nothing to stand on.
+    if (!NEW_YORK && (gMetro.bits(hero.p.x, hero.p.z) & 1) && gMetro.under(hero.p) && !gMetro.catacomb(hero.p) && (o.h > 1.6f || !gMetro.under(o.land) || !roomGraph().holds(o.land))) return false;
     return true;
   }
   // Up to TALL he gets his hands on the edge straight away; higher things are scrambled up first. Returns how far the pull over the edge is, and in k the
@@ -83719,8 +83757,15 @@ inline void Traffic::reset(vec3 c) {
       int k = (int)n + (r.f() < n - (int)n);
       while (k-- > 0) put(q.lane, r.r(4, L - 4), true);
     }
+  warm = 170;
+  if (NEW_YORK || !gMetro.under(c)) settle(170);
+}
+// The cars were put down anywhere on their lanes: so many tenths of a second let them find their places before anybody sees them. All at once that takes longer than
+// a picture may; below the street, where he comes back to a town that rested, it is spread over the next second.
+inline void Traffic::settle(int most) {
   const float dt = .1f;
-  for (int k = 170; k-- > 0;) {
+  while (warm > 0 && most-- > 0) {
+    const int k = --warm;
     clock_ = gTime - k * dt;
     sort();
     obstacles();
@@ -83731,6 +83776,7 @@ inline void Traffic::reset(vec3 c) {
         if ((k + i) % 3 == 0) ponder(i, .3f);
       }
   }
+  if (warm > 0) return;
   clock_ = gTime;
   for (auto &a : ag) {
     a.at = tick;
@@ -83886,6 +83932,7 @@ inline void Traffic::step(float dt, vec3 c) {
   actT -= dt;
   if (len(flat(c - last)) > 60) reset(c);
   last = c;
+  if (warm > 0) return settle(2);
   hear(c);
   for (int i = 0; i < AG; i++) {
     Agent &a = ag[i];
@@ -95291,6 +95338,12 @@ struct Game {
       if (!own) traffic.stray.push_back({c.id, c.gen, gTime});
     }
   }
+  // Deep in the metro of Paris the street rests: nobody sees or hears it. It goes on where it stopped when he comes back to the same place; where he comes up
+  // somewhere else its people and cars are laid out anew before he sees the first of the sky, as after any other jump.
+  bool rests = false;
+  bool resting() const {
+    return !NEW_YORK && !W.restless && mode == PLAY && W.out > (rests ? 62 : 75) && (hero.mode == PM_FOOT || hero.mode == PM_BOARD) && !hero.dead && !hero.busted && !hero.stars() && missions.cur < 0 && gMetro.under(hero.p);
+  }
   // One 120 Hz step of the whole world.
   void tick(bool control) {
     Input none;
@@ -95368,11 +95421,15 @@ struct Game {
     }
     vec3 home = hero.p;
     if (mode == TITLE) hero.p = front.focus;  // on the title the city lives where the camera flies
-    traffic.step(DT, hero.p);
-    lots.step(hero.p);
-    police.step(DT);
-    cars.step(DT);
-    int h = life.step(DT, hero.p, hero.v, hero.mode == PM_BOARD && sk8.st == SK_BAIL);
+    int h = -1;
+    W.awake = hero.stars() || missions.cur >= 0;
+    if (rests = resting(); !rests) {
+      traffic.step(DT, hero.p);
+      lots.step(hero.p);
+      police.step(DT);
+      cars.step(DT);
+      h = life.step(DT, hero.p, hero.v, hero.mode == PM_BOARD && sk8.st == SK_BAIL);
+    }
     if (h >= 0 && hero.mode == PM_BOARD) {
       sk8.bump(flat(life.npc[h].p - sk8.pos));
     }
