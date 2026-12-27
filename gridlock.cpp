@@ -1260,7 +1260,7 @@ void lamps(vec3 p,vec3 n,vec3 v,float rough,float wrap,inout vec3 dif,inout vec3
     vec4 A=texelFetch(uLDat,ivec2(0,i),0); vec3 L=A.xyz-p_; float d2=dot(L,L),ir=abs(A.w),w=1.-d2*ir; if(uUnder.y>.5) w*=A.w<0.?1.-smoothstep(-.7,.4,h_):1.-ug_; if(w<=0.) continue; L*=inversesqrt(d2+1e-4); float nl=dot(n,L); if(nl<=-wrap) continue; vec4 B=texelFetch(uLDat,ivec2(1,i),0);
     float at=w*w/(1.+d2*ir*7.),gz=.22,hi=24.; if(B.w>0.){ vec4 D=texelFetch(uLDat,ivec2(2,i),0); float c=clamp((-dot(L,D.xyz)-B.w)/(1.-B.w),0.,1.); at*=D.w>.5?c*c*(1.8-.8*c)*mix(1.,.16,smoothstep(-.015,.07,-L.y)):smoothstep(0.,.45,c); if(D.w>.5){ gz=.12; hi=7.; at*=min(1.,.2+d2*.02)*mix(.36,1.,abs(n.y)); } } if(at<.002) continue;      // a headlight is brightest in its middle, fades out sideways and is cut off above the lamp, so that it lights the road and not the faces
     if(B.w>0.) nl=mix(nl,1.,gz*step(0.,nl)); dif+=B.rgb*(at*max((nl+wrap)/(1.+wrap),0.));
-    if(rough<.8){ vec3 H=normalize(L+v); float nh=clamp(dot(n,H),0.,1.),dd=nh*nh*(a2-1.)+1.; spe+=B.rgb*(at*min(a2/(dd*dd),hi)*.25*clamp(nl,0.,1.)*(.04+.96*pow(1.-clamp(dot(v,H),0.,1.),5.))); } }
+    if(rough<.8){ vec3 H=normalize(L+v); float nh=clamp(dot(n,H),0.,1.),dd=nh*nh*(a2-1.)+1.,D=a2/(dd*dd); D=ug_>.5?D*8./(D+8.):min(D,hi); spe+=B.rgb*(at*D*.25*clamp(nl,0.,1.)*(.04+.96*pow(1.-clamp(dot(v,H),0.,1.),5.))); } }
 }
 // The city's street lamps beyond the reach of real lights: pools along the kerbs, seen from afar as strings of orange. x: strength at p
 float lampGlow(vec3 p){ float d=length(p.xz-uCam.xz),f=smoothstep(120.,175.,d); if(f<=0.||uNight<=.01) return 0.; vec2 q=p.xz; float lo=p.y-landAt(q); float r=(.55+.45*cos(q.x*.2417))*(.55+.45*cos(q.y*.2417)); return f*uNight*exp(-max(lo-1.,0.)*.13)*mix(.45,.35+r,exp(-d*.0018)); }
@@ -1289,7 +1289,12 @@ uniform float uPlane;
 out vec4 vN; out vec4 vC;
 #endif
 #if defined(COLOUR)||defined(CUTDEPTH)
-out vec3 vP; out vec2 vUV; flat out int vId;
+#ifdef COLOUR
+out vec3 vE;                                       // the point seen from the eye: far out on the map the numbers of the world are too coarse for the slope of something half a metre away, which then sparkles
+#else
+out vec3 vP;
+#endif
+out vec2 vUV; flat out int vId;
 #endif
 // Soft body: trilinear displacement by the vehicle's lattice (same as latticeAt), and the normal carried through its gradient so that creases catch the light.
 float fold(float x){ x=abs(fract(x)-.5)*2.; return x*x*1.7+x*.3-1.; }
@@ -1315,7 +1320,12 @@ void main(){ vec3 p=aP,n=aN.xyz,sq=vec3(0.); float amt=0.; int m=int(aM.x*255.+.
   vB=aP; vK=sq;
 #endif
 #if defined(COLOUR)||defined(CUTDEPTH)
-  vP=w.xyz; vUV=aUV; vId=m|int(aM.w*255.+.5)<<8|int(aM.z*255.+.5)<<16; if(m==17&&aTint.w>0.&&fract(sin(dot(floor(aTint.rgb*63.),vec3(1.,7.,31.)))*43.7)>.42) vId|=1<<24; if(aDef>.5) vId|=1<<25;      // bit 24: this colour of car paint carries flakes; 25: the body is bent
+#ifdef COLOUR
+  vE=w.xyz-uOrg;
+#else
+  vP=w.xyz;
+#endif
+  vUV=aUV; vId=m|int(aM.w*255.+.5)<<8|int(aM.z*255.+.5)<<16; if(m==17&&aTint.w>0.&&fract(sin(dot(floor(aTint.rgb*63.),vec3(1.,7.,31.)))*43.7)>.42) vId|=1<<24; if(aDef>.5) vId|=1<<25;      // bit 24: this colour of car paint carries flakes; 25: the body is bent
 #endif
 #ifdef MIRROR
   gl_ClipDistance[0]=w.y-uPlane-.012;
@@ -1335,7 +1345,7 @@ vec2 leafUV(vec2 uv,float par){ if(par>.75) return uv; vec2 k=floor(uv),f=uv-k; 
 // The scene shader is compiled once per family of materials (P_BASE, P_GROUND, P_WALL, P_RICH, P_CUT, P_PANE): small programs keep far more pixels in flight on
 // the GPU than one that knows everything. LOW: the mirror image in puddles.
 static const char *FS_SCENE = R"GLSL(
-in vec3 vP; in vec4 vN; in vec2 vUV; in vec4 vC; flat in int vId;
+in vec3 vE; uniform vec3 uOrg; vec3 vP; in vec4 vN; in vec2 vUV; in vec4 vC; flat in int vId;      // vE: from the eye, vP: in the world
 #ifdef P_BASE
 in vec3 vB; in vec3 vK;                           // cars: the point on the undamaged body, and how much the skin there is squeezed
 float fold(float x){ x=abs(fract(x)-.5)*2.; return x*x*1.7+x*.3-1.; }
@@ -1373,7 +1383,7 @@ float shadowAt(vec3 p,vec3 n){                     // four cascades, each fading
   return r;
 }
 vec3 bump(vec3 n,float h,float k){                 // perturb a normal from a scalar height, using screen derivatives
-  vec3 dx=dFdx(vP),dy=dFdy(vP); vec3 r1=cross(dy,n),r2=cross(n,dx); float det=dot(dx,r1);
+  vec3 dx=dFdx(vE),dy=dFdy(vE); vec3 r1=cross(dy,n),r2=cross(n,dx); float det=dot(dx,r1);
   vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(det)*n-g*k);
 }
 // Repeating line of half width w (in periods) that fades to its average once a period is smaller than a pixel.
@@ -1528,7 +1538,7 @@ vec3 screenCol(int ch,vec2 u,float a,float seed){
 #endif
 
 void main(){
-  vec3 Ng=normalize(cross(dFdx(vP),dFdy(vP))); vec3 V=uCam-vP; float dist=length(V); V/=dist; if(dot(Ng,V)<0.) Ng=-Ng;
+  vP=vE+uOrg; vec3 Ng=normalize(cross(dFdx(vE),dFdy(vE))); vec3 V=uCam-vP; float dist=length(V); V/=dist; if(dot(Ng,V)<0.) Ng=-Ng;
   vec3 N=normalize(vN.xyz); if(dot(N,Ng)<0.) N=-N;
   vec2 lU=landUp(vP.xz); hY=vP.y-lU.x; uG=ugOf(hY+lU.y*uUnder.w); int id=vId&255; float par=float((vId>>8)&255)/255.; vec3 alb=vC.rgb; float rough=vC.a, metal=0., em=float((vId>>16)&255)/255.*8.*uGain, alpha=1., spec=.04, clear=0., wrap=0.; vec3 emi=alb*em; vec2 uv=vUV; vec3 wet=vec3(0.),film=vec3(0.); float ug=uG,dim=1.;
   vec2 f2=max(abs(dFdx(uv)),abs(dFdy(uv)))+1e-6, fp=max(abs(dFdx(vP.xz)),abs(dFdy(vP.xz))); float fw=max(f2.x,f2.y), fg=max(fp.x,fp.y);     // pixel footprint in uv and on the ground
@@ -1593,8 +1603,8 @@ R"GLSL(  if(lid){ float g=texture(uNoise,vP.xz*.9).b,l=ns(vP.xz*.031); alb=mix(v
       vec2 sz=k==3?vec2(.025):vec2(.15,.075),b=uv/sz,fb=f2/sz; float rw=floor(b.y); if(k<3) b.x+=.5*mod(rw,2.); vec2 c=vec2(floor(b.x),rw),q=fract(b)-.5,wj=k==3?vec2(.05):vec2(.009,.018); float far=smoothstep(.22,.8,fb.y),v=mix(h21(c),.5,far);
       float j=max(pline(b.y,wj.y,fb.y),pline(b.x,wj.x,fb.x)); alb*=(k==3?.72+.5*v:.92+.11*v)*(.90+.16*l); alb=mix(alb,vec3(.30,.285,.25),j*.8); alb*=mix(1.,.86,smoothstep(.52,.85,ns(uv*vec2(.5,.06)+.3))); rough=mix(rough+.05*v,.8,max(j,far*.25));
       if(worn>.06){ float z=smoothstep(.54,.80,ns(uv*vec2(.13,.19)+.37)),y=mix(step(1.-worn*z*.8,h21(c+17.)),worn*z*.8,far); alb=mix(alb,vec3(.31,.29,.26)*(.65+.6*g),y*.85); alb*=1.-.22*worn*z; rough=mix(rough,.9,y); }      // whole tiles gone
-      vec3 px=dFdx(vP),py=dFdy(vP); vec2 ux=dFdx(uv),uy=dFdy(uv); float dt=sign(ux.x*uy.y-uy.x*ux.y); vec3 T=normalize((px*uy.y-py*ux.y)*dt+1e-9),B=normalize((py*ux.x-px*uy.x)*dt+1e-9); vec2 t=(h22(c+3.)-.5)*.022;
-      if(k==0){ vec2 e=(.5-abs(q))*sz; float r=smoothstep(.0135,.0115,min(e.x,e.y)); t+=(e.x<e.y?vec2(sign(q.x),0.):vec2(0.,sign(q.y)))*r*.42*(1.-smoothstep(.10,.42,max(fb.y,fb.x))); }      // slants finer than a pixel would only sparkle
+      vec3 px=dFdx(vE),py=dFdy(vE); vec2 ux=dFdx(uv),uy=dFdy(uv); float dt=sign(ux.x*uy.y-uy.x*ux.y); vec3 T=normalize((px*uy.y-py*ux.y)*dt+1e-9),B=normalize((py*ux.x-px*uy.x)*dt+1e-9); vec2 t=(h22(c+3.)-.5)*.022;
+      if(k==0){ vec2 e=(.5-abs(q))*sz; float r=smoothstep(.0135,.0115,min(e.x,e.y)); t+=(e.x<e.y?vec2(sign(q.x),0.):vec2(0.,sign(q.y)))*r*.42*(1.-smoothstep(.07,.28,max(fb.y,fb.x*2.))); }      // slants finer than a pixel would only sparkle
       if(dt!=0.) N=normalize(N+(T*t.x+B*t.y)*(1.-far));
     } else if(k==2){                               // speckled floor tiles
       vec2 b=uv/.30,fb=f2/.30; vec2 c=floor(b); float far=smoothstep(.22,.8,fb.y),j=max(pline(b.y,.008,fb.y),pline(b.x,.008,fb.x)); alb*=(.86+.18*mix(h21(c),.5,far))*(.78+.40*g)*(.84+.28*l); alb=mix(alb,vec3(.09,.085,.08),j*.6); rough=mix(rough,.8,max(j,smoothstep(.5,.8,l)*.4));
@@ -1855,7 +1865,7 @@ void main(){ float r=length(vQ),a,k=vK.x,sd=vK.y; vec3 c=vC.rgb;
 static const char *VS_RAIN = R"GLSL(
 uniform mat4 uVP; uniform sampler2D uRoof; out vec2 vQ; out vec3 vC; 
 void main(){ int i=gl_VertexID/6,c=gl_VertexID%6; vec2 q=vec2(c==1||c==2||c==4?1.:-1.,c>1&&c!=3?1.:0.); float s=float(i); vec3 h=vec3(h11(s*.717+1.),h11(s*1.313+7.),h11(s*.531+3.)); const vec3 B=vec3(30.,16.,30.); vec3 v=vec3(-1.1,-8.6-1.6*h.x,.7);
-  vec3 p=uCam+mod(h*B+v*uTime-uCam,B)-B*.5; vec4 t=uRainM*vec4(p,1.); vec2 u=t.xy*.5+.5; bool dry=min(u.x,u.y)>0.&&max(u.x,u.y)<1.&&texture(uRoof,u).r<t.z*.5+.5-.0005;
+  vec3 p=uCam+mod(h*B+v*uTime-uCam,B)-B*.5; vec4 t=uRainM*vec4(p,1.); vec2 u=t.xy*.5+.5; bool dry=min(u.x,u.y)>0.&&max(u.x,u.y)<1.&&texture(uRoof,u).r<t.z*.5+.5-.0005; dry=dry||ugAt(p)>.3;      // nor does it rain in the halls and ways of the metro
   vec3 e=p-uCam; float d=length(e); vec3 dir=normalize(v),sd=normalize(cross(dir,e)); float w=max(.0018,d*1.1/uRes.y),al=min(.0018/w*2.,1.)*smoothstep(15.,8.,d)*smoothstep(.8,3.5,d); vec3 l=uPal[8].rgb*.50+uSunCol*.05,sp=vec3(0.); lamps(p,vec3(0,1,0),vec3(0,1,0),1.,3.,l,sp); vC=min(l,vec3(.8))*al; vQ=vec2(q.x,q.y);
   p+=sd*q.x*w+dir*(q.y*(.22+.16*h.x)); gl_Position=dry||h.z>uRain*1.05?vec4(0.,0.,2.,1.):uVP*vec4(p,1.); }
 )GLSL";
@@ -77919,7 +77929,7 @@ struct MetroArt {
       if (d < 26 && lit)
         for (float x : {-3.8f, 3.8f}) R.light(c.P.at({x, q.kind == CK_MI09 ? 2.1f : 2.75f, 0}), vec3{1, .97f, .90f} * .55f, 5.5f);
       if (d < 18 && in && s.ride >= 0 && s.ride / 100 == MetroNow::key(c.line, c.train, 0) / 100)
-        for (float w : {-1.f, 1.f}) R.light(c.P.at({0, 2.2f, w * (q.out + .13f)}), vec3{1, .95f, .85f} * 1.1f, 8);  // what falls out of the windows on the tunnel
+        for (float w : {-1.f, 1.f}) R.light(c.P.at({0, 3.2f, w * (q.out + .05f)}), vec3{1, .95f, .85f} * 1.7f, 8);  // what falls out of the windows on the tunnel; from above them, or it is a round spot that rides along
       if (c.head && d < 120 && lit) {
         const bool mine = s.ride >= 0 && s.ride / 100 == MetroNow::key(c.line, c.train, 0) / 100;
         const vec3 a = c.P.at({q.nose + .25f, 1.7f, 0});
@@ -79036,7 +79046,7 @@ static void metroGuide() {
   if (t.stop >= 0 && !got) {
     if (said != t.stop + 100 && t.since < 1) {
       const std::string c = gMetro.changes(l.stop[t.stop].station);
-      gDash.hint(name(t.stop) + (c.empty() ? "" : ". Change here for " + c), c.empty() ? 5 : 9);
+      gDash.hint(name(t.stop) + (c.empty() ? "" : ". Change here for " + c), c.empty() ? 5 : 7);
       said = t.stop + 100;
     }
     if (t.since < MetroLine::SHUT + MetroLine::SHUTS) return;
@@ -79052,7 +79062,7 @@ static void metroGuide() {
 static void changeGuide() {
   static int told = -1;
   static float calm = 0;
-  if (gTrains.ride >= 0) return;
+  if (gTrains.ride >= 0 || !NEW_YORK) return;  // in Paris he hears it in the train, and the signs have the numbers
   const int i = gMetro.whereIs(hero.p);
   if (i == -1 && (calm += 1) > 600) told = -1;  // back in the street: next time again
   if (i < 0 || i == told) return;
@@ -79060,10 +79070,6 @@ static void changeGuide() {
   if (hero.p.y > s.y + .5f || gDash.tipT > 0) return;
   told = i;
   calm = 0;
-  if (!NEW_YORK) {
-    if (const std::string c = gMetro.changes(i); !c.empty()) gDash.hint("Change here for " + c + ": follow the signs with the numbers", 9);
-    return;
-  }
   for (int e = 0; e < 2; e++)
     if (!gMetro.links(i, e).empty())
       gDash.hint("To " + gMetro.changes(i) + ": follow the coloured lines on the floor to the " + (fabsf(cosf(s.yaw)) > .5f ? e ? "west" : "east" : e ? "north" : "south") + " end of the platform", 9);
@@ -79154,6 +79160,7 @@ struct Riders {
         Place p;
         p.hip = s.back ? vec3{(s.back > 0 ? s.x1 - .20f : s.x0 + .20f), s.y + .43f, lerp(s.z0, s.z1, a)} : vec3{lerp(s.x0, s.x1, a), s.y + .43f, wall * (std::max(fabsf(s.z0), fabsf(s.z1)) - .20f)};
         const vec3 face = s.back ? vec3{-(float)s.back, 0, 0} : vec3{0, 0, -wall};
+        if (s.back) p.hip.z = clampf(p.hip.z, .385f - q.out, q.out - .385f);  // an elbow's room to the wall: thick coats came through it
         p.yaw = atan2f(face.z, face.x);
         const vec3 front = vec3{p.hip.x, s.y, p.hip.z} + face * .55f;
         p.door = q.nearest(xm, cab);
@@ -79210,7 +79217,7 @@ struct Riders {
     std::vector<Person> who;
   };
   std::vector<Visit> visit;
-  std::vector<Look> look, light;  // light: the same without what is on their backs
+  std::vector<Look> look, light, bare;  // light: the same without what is on their backs, bare: with nothing in their hands either
   int frame = 0;
   static constexpr float EARLY = 235, AFTER = 195;
 
@@ -79420,13 +79427,15 @@ struct Riders {
     if (!gMetro.runs && s.lift < 0) return;
     if (NEW_YORK && !in && !gMetro.onHigh(eye) && s.ride < 0 && s.lift < 0 && !gLift.close(eye, 100) && (eye.x > SHORE_W + 60 || eye.z < River6::Z1 - 120 || eye.z > River6::Z0 + 120)) return;
     if (look.empty())
-      for (int i = 0; i < 240; i++) {
+      for (int i = 0; i < 960; i++) {  // so many, or twins stand side by side on a full platform
         Rng r(9000 + i);
         Look l = randomLook(r);
         l.hold = 0;
         look.push_back(l);
         if (l.bag == 1) l.bag = 0;
         light.push_back(l);
+        if (l.bag == 2 || l.bag == 3) l.bag = 0;
+        bare.push_back(l);
       }
     frame++;
     body.clear();
@@ -79446,7 +79455,7 @@ struct Riders {
       if (o.d > 62 || fabsf(e.y) > 3.4f + .62f * L) return;
       if (!NEW_YORK && gMetro.under(o.n.p))  // in a room that is out of sight
         if (const auto h = roomGraph().find(o.n.p); h.kind >= 0 && !W.roomSight.has(h.kind, h.i)) return;
-      if (L < (gEye.eyes() ? .3f : .75f) && e.y < .2f && e.y > -2.1f) return;  // not through the camera
+      if (L < (!gEye.eyes() ? .75f : gEye.sits && o.n.pose != PK_SIT ? .55f : .3f) && e.y < .2f && e.y > -2.1f) return;  // not through the camera
       if (!gEye.sits && (walks || (gEye.eyes() && o.n.pose != PK_SIT)))  // they step round the player
         if (const vec3 g = o.n.p - s.pos; fabsf(g.y) < 1.2f)
           if (const float q = len(flat(g)); q < .62f && q > .01f) o.n.p += flat(g) * ((.62f - q) / q);
@@ -79458,14 +79467,15 @@ struct Riders {
       o.n.p = P.at({f * q.hip.x, q.hip.y, f * q.hip.z});
       o.n.yaw = P.yaw + q.yaw + (tail ? PI : 0.f);
       o.n.pose = PK_SIT;
+      if (fabsf(q.hip.z + cosf(q.yaw) * .34f) > 1.02f) o.l = &bare[o.l - light.data()];  // the wall is where the bag would hang
       o.n.a = a;
       o.n.b = 1;
       if (a >= 1) {
-        if (m < .20f)
+        if (m < .20f && (lroundf((q.hip.x + q.hip.z) / .47f) & 1))  // on every other seat only: two wide papers side by side go through one another
           o.n.hold = HD_PAPER, o.n.phone = 1;
-        else if (m < .30f)
+        else if (m > .20f && m < .30f)
           o.n.hold = HD_TEXT, o.n.phone = 1;
-        else if (m < .36f)
+        else if (m > .20f && m < .36f)
           o.n.hold = HD_NOD, o.n.phone = 1;
         else
           o.n.gaze = .6f * sinf((float)fmod(s.metro, 6283.) * (.09f + .1f * m) + o.n.id);
@@ -79729,6 +79739,22 @@ struct Riders {
       }
     }
     visit.erase(std::remove_if(visit.begin(), visit.end(), [&](const Visit &x) { return x.used < frame - 300; }), visit.end());
+    if (!NEW_YORK) {  // two who come to the same place at the same moment: each gives way to his side, or one sees them walk through one another
+      static std::vector<vec3> way;
+      way.assign(body.size(), {0, 0, 0});
+      for (size_t i = 0; i < body.size(); i++)
+        for (size_t j = 0; j < i && body[i].d < 16; j++) {
+          const bool turn = body[i].n.id > body[j].n.id;  // the same one of the two is always the first
+          const Body &p = body[turn ? j : i], &q = body[turn ? i : j];
+          const vec3 d = q.n.p - p.n.p;
+          const float D = len(flat(d));
+          if (D > .6f || fabsf(d.y) > 1 || q.d > 16 || p.d > 16 || p.n.pose == PK_SIT || q.n.pose == PK_SIT) continue;
+          const vec3 r{-sinf(p.n.yaw), 0, cosf(p.n.yaw)};
+          const vec3 push = r * (.25f * (1 - D / .6f) * smooth(16, 12, std::max(p.d, q.d)) * clampf(dot(d, r) / .08f + 1, -1, 1));
+          way[turn ? i : j] = way[turn ? i : j] + push, way[turn ? j : i] = way[turn ? j : i] - push;
+        }
+      for (size_t i = 0; i < body.size(); i++) body[i].n.p += way[i] * std::min(1.f, .3f / std::max(.3f, len(way[i])));
+    }
     const vec3 f = norm(v.at - eye), rt = norm(cross(f, vec3{0, 1, 0})), up = cross(rt, f);
     const float ty = tanf(v.fov * .5f), tx = ty * R.W / std::max(1, R.H), zoom = ty / tanf(.5f);
     body.erase(std::remove_if(body.begin(), body.end(),
@@ -92000,7 +92026,7 @@ struct Hud {
   }
 
   // ---- and a few things worth knowing, each told twice at most and never again once it has been done ----
-  enum { L_SWIM, L_HURT, L_SPRAY, L_GUN, L_WALL, L_CAR, L_RADIO, L_BIKE, L_MANUAL, L_MAP, L_N };
+  enum { L_SWIM, L_HURT, L_SPRAY, L_GUN, L_WALL, L_CAR, L_RADIO, L_BIKE, L_MANUAL, L_MAP, L_METRO, L_N };
   struct Lesson {
     const char *s;
     bool done;
@@ -92016,7 +92042,8 @@ struct Hud {
                       {"Press B for the next radio station", false, 0, -999},
                       {"In the air: [S] [W] flip the bike, [J] [K] [L] are tricks", false, 0, -999},
                       {"Hold SHIFT when you land: a manual keeps the combo going", false, 0, -999},
-                      {"Press M for the city map: jobs, shops, your own pin", false, 0, -999}};
+                      {"Press M for the city map: jobs, shops, your own pin", false, 0, -999},
+                      {"The gates are open, rides are free. Follow the number of your line", NEW_YORK, 0, -999}};
   int lesson = -1;
   float lessonT = 0, quiet = 0, wallT = 0;
   std::string heard;
@@ -92037,6 +92064,7 @@ struct Hud {
     if (foot && (player.act == Player::A_CLIMB || player.act == Player::A_FENCE || player.act == Player::A_VAULT)) book[L_WALL].done = true;
     if (k.manual) book[L_MANUAL].done = true;
     if (foot && book[L_SWIM].told) book[L_SWIM].done = true;
+    if (gTrains.ride >= 0) book[L_METRO].done = true;
     const bool on[L_N] = {s.mode == PM_SWIM && modeT > 2.5f,
                           hero.hp < .45f && !hero.riding(),
                           hero.stars() > 0 && s.mode == PM_CAR && wantT > 14,
@@ -92046,12 +92074,13 @@ struct Hud {
                           !heard.empty() && modeT > 7,
                           s.mode == PM_BIKE && modeT > 16,
                           s.mode == PM_BOARD && hint > 3 && modeT > 9,
-                          playT > 75 && gDash.task.empty() && !hero.heat};
+                          playT > 75 && gDash.task.empty() && !hero.heat && !gEye.in,
+                          gEye.in && gTrains.ride < 0};
     quiet -= dt;
     done = false;
     if (lesson < 0) {
-      if (quiet < 0)
-        for (int i = 0; i < L_N && lesson < 0; i++)
+      if (quiet < 0 || on[L_METRO])  // that one is of no use any more behind the gates
+        for (int i = quiet < 0 ? 0 : (int)L_METRO; i < L_N && lesson < 0; i++)
           if (on[i] && !book[i].done && book[i].told < 2 && playT - book[i].at > 150) {
             lesson = i;
             lessonT = 0;
@@ -92816,6 +92845,17 @@ struct Chart {
             const StairMouth m = MetroMap::mouthOf(q, e, w);
             fixed.push_back({{(m.x0 + m.x1) * .5f, q.land, (m.z0 + m.z1) * .5f}, gMetro.line[q.line].col, BI_METRO, false, q.name, gMetro.line[q.line].name, gMetro.line[q.line].ink});
           }
+    if (!NEW_YORK)  // the openings that are in use: the number of the line, an M where several meet
+      for (int i = 0; i < RoomGraph::NM; i++) {
+        const RoomMouthRow &m = ROOM_MOUTH[i];
+        int l = -1;
+        bool many = false;
+        for (int s = 0; s < RoomGraph::NS && roomGraph().mouth[i]; s++)
+          if (metroRooms().group[s] == m.group && RoomGraph::runs(s)) many |= l >= 0 && l != gMetro.stn[s].line, l = gMetro.stn[s].line;
+        if (l < 0) continue;
+        many |= strlen(gMetro.line[l].name) > 2;
+        fixed.push_back({{m.x, m.y, m.z}, many ? 0x2457c5 : gMetro.line[l].col, BI_METRO, false, ROOM_GROUP[m.group].name, many ? "M" : gMetro.line[l].name, many ? 0xffffff : gMetro.line[l].ink});
+      }
     for (auto &q : gMetro.stn)
       if (q.look == LK_OPEN) {  // no stairs: one walks in from the square
         const vec2 p = MetroMap::place(q, 0, 10);
@@ -93604,6 +93644,17 @@ struct Chart {
           if (o.name == q.name && sort_(o.tag) == kind) m = m + o.p, n++;
         for (auto &h : halts) had |= h.name == q.name && sort_(h.tag) == kind;
         if (!had) halts.push_back({m * (1.f / n), HALT[kind], BI_METRO, false, q.name, HALT_[kind], 0xffffff});
+      }
+      for (size_t i = 0; i < fixed.size() && !NEW_YORK; i++) {
+        const Blip &q = fixed[i];
+        if (!q.tag || sort_(q.tag)) continue;
+        vec3 m{0, 0, 0};
+        int n = 0;
+        bool had = false;
+        for (auto &h : halts) had |= h.name == q.name;
+        for (size_t j = i; j < fixed.size() && !had; j++)
+          if (fixed[j].tag && fixed[j].name == q.name) m = m + fixed[j].p, n++;
+        if (!had) halts.push_back({m * (1.f / n), HALT[0], BI_METRO, false, q.name, HALT_[0], 0xffffff});
       }
       for (auto &q : gPark.site) halts.push_back({{q.way[0].a.x, 0, q.way[0].a.y}, PARK, BI_METRO, false, q.name, "P", 0xffffff});  // where one drives in
     } else

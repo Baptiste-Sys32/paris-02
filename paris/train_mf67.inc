@@ -318,6 +318,7 @@ struct Mf67 : TrainArt::Paints {
           if (p.third) {  // smooth covers, round at the edge
             t.run(b, a, {{1.105f, 3.215f}, {1.075f, 3.30f}, {.93f, 3.345f}}, s, -1, {S(0x1b1a1a, M_PLAIN, .45f)});
           } else {
+            t.run(b, a, {{1.098f, 3.205f}, {.96f, 3.312f}}, s, -1, {S(0x1b1a1a, M_PLAIN, .6f)});  // behind them it is dark: through the gaps one saw the vault of the station
             for (float x = b; x < a - .2f; x += .32f)  // slanting blades
               Dig::face(t.m, {x, 3.215f, s * 1.115f}, {x + .22f, 3.215f, s * 1.115f}, {x + .28f, 3.325f, s * .985f}, {x + .06f, 3.325f, s * .985f}, {0, 1, s * 1.f}, S(0x0f0f10, M_PLAIN, .6f));
           }

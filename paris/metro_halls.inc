@@ -1104,7 +1104,7 @@ struct RoomPieces {
         e.block({-L, top, z0}, {L, top + .04f, z1}, dark);
         if (t.wall < 0) {  // its back, towards the trains
           e.block({-L, 0, z0}, {L, top, z0 + .07f}, white, 4);
-          e.along(-L, L, z0 - .004f, 0, .92f, -1, coal), e.sign({0, 1.45f, z0 - .006f}, .9f, .9f, {0, 0, -1}, RoomArt::dashes, .02f);
+          e.along(-L, L, z0 - .004f, 0, .92f, -1, coal), e.block({-.64f, 1.0f, z0 - .03f}, {.64f, 2.28f, z0}, dark), e.sign({0, 1.64f, z0 - .036f}, 1.2f, 1.2f, {0, 0, -1}, MetroSigns::plan, .03f);
         }
         e.deck(-L + .07f, L - .07f, z0 + .07f, z1 - .10f, .01f, coal);
         e.along(-L + .07f, L - .07f, z0 + .075f, 0, top, 1, pale);

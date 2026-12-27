@@ -995,7 +995,15 @@ struct RoomGraph {
     if (h.kind == RoomNode::MOUTH) return ROOM_MOUTH[h.i].kind ? run_(ROOM_HALL[ROOM_MOUTH[h.i].hall].stn) : stationOf({RoomNode::WAY, ROOM_MOUTH[h.i].way, -1});
     if (h.kind != RoomNode::WAY) return -1;
     const RoomWayRow &w = ROOM_WAY[h.i];
-    if (w.kind == ROOM_CHANGE) return -2;
+    if (w.kind == ROOM_CHANGE) {
+      int o = -1;  // where only one of the lines runs, the way belongs to that one
+      for (int i = 0; i < NS; i++)
+        if (metroRooms().group[i] == w.group && runs(i)) {
+          if (o >= 0 && RAIL_STN[i].line != RAIL_STN[o].line) return -2;
+          o = i;
+        }
+      return o < 0 ? -2 : o;
+    }
     for (int v : {w.a, w.b})
       if (const RoomNode n = RoomNode::of(v); n.kind == RoomNode::PLATFORM) return run_(n.i);
     for (int v : {w.b, w.a})

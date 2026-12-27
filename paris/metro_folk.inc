@@ -34,18 +34,18 @@ template <class F> static void hallFolk(int i, double now, const F &fn) {
       put(t.len * .14f, z1 - (roomLooks().hall[i] ? .98f : .55f), false, HD_NONE, 0, 'o');
       if (m < .5f) put(t.len * .14f, z1 + .60f, true, HD_NONE, 0, 'c' + turn * 256);
     } else if (t.what == 's') {
-      if (t.kind != 3) put(t.kind == 2 ? t.len * .5f - .52f : -t.len * .5f + 1.95f, .34f, false, HD_NONE, 0, 's');
-      if (m < .45f) put(1.2f * m, 1.85f, true, m < .15f && t.kind == 4 ? HD_EAT : HD_NONE, m < .15f, 'b' + turn * 256);
+      if (t.kind != 3) put(t.kind == 2 ? t.len * .5f - .52f : -t.len * .5f + 1.95f, .34f, false, HD_NONE, 0, 's' + n * 256);
+      if (m < .45f) put(1.2f * m, 1.85f, true, m < .15f && t.kind == 4 ? HD_EAT : HD_NONE, m < .15f, 'b' + (turn * 64 + n) * 256);
     } else if (t.what == 'k') {
       put(0, .85f, false, HD_NOD, 1, 'k');
       for (int j = 0; j < 2; j++)
         if (const float q = part(n * 8 + 2 + j, turn); q < .6f) put(-.55f + j * 1.1f + q * .3f, 2.6f + .4f * q, true, q < .3f ? HD_NOD : HD_NONE, q < .3f, 'l' + j * 65536 + turn * 256);
     } else if (t.what == 'T') {
       for (int j = 0; j < 2; j++)
-        if (const float q = part(n * 8 + 4 + j, turn); q < .5f) put(j ? .80f : -.80f, t.deep + .45f, true, HD_NONE, 0, 'm' + (turn * 2 + j) * 256);
-    } else if (t.what == 'q' && m < .5f) put(m < .25f ? -.6f : .6f, .80f, true, HD_NONE, 0, 'n' + turn * 256);
-    else if (t.what == 'n' && m < .4f) put(m - .2f, .75f, true, HD_NONE, 0, 'n' + turn * 256);
-    else if (t.what == 'm' && m < .3f) put(0, 1.05f, true, HD_NONE, 0, 'm' + turn * 256);
+        if (const float q = part(n * 8 + 4 + j, turn); q < .5f) put(j ? .80f : -.80f, t.deep + .45f, true, HD_NONE, 0, 'm' + (turn * 128 + n * 2 + j) * 256);
+    } else if (t.what == 'q' && m < .5f) put(m < .25f ? -.6f : .6f, .80f, true, HD_NONE, 0, 'n' + (turn * 64 + n) * 256);
+    else if (t.what == 'n' && m < .4f) put(m - .2f, .75f, true, HD_NONE, 0, 'n' + (turn * 64 + n) * 256);
+    else if (t.what == 'm' && m < .3f) put(0, 1.05f, true, HD_NONE, 0, 'm' + (turn * 64 + n) * 256);  // with n, or two who stand at the same moment before the same kind of thing are twins
   }
 }
 // Passengers: on foot from the street, or from the train of another line, to a platform (side: 1 on the right, -1 on the left), or the other way round if not `down`. Road: see Riders.

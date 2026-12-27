@@ -21,7 +21,11 @@ struct RoomSigns {
     for (int i = 0; i < RoomGraph::NG; i++)
       if (g.open[i]) name[i] = A.add(400, 60, [&](Paint &p) { p.all(BLUE), p.text(ROOM_GROUP[i].sign, F_HELV, 42, 200, 30, 0xf4f6fa, 380); });
     for (int i = 0; i < RoomGraph::NM; i++)
-      if (g.mouth[i] && *ROOM_MOUTH[i].name) exit[i] = A.add(300, 30, [&](Paint &p) { p.all(BLUE), p.text(ROOM_MOUTH[i].name, F_HELV, 25, 4, 15, 0xffffff, 292, -1); });
+      if (g.mouth[i] && *ROOM_MOUTH[i].name) exit[i] = A.add(300, 30, [&](Paint &p) {
+        std::string t = ROOM_MOUTH[i].name;
+        t[0] = (char)toupper((unsigned char)t[0]);  // three in the table begin with a small letter
+        p.all(BLUE), p.text(t.c_str(), F_HELV, 25, 4, 15, 0xffffff, 292, -1);
+      });
     for (int i = 0; i < 30; i++)
       number.push_back(A.add(40, 40, [&](Paint &p) {
         p.all(0xffffff);
@@ -1080,7 +1084,9 @@ struct RoomBuild : RoomPieces {
         Item t;
         t.mouth = end[e].i;
         hang(s + to * 1.4f, to, {{2, l}});
-        hang(s + to * 1.5f, -to, {{2, {t}}});
+        bool told = false;  // the board where another way leaves hangs right before this one and says the same
+        for (auto &j : G.join[i]) told |= fabsf(j.s - s) < 4.5f;
+        if (!told) hang(s + to * 1.5f, -to, {{2, {t}}});
       }
     }
   }
@@ -1277,7 +1283,7 @@ struct RoomBuild : RoomPieces {
           q.line = RAIL_STN[s].line, q.dir = 2, q.stn = s;
           if (!have) l.push_back(q);
         }
-      const vec2 c = RoomGraph::world(h, GATE_, 0), by = RoomGraph::right(u) * (look.row ? 1.25f : 0);  // side by side: one hides the name on the back of the other otherwise
+      const vec2 c = RoomGraph::world(h, GATE_, 0), by = RoomGraph::right(u) * (look.row ? 1.25f : clampf(V - 1.9f, 0, 1.25f));  // side by side: one hides the name on the back of the other otherwise
       board({c.x + u.x * .05f + by.x, h.y + H - .36f, c.y + u.y * .05f + by.y}, u, {{2, l}}, 3.4f, true, l.size() > 2 ? .34f : .24f);
       std::vector<Item> x;
       for (int s = ROOM_GROUP[group].mouth0; s < ROOM_GROUP[group].mouth1; s++)
@@ -1591,11 +1597,10 @@ struct RoomBuild : RoomPieces {
           d.face(c(0), c(n), c(n + 1), c(0), {1, 0, 0}, d.m.st);
         }
       }
-    if (q.no > 0 && RoomSigns::exit[i].z > 0) {  // over the lip, for who comes up or looks down
+    if (q.no > 0 && RoomSigns::name[group].z > 0) {  // over the lip, for who goes down: the station, as the name of the exit there reads like that of another one ("3 Pere Lachaise" at Gambetta)
       d.block({-A + .0f, -.40f, -1.0f}, {-A + .03f, -.08f, 1.0f}, S(RoomSigns::BLUE, M_PLAIN, .4f));
       d.sign({-A + .033f, -.24f, 0}, 2, .32f, {1, 0, 0}, RoomSigns::plain(), .04f);
-      d.sign({-A + .036f, -.24f, .82f}, .24f, .24f, {1, 0, 0}, RoomSigns::number[std::min(29, q.no - 1)], .04f);
-      d.sign({-A + .036f, -.24f, -.12f}, 1.62f, .162f, {1, 0, 0}, RoomSigns::exit[i], .04f);
+      d.sign({-A + .036f, -.24f, 0}, 1.9f, .285f, {1, 0, 0}, RoomSigns::name[group], .04f);
     }
   }
   void doorOf(int i) {  // a door of a hall on the street

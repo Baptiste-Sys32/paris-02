@@ -917,7 +917,13 @@ void WayKit::hall() {
       // signs beside the openings: the way out, and that nobody goes on along the track
       Dig f(k, in.p + vec3{0, UP, 0}, d.yaw);
       for (auto *q_ : dd)
-        if (q_->y < 1) f.sign({-g * .02f, std::min(3.32f, top((q_->v0 + q_->v1) * .5f) - .35f), (q_->v0 + q_->v1) * .5f}, 1.5f, .39f, {-g, 0, 0}, MetroSigns::out, .05f);
+        if (const float v = (q_->v0 + q_->v1) * .5f; q_->y < 1) {
+          bool rail = false;  // a line of lamps ends right before it: then it is lower, in the recess over the way
+          if (look && HallDress::lampY(*look) < 3.5f)
+            for (float w : sides) rail |= fabsf(HallDress::lampV(*look, shape, w) - v) < 1.1f;
+          if (rail) f.sign({g * (END - .02f), 2.85f, v}, 1.08f, .28f, {-g, 0, 0}, MetroSigns::out, .05f);
+          else f.sign({-g * .02f, std::min(3.32f, top(v) - .35f), v}, 1.5f, .39f, {-g, 0, 0}, MetroSigns::out, .05f);
+        }
       for (float w : sides) {
         const float v = isle ? w * (E - .5f) : w * (G + tube.side + .24f);
         f.sign({-g * .02f, 1.25f, v}, .36f, .36f, {-g, 0, 0}, MetroSigns::nogo, .03f);
