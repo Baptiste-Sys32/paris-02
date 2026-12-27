@@ -17,13 +17,14 @@ The pictures come from the game, at the Ultra graphics level.
 - **Streets**: the real streets with their names, real hills, squares, roundabouts, bridges and traffic lights. The riverside road along the Seine is open to cars, as it was in 2002.
 - **Houses**: twelve styles, chosen by quarter and street, with shop fronts of 22 trades, cafe terraces and lit windows. Shop names are made up.
 - **39 landmarks**: among them the Eiffel Tower, the Louvre, Notre-Dame, the Arc de Triomphe, Sacre-Coeur, the Opera, the Luxembourg garden and the big stations.
+- **Metro**: go down the stairs, through the gates and ride. Lines 3 and 3bis have the real look of their stations. Lines 8, 9 and 11 run too, with plainer stations for now. The trains are those of today, not of 2002. Below ground you see through the player's eyes, change lines on foot and can take a seat. Lines that go on beyond the map end at the last station on it. Rides are free until there are tickets.
 - **Montmartre funicular**: walk into a cabin while its doors are open and ride up or down.
 - **Catacombs**: the stairs are at Place Denfert-Rochereau, in the eastern of the two toll houses.
 - **The Seine**: sightseeing boats, barges, houseboats and a police launch. You can stand on a moving boat and go along with it.
 - **Street life**: people on the pavements and in the gardens, traffic, trees, benches and kiosks where the city has them.
 - **Things to drive**: cars, vans, motorcycles, scooters, BMX bikes and a skateboard. Parked cars can be taken too. Crashes bend the bodywork, the police give chase, and tricks and crashes can be replayed.
 - **Time and weather**: day turns into night, and hour, rain and fog can be set in the options.
-- **City map**: street names, landmarks, hospitals and police stations. You can zoom and set a pin.
+- **City map**: street names, landmarks, metro entrances, hospitals and police stations. You can zoom and set a pin.
 
 ![The city map of the game with the Seine, parks and street names](docs/city-map.jpg)
 
@@ -31,7 +32,7 @@ The pictures come from the game, at the Ultra graphics level.
 
 Paris is built in stages. These parts are planned or being built:
 
-- All 16 metro lines and the RER A, with their real routes, station names and today's trains. This is the current work.
+- The other eleven metro lines and the RER A, tickets, and the real look of all stations. This is the current work.
 - Trams, a cable line, an airport and underground car parks.
 - Jobs and races. For now you can only roam.
 - More French cars, taxis and buses of 2002.
@@ -66,7 +67,7 @@ The macOS code is still in the file, but it is untested with Paris. The command 
 | --- | --- |
 | W A S D or arrow keys | Move or steer |
 | Mouse | Look around |
-| F | Get in or out of a vehicle |
+| F | Get in or out of a vehicle. In the metro: sit down or stand up |
 | G | Get on or off the skateboard |
 | Space | Jump, ollie, hop or handbrake |
 | Shift | Sprint, manual or wheelie |
@@ -80,11 +81,13 @@ The macOS code is still in the file, but it is untested with Paris. The command 
 | B | Radio or music |
 | C, V | Change the camera, look back |
 | Z | Replay the last trick, stunt or crash |
-| M | City map |
-| T | Map of the metro and RER. The lines are drawn, trains come later |
+| M | City map. In the metro: map of the lines |
+| T | With the map open: switch between the city map and the map of the metro and RER. All lines are drawn, trains run on 3, 3bis, 8, 9 and 11 |
 | Tab | Show all controls |
 | P or Esc | Pause |
 | F11 | Full screen |
+
+In the metro you can walk, run, look around and sit. Space climbs back up from the track there; fighting, jumping and crouching wait until you are back on the street.
 
 Keys are taken by their place on the keyboard, so nothing has to be set on a French one: W A S D are Z Q S D there, Q is A, Z is W and M is the comma key. The game shows the letters that are printed on your keys.
 
