@@ -464,7 +464,7 @@ bool MetroEye::see(View &v, const Snap &s, float dt, float &yaw, float &pitch) {
     }
   } else
     tiltV = 0;
-  const float down_ = pitch + tilt;
+  const float down_ = clampf(pitch + tilt, -1.35f, 1.35f);  // not over the plumb line, or the picture would turn over
   vec3 dir{cosf(yaw) * cosf(down_), -sinf(down_), sinf(yaw) * cosf(down_)}, r{-sinf(yaw), 0, cosf(yaw)}, e = s.pos;
   if (sits) e = (seat.ride >= 0 ? MetroNow::poseOf(seat.ride, s.metro) : CarPose()).at(seat.by);  // his eyes come from there, and from there they go back
   e.y += H + lag - a * cosf(2 * phase - .6f) - .22f * dip;

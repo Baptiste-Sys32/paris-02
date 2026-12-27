@@ -75629,7 +75629,8 @@ void Police::act(int k, float dt) {
     if (const int c = gTrains.inside(n.p + vec3{0, .05f, 0}); c >= 0) {  // the train takes him along
       const CarPose was = MetroNow::poseOf(c, gTrains.clock - dt), now = MetroNow::poseOf(c, gTrains.clock);
       n.p = now.at(was.in(n.p)), n.yaw = wrapPi(n.yaw + wrapPi(now.yaw - was.yaw));
-      if ((gTrains.ride < 0 || c / 100 != gTrains.ride / 100) && len(now.p - was.p) > dt && len(hero.p - n.p) > 15) {  // gone with a train the player is not in: a little further on there is no floor under him
+      if (n.rag >= 0) rag[n.rag].carry(was, now);
+      if ((gTrains.ride < 0 || c / 100 != gTrains.ride / 100) && len(now.p - was.p) > dt && len(hero.p - n.p) > 12) {  // gone with a train the player is not in: a little further on there is no floor under him
         drop(k);
         return;
       }
@@ -95782,7 +95783,7 @@ struct Game {
   bool rests = false;
   bool resting() const {
     for (auto &n : police.a)  // a policeman down here with him would stand like a statue, and be left behind by the train he is in
-      if (n.on && !n.out && len(n.p - hero.p) < 90 && gMetro.under(n.p)) return false;
+      if (n.on && len(n.p - hero.p) < 90 && gMetro.under(n.p)) return false;
     return !NEW_YORK && !W.restless && mode == PLAY && W.out > (rests ? 62 : 75) && (hero.mode == PM_FOOT || hero.mode == PM_BOARD) && !hero.dead && !hero.busted && !hero.stars() && missions.cur < 0 && gMetro.under(hero.p);
   }
   // One 120 Hz step of the whole world.
