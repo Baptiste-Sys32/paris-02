@@ -2538,7 +2538,8 @@ struct View {
   vec3 keep;
   float low = 0;
   bool live = false;
-};  // live: the camera behind the player. What moves in between it and keep, or the point low metres below, is drawn thin
+  float near_ = .16f;
+};  // near_: the near plane. live: the camera behind the player. What moves in between it and keep, or the point low metres below, is drawn thin
 struct Puddle {
   float x, z, r, sq;
 };
@@ -2803,7 +2804,7 @@ struct Renderer {
   static const int CASC = 4, GRID = 96, LMAX = 480 /* at most 511, see lamps() */, DMAX = 80;
   static constexpr float CELL = 7;  // shadow map size and cascades, light grid cells and their size in metres, lights and bent vehicles per frame
   Prog scene[FM_N], hard[FM_N], soft[FM_N], low[FM_N], depth, depthCut, pre, sky, part, rainP, linz, ssr, ssrMix, air, copy, meter, ao, blur, down, up, post, ui;
-  GpuMesh dyn;
+  GpuMesh dyn, unseen;  // unseen: moves too, but only its shadow is drawn
   std::vector<const GpuMesh *> statics, glassy;
   struct Fade {
     const GpuMesh *m;
@@ -2827,7 +2828,8 @@ struct Renderer {
   float exposure = .94f, scale = 1;
   std::vector<Puddle> pud;
   vec4 rip[8];
-  const float nearZ = .16f, farZ = 6000;
+  float nearZ = .16f;
+  const float farZ = 6000;
   vec4 under{0, 0, 1, 0};     // see uUnder
   float below = 0;            // 0 on the street .. 1 well under it
   bool deep = false;          // nothing of the street can be seen from here
@@ -3766,6 +3768,7 @@ struct Renderer {
     Cull cu(vp, false);
     static std::vector<const GpuMesh *> dy;
     dy = {&dyn};
+    if (unseen.n) dy.push_back(&unseen);
     for (int k = 0; k < 2; k++) {
       if (k ? !moving : !still_) continue;
       see(cu, k ? dy : statics, {0, 0, 0}, 0, k ? 0 : fine);
@@ -3857,6 +3860,7 @@ struct Renderer {
 
   void render(const View &v, vec3 focus, GLuint outFb, int outW, int outH) {
     clockStart();
+    nearZ = v.near_;
     mat4 P = mPersp(v.fov, (float)W / H, nearZ, farZ);
     vec3 fwd = norm(v.at - v.eye), upv = v.up;
     if (v.roll != 0) upv = qrot(qaxis(fwd, v.roll), upv);
@@ -38760,6 +38764,7 @@ static void metroNear(Kit &k, int i) {
   if (q.kind == 9 || q.kind == 10) metroOpen(k, q, true);
 }
 // What of the metro is around the player at this moment: cars one can stand in and bump into, and the doors along the platforms.
+#include "paris/metro_eye.inc"
 struct MetroNow {
   struct Car {
     int line, train, car, side;
@@ -38997,6 +39002,7 @@ struct MetroNow {
           box(w * END, w * q.L * .5f, -q.way, -q.way - .12f, 9);
         }
       }
+      hit |= MetroEye::poles(q, c.cab(), l, r);
       if (fabsf(l.z) < IN)
         for (auto &s : seats(q.kind, c.head || c.tail, q.look)) {  // the last car is the first one the other way round
           const float f = c.tail ? -1.f : 1.f;
@@ -61512,6 +61518,11 @@ struct Contacts {
         }
         add(s, nullptr, p, n, d, h.skin[k], -1, .42f);
       }
+    if (const int m = MetroEye::gate(s.G, h.R); m >= 0)  // the stairs to the metro are not for cars
+      for (int k = 0; k < h.n; k++) {
+        vec3 p = s.P[h.skin[k]], n;
+        if (float d; MetroEye::topStep(m, p, 0, n, d)) add(s, nullptr, p, n, std::min(d, .3f), h.skin[k], -1, .20f);
+      }
     near.clear();
     float R = h.R;
     vec3 c = (s.lo + s.hi) * .5f;
@@ -63300,9 +63311,10 @@ struct BikeSim {  // one tick of one bike
         }  // stairs are climbed one at a time
       vec3 q1 = q;
       int who = -1;
-      if (b.mode != BM_QUARTER && W.collide(q, rad, step, 1.35f, w, -1, &who)) {
+      const bool top = MetroEye::stop(q, rad, w);  // the stairs to the metro are not for bikes
+      if (b.mode != BM_QUARTER && (top || W.collide(q, rad, step, 1.35f, w, -1, &who))) {
         float vn = -dot(vel, w);
-        int pi = W.sol[who].prop;
+        int pi = top ? -1 : W.sol[who].prop;
         if (pi >= 0 && gives(W.props[pi].kind, vn, s.mass)) {
           topple(pi, q + w * -rad + vec3{0, .5f, 0}, w, vn, vel, c.driver);
           float m = PROPS[W.props[pi].kind].mass;
@@ -64468,7 +64480,7 @@ struct BikeSim {  // one tick of one bike
       }
     for (float x : {0.f, s.axF, s.axR}) {
       vec3 p = cg + qrot(c.q, {x, x != 0 ? R - cy : 0, 0}) - vec3{0, .3f, 0}, p0 = p, n;
-      if (!W.collide(p, x != 0 ? R * .9f : .34f, .25f, .7f, n)) continue;
+      if (!MetroEye::stop(p, R * .9f, n) && !W.collide(p, x != 0 ? R * .9f : .34f, .25f, .7f, n)) continue;
       cg.x += p.x - p0.x;
       cg.z += p.z - p0.z;
       float vn = dot(c.v, n);
@@ -73324,6 +73336,7 @@ struct Player {
     }
     float k = !ground ? 3.5f : w > .1f ? 22 : 17;
     if (slope.y < .72f) k = 5;
+    if (gEye.easy > 0 && s0 > len(to) && s0 > 1) k = std::min(k, 8.f);  // just stepped off the board on the stairs
     vec3 dv = to - hv;
     float l = len(dv);
     hv += l > k * dt ? dv * (k * dt / l) : dv;
@@ -73338,7 +73351,7 @@ struct Player {
     return l > 1 ? w / l : w;
   }
   void onFoot(const Input &in, float dt) {
-    if (in.hit[K_RESET] && ground && act == A_MOVE && len(hv) < .6f && sinceMode > 1) {
+    if (in.hit[K_RESET] && (!gEye.in || gEye.lost()) && ground && act == A_MOVE && len(hv) < .6f && sinceMode > 1) {
       vec3 p = hero.p;
       float y = hero.yaw;
       if (Skater::sidewalk(p, y)) {
@@ -73346,7 +73359,7 @@ struct Player {
         return;
       }
     }  // R: out of a corner he cannot climb out of
-    nearVeh = canEnter();
+    nearVeh = gEye.in ? -1 : canEnter();
     if (in.hit[K_ENTER] && sinceMode > .2f && act != A_CLIMB && act != A_FENCE && nearVeh >= 0) {
       beginEnter(nearVeh);
       return;
@@ -73365,17 +73378,20 @@ struct Player {
       return;
     }
     vec3 w = wish(in);
-    arms(in, dt);
+    static const Input idle;
+    arms(gEye.in ? idle : in, dt);
     if (hero.mode != PM_FOOT) return;
     mouseT = in.mx != 0 || in.my != 0 ? 3 : mouseT - dt;
-    turn = aiming && in.down[K_Q] && lockNpc < 0 && lockCar < 0 && mouseT < 0 ? axis(in, K_RIGHT, K_LEFT) : 0;
+    turn = gEye.in ? (gEye.mouse ? 0 : axis(in, K_RIGHT, K_LEFT)) : aiming && in.down[K_Q] && lockNpc < 0 && lockCar < 0 && mouseT < 0 ? axis(in, K_RIGHT, K_LEFT) : 0;
     if (turn != 0) {
       vec3 c = norm(flat(hero.look));
       w = c * dot(w, c);
     }
+    if (gEye.home > 0) w = gEye.uphill(w);
+    if (gEye.sitting(in.hit[K_ENTER], len(w))) w = {0, 0, 0};
     float wl = len(w);
-    sneaking = in.down[K_X] && ground;
-    bool sprint = in.down[K_MANUAL] && wl > .1f && !aiming && windedT <= 0;
+    sneaking = in.down[K_X] && ground && !gEye.in;
+    bool sprint = in.down[K_MANUAL] && wl > .1f && !aiming && windedT <= 0 && !(gEye.in && dot(w, norm(flat(hero.look))) < .2f);
     if (sprint) {
       hero.stamina -= dt / 14;
       if (hero.stamina <= 0) {
@@ -73396,9 +73412,16 @@ struct Player {
       if (actT > actD || (wl > .1f && actT > actD * .45f)) go(A_MOVE, 0, .16f);
     } else if (act == A_HIT) {
       hv = damp(hv, yawDir(hero.yaw) * (actT < actD * .45f ? lungeV : 0), 12, dt);
-    } else
-      steerBody(w, top, dt, aiming);
-    if (in.hit[K_OLLIE] && ground && act != A_ROLL && act != A_HIT) {
+    } else {
+      if (gEye.in) aimDir = norm(flat(hero.look));
+      steerBody(w, top, dt, aiming || gEye.in);
+    }
+    if (gEye.in && ground && act == A_MOVE) {  // below SPACE only brings him up from the track
+      if (Ledge l; gEye.climb(in.hit[K_OLLIE], l)) {
+        startClimb(l);
+        return;
+      }
+    } else if (in.hit[K_OLLIE] && ground && act != A_ROLL && act != A_HIT) {
       Ledge l;
       vec3 d = wl > .1f ? norm(w) : yawDir(hero.yaw);
       float sp = len(hv);
@@ -73418,7 +73441,7 @@ struct Player {
     if (act == A_AIR) {
       airT += dt;
       if (!in.down[K_OLLIE] && vy > 2.4f) vy = damp(vy, 2.4f, 10, dt);
-      if (airT > .14f && vy < 3 && (in.down[K_OLLIE] || wl > .1f)) {
+      if (!gEye.in && airT > .14f && vy < 3 && (in.down[K_OLLIE] || wl > .1f)) {
         Ledge l;
         vec3 d = wl > .1f ? norm(w) : yawDir(hero.yaw);
         if (dot(d, yawDir(hero.yaw)) > .5f && findLedge(d, .62f, 1.95f, l) && l.h > .55f) {
@@ -74586,9 +74609,15 @@ struct Player {
     }
   }
   void aboard(const Input &in) {  // while skating: watch for the keys that end it, and for traffic
-    if (sk8.st != SK_BAIL && gMetro.open(sk8.pos.x, sk8.pos.z) && sk8.pos.y < terrainY(sk8.pos.x, sk8.pos.z) + .16f) {  // down the stairs one walks
+    if (gEye.in || (sk8.st != SK_BAIL && gMetro.open(sk8.pos.x, sk8.pos.z) && sk8.pos.y < terrainY(sk8.pos.x, sk8.pos.z) + .16f)) {  // down the stairs one walks
+      if (sk8.st == SK_BAIL) {
+        offBail();
+        return;
+      }
+      const float y = sk8.pos.y, up = sk8.st == SK_AIR ? sk8.vel.y : 0;
       leaveBoard();
-      hv *= .4f;
+      gEye.easy = 1.2f;
+      if (y > hero.p.y + .4f) hero.p.y = y, fall(), vy = up;  // he came flying
       return;
     }
     if (in.hit[K_ENTER] && sinceMode > .25f && (sk8.st == SK_GROUND || sk8.st == SK_BAIL)) {
@@ -74679,6 +74708,7 @@ struct Player {
   }
 
   void step(const Input &in, float dt) {
+    gEye.step(dt);
     clock += dt;
     sinceMode += dt;
     shake = damp(shake, 0, 5, dt);
@@ -74687,7 +74717,7 @@ struct Player {
     dip = damp(dip, 0, 7, dt);
     slide = damp(slide, {0, 0, 0}, 9, dt);
     fadeT = std::max(0.f, fadeT - dt * 1.4f);
-    lookBack = in.down[K_V];
+    lookBack = in.down[K_V] && !gEye.in && gEye.w <= 0;
     if (closing >= 0 && (closeT -= dt) < 0) {
       Vehicle &c = cars.v[closing];
       if (hero.veh == closing || target == closing || !c.on || fabsf(c.door) < .01f)
@@ -74743,7 +74773,7 @@ struct Player {
     m.lean = lean;
     m.acc = acc;
     m.crouch = std::max(sneaking ? .8f : 0, dip);
-    if (aiming && m.speed > .1f) m.dir = wrapPi(atan2f(hv.z, hv.x) - hero.yaw);
+    if ((aiming || gEye.in) && m.speed > .1f) m.dir = wrapPi(atan2f(hv.z, hv.x) - hero.yaw);
     const float grip = hero.weapon ? 1.f : 0;
     if (act == A_CLIMB || act == A_VAULT || act == A_FENCE) {
       float sc;
@@ -75072,9 +75102,10 @@ struct Player {
     }
   }
   void draw(MB &b, const Snap &s, const View &v) {
+    R.unseen.n = 0;
     if (s.flags & SNF_HIDE) return;
-    bool hide = false;
-    if (hide || len(v.eye - s.sk.j[J_HEAD]) < .42f) return;
+    if (gEye.eyes()) return gEye.shadow(s, v);
+    if (len(v.eye - s.sk.j[J_HEAD]) < .42f) return;
     drawPerson(b, s.sk, look, 0);
     drawItem(s.sk, s.item, s.aim);
     if (s.mode != PM_CAR && s.mode != PM_BIKE && s.mode != PM_SWIM) fx.feet(s.sk, len(s.pos - v.eye));
@@ -75307,6 +75338,7 @@ vec3 Police::course(Actor &n, vec3 d, float L) {
   return -d;
 }
 void Police::go(Actor &n, vec3 to, float sp, float dt, bool face) {
+  to = gEye.lead(n.p, to);
   vec3 e = flat(to - n.p), w{0, 0, 0};
   float l = len(e);
   if (l > .12f && sp > 0 && n.stun <= 0) {
@@ -79107,6 +79139,7 @@ struct Riders {
       if (who && part(mix(seed, i, 1)) > .62f) who = 0;
       if (!who && part(mix(seed, i, 2)) < come) who = mix(seed, i, 3) | 1;
     }
+    if (gEye.mine(line, train, car, place_)) who = was = 0;  // the player's
     if (before) *before = was;
     return who;
   }
@@ -79364,8 +79397,8 @@ struct Riders {
       if (o.d > 62 || fabsf(e.y) > 3.4f + .62f * L) return;
       if (!NEW_YORK && gMetro.under(o.n.p))  // in a room that is out of sight
         if (const auto h = roomGraph().find(o.n.p); h.kind >= 0 && !W.roomSight.has(h.kind, h.i)) return;
-      if (L < .75f && e.y < .2f && e.y > -2.1f) return;  // not through the camera
-      if (walks)  // they step round the player
+      if (L < (gEye.eyes() ? .3f : .75f) && e.y < .2f && e.y > -2.1f) return;  // not through the camera
+      if (!gEye.sits && (walks || (gEye.eyes() && o.n.pose != PK_SIT)))  // they step round the player
         if (const vec3 g = o.n.p - s.pos; fabsf(g.y) < 1.2f)
           if (const float q = len(flat(g)); q < .62f && q > .01f) o.n.p += flat(g) * ((.62f - q) / q);
       body.push_back(o);
@@ -79434,6 +79467,7 @@ struct Riders {
           t->used = frame;
           const float now = l.at(k, s.metro).s;
           for (auto &p : t->who) {
+            if (gEye.mine(i, k, p.car, p.place)) continue;
             const bool tail = p.car == l.of(k).cars - 1;
             const Place &g = places(l.of(k), p.car == 0 || tail)[p.place];
             if (p.boards) {
@@ -82126,6 +82160,8 @@ struct ChaseCam {
 static ChaseCam cam;
 // ---- cameras on foot, in the water, at the wheel and at the end ------------------
 // Everything hangs on a pivot near the body or the roof of the car. The mouse turns the camera around it; left alone, it swings in behind by itself.
+#define METRO_EYE_BODY
+#include "paris/metro_eye.inc"
 struct ModeCam {
   float climb = 0, tightT = 0, dodge = 0, dodgeTo = 0, hid = 0, yaw = 0, pitch = .14f, dist = 4, fov = 1.05f, freeT = 0, roll = 0, side = .34f, revT = 0,
         back = 0, over = 0, lift = 0, blend = 1, clock = 0;
@@ -82141,6 +82177,7 @@ struct ModeCam {
                            // dodge: a step sideways when something slim hides him. over: seconds since it all ended
   void look(float mx, float my) {
     if (mx == 0 && my == 0) return;
+    if (gEye.turn(yaw, pitch, mx, my)) return;
     float k = player.aimW > .5f ? .6f : 1;
     yaw = wrapPi(yaw + mx * .0032f * k);
     pitch = clampf(pitch + my * .0028f * k, player.aimW > .5f ? -1.15f : std::min(-.75f, pitch), 1.25f);
@@ -82176,7 +82213,7 @@ struct ModeCam {
     const VehS *vs = (s.mode == PM_CAR || s.mode == PM_BIKE) && s.veh >= 0 && s.veh_[s.veh].kind >= 0 ? &s.veh_[s.veh] : nullptr;
     const bool ended = hero.dead || hero.busted;
     clock += dt;
-    freeT -= dt;
+    freeT = gEye.w > 0 ? std::max(freeT, .2f) : freeT - dt;
     over = ended ? over + dt : 0;
     const float sp = len(flat(s.vel)), big = vs ? VEH[vs->kind].half.x : 0, tall = vs ? VEH[vs->kind].half.y : 0;
     const bool bike = vs && VEH[vs->kind].cls != VC_CAR;
@@ -82242,7 +82279,7 @@ struct ModeCam {
       oldFov = fov;
       was = kind;
     }  // coming from the skate camera, or from another of these
-    const float fall = 2 * std::max(0.f, -s.vel.y - 6);
+    const float fall = gEye.w > 0 ? 0 : 2 * std::max(0.f, -s.vel.y - 6);
     piv = vs ? vec3{damp(piv.x, o.x, 34, dt), damp(piv.y, o.y, 13 + fall, dt), damp(piv.z, o.z, 34, dt)}
              : vec3{damp(piv.x, o.x, 20, dt), damp(piv.y, o.y, 11 + fall, dt), damp(piv.z, o.z, 20, dt)};
     replay.back += dt;
@@ -82469,6 +82506,7 @@ struct ModeCam {
     v.keep = piv;
     v.low = vs && !bike ? .3f + tall * .7f : .5f;
     v.live = !hood;
+    if (gEye.see(v, s, dt, yaw, pitch)) oldEye = player.camEye = v.eye, oldAt = v.at;
     return v;
   }
 };
@@ -83137,7 +83175,7 @@ struct Moments {
     float top = 0;
     auto look = [&](const Moment &m) {
       long a = m.trick ? m.rec.t0 : m.beat.empty() ? -1 : m.beat[0].a;
-      if (a < recd.oldest() + 40) return;
+      if (a < recd.oldest() + 40 || a < gEye.tape) return;
       float q = m.worth - .045f * (recd.count - m.t1) / 120.f + 1;
       if (q > top) top = q, b = &m;
     };
@@ -83148,7 +83186,7 @@ struct Moments {
   // With nothing special on tape, the last few seconds will do, if he went anywhere.
   Moment ride() {
     Moment m;
-    const long b = recd.count - 2, a = std::max(recd.oldest() + 40, b - 780);
+    const long b = recd.count - 2, a = std::max({recd.oldest() + 40, b - 780, gEye.tape + 1});
     if (b - a < 200 || len(recd.head(b).pos - recd.head(a).pos) < 9) return m;
     m.id = -(int)(b / 240) - 2;
     m.title = hero.riding() ? VEH[cars.v[hero.veh].kind].name : hero.mode == PM_BOARD ? "ROLLING" : "ON FOOT";
@@ -83159,7 +83197,9 @@ struct Moments {
   }
 };
 static Moments moments;
-static void stuntWatch(float dt) { moments.step(dt); }
+static void stuntWatch(float dt) {
+  if (!gEye.in) moments.step(dt);
+}
 // ============================================================================
 //  16. TRAFFIC
 //     Who is on the road, where they appear and which of them are real cars.
@@ -90744,7 +90784,7 @@ static Ink ink;
 // ============================================================================
 
 // ---- what every key does, by what the player is doing ----
-enum Guide { GU_FOOT, GU_BOARD, GU_BMX, GU_MOTO, GU_CAR, GU_SWIM, GU_TAPE, GU_N };
+enum Guide { GU_FOOT, GU_BOARD, GU_BMX, GU_MOTO, GU_CAR, GU_SWIM, GU_TAPE, GU_METRO, GU_N };
 #ifdef __linux__
 static const char *const FULL_KEY = "F11";
 #else
@@ -90877,7 +90917,12 @@ static const KeySheet &keySheet(int g) {
       {"REPLAY",
        IC_TAPE,
        {{"Z", "New angles"}, {"SPACE", "Back"}},
-       {{"TAPE", {{"Z C", "New camera angles"}, {"SPACE P", "Back to the game"}, {"B", "Music on / off"}, {"TAB", "This list"}}}}}};
+       {{"TAPE", {{"Z C", "New camera angles"}, {"SPACE P", "Back to the game"}, {"B", "Music on / off"}, {"TAB", "This list"}}}}},
+      {"IN THE METRO",
+       IC_WALK,
+       {{"W A S D", "Walk"}, {"SHIFT", "Run"}, {"MOUSE", "Look around"}, {"M", "Map of the lines"}},
+       {{"ON FOOT", {{"W A S D", "Walk, get on and off"}, {"SHIFT", "Run"}, {"MOUSE", "Look around"}, {"F", "Sit down, get up"}, {"SPACE", "Climb up from the track"}}},
+        {"GAME", {{"M", "Map of the lines"}, {"TAB", "This list"}, {"P", "Pause, options"}, {"B", "Music on / off"}, {FULL_KEY, "Full screen"}}}}}};
   return S[g];
 }
 
@@ -90914,6 +90959,7 @@ struct Hud {
            : mode == PM_CAR  ? GU_CAR
            : mode == PM_SWIM ? GU_SWIM
            : mode == PM_BIKE ? (veh >= 0 && cars.v[veh].s().cls == VC_BICYCLE ? GU_BMX : GU_MOTO)
+           : gEye.in         ? GU_METRO
                              : GU_FOOT;
   }
 
@@ -91154,7 +91200,7 @@ struct Hud {
       weapT = 0;
     }
     weapT += dt;
-    {
+    if (!gEye.in) {  // below there is nothing to do with it
       float pop = 1 + .22f * sat(1 - weapT * 4);
       Ink::Turn r(ink, xr - 32, y + 32, .075f, pop);
       ink.shade(xr - 65, y, 66, 68, 13, 6, C(0, .45f));
@@ -91163,7 +91209,7 @@ struct Hud {
       static const int ic[] = {IC_FIST, IC_BAT, IC_PISTOL, IC_SMG};
       ink.icon(ic[hero.weapon], xr - 32, y + 32, 43, C(Ink::NIGHT));
     }
-    if (hero.weapon >= WP_PISTOL) {
+    if (hero.weapon >= WP_PISTOL && !gEye.in) {
       int n = hero.ammo[hero.weapon];
       ink.text(FN_STEN, 23, xr - 3, y + 62, C(n > 0 ? 0xffffff : Ink::STOP), fmt("%d", n), 1, ol(2.6f, Ink::NIGHT, 1));
     }
@@ -91926,7 +91972,7 @@ struct Hud {
   float lessonT = 0, quiet = 0, wallT = 0;
   std::string heard;
   std::string teach(const Skater &k, const Snap &s, float dt, bool &done) {
-    const bool foot = s.mode == PM_FOOT, wall = foot && !book[L_WALL].done && len(player.hv) < .5f && [] {
+    const bool foot = s.mode == PM_FOOT && !gEye.in, wall = foot && !book[L_WALL].done && len(player.hv) < .5f && [] {
       Player::Ledge l;
       return player.findLedge(yawDir(hero.yaw), .7f, 2.35f, l);
     }();
@@ -95615,7 +95661,21 @@ struct Game {
     if (vec3 v, to; (hero.mode == PM_FOOT || hero.mode == PM_BOARD) && !hero.dead && gTrams.strikes(hero.p, v, to)) player.byTrain(v, to);
     if (vec3 v, to; hero.mode == PM_FOOT && !hero.dead && gTrains.strikes(hero.p, v, to)) player.byTrain(v, to);
     player.step(k, DT);
-    if (hero.mode == PM_FOOT && hero.p.y < World::PIT * .6f) {  // fallen out of the metro: back on the street above
+    // In the ground beside the rooms of the metro, where getting off a motorcycle on its stairs may leave him: no way out of there. The tunnels
+    // are no rooms either, but lost knows them.
+    static float astray = 0;
+    static MetroSight lost;
+    bool buried = false;
+    if (!NEW_YORK && hero.mode == PM_FOOT && gTrains.ride < 0 && (gMetro.bits(hero.p.x, hero.p.z) & 1) && gMetro.under(hero.p) && roomGraph().find(hero.p).kind < 0 && !gMetro.catacomb(hero.p)) {
+      if ((astray += DT) > 2) {
+        astray = 0, buried = true;
+        lost.look(hero.p + vec3{0, 1, 0});
+        if (lost.hall)
+          for (auto &q : lost.on) buried &= fabsf(hero.p.y - gMetro.line[q.line].tr.at(q.s).y) > 2;  // down on a track, not on top of a vault
+      }
+    } else
+      astray = 0;
+    if (hero.mode == PM_FOOT && (buried || hero.p.y < World::PIT * .6f)) {  // fallen out of the metro: back on the street above
       vec3 p{hero.p.x, terrainY(hero.p.x, hero.p.z), hero.p.z};
       float y = hero.yaw;
       if (!Skater::sidewalk(p, y)) p.y += .1f;
@@ -95669,6 +95729,7 @@ struct Game {
     life.write(cur);
     police.write(cur);
     recd.push(cur);
+    if (gEye.in) gEye.tape = recd.count;
     fx.step(cur, DT);
   }
   // Hands the audio thread everything that can be heard from the camera at this moment (45h_ears).
@@ -95766,6 +95827,8 @@ struct Game {
     } else if (pause && mode == PLAY) {
       mode = PAUSE;
       front.openPause();
+    } else if (mode == PLAY && gEye.in) {
+      wantRep = 0;  // neither replays nor other cameras below
     } else if (mode == PLAY && rep) {
       startReplay();
       if (mode != REPLAY) wantRep = 1.8f;
@@ -95867,7 +95930,7 @@ struct Game {
     const Snap &s = shown;
     if (NEW_YORK) Kit::westLive(b, v.eye);
     player.draw(b, s, v);
-    if ((s.flags & SNF_BOARD) && (s.mode == PM_BOARD || (len(s.boardP - v.eye) > .62f && len(v.eye - s.sk.j[J_HEAD]) > .42f)))
+    if ((s.flags & SNF_BOARD) && (s.mode == PM_BOARD || (!gEye.eyes() && len(s.boardP - v.eye) > .62f && len(v.eye - s.sk.j[J_HEAD]) > .42f)))
       R.inst(&life.boardMesh, mTrans(s.boardP) * mQuat(s.boardQ));
     const bool deep = R.below >= 1 && gMetro.under(v.eye), shut = gPark.in(v.eye) >= 0 && !gPark.sky(v.eye);  // nothing of the street is in sight
     if (!deep && !shut) life.draw(b, s, v);

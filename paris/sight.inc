@@ -391,9 +391,28 @@ struct SightKit {
   void floor(float x0, float z0, float x1, float z1, Finish st, float lift = .09f, float cell = 3.2f) {  // paving laid on the land; lawns lie .05 above the pavement
     m.st = st;
     const int nx = std::max(1, (int)ceilf((x1 - x0) / cell)), nz = std::max(1, (int)ceilf((z1 - z0) / cell));
+    std::vector<int> dug;  // the openings of the metro in it
+    for (size_t i = 0; nr && i < gMetro.mouth.size(); i++) {
+      const StairMouth &q = gMetro.mouth[i];
+      const vec2 l = s.local({(q.x0 + q.x1) * .5f, (q.z0 + q.z1) * .5f});
+      if (l.x > x0 - 4 && l.x < x1 + 4 && l.y > z0 - 4 && l.y < z1 + 4) dug.push_back((int)i);
+    }
     for (int j = 0; j < nz; j++)
       for (int i = 0; i < nx; i++) {
         const float a = lerp(x0, x1, (float)i / nx), b = lerp(x0, x1, (i + 1.f) / nx), c = lerp(z0, z1, (float)j / nz), d = lerp(z0, z1, (j + 1.f) / nz);
+        if (!dug.empty()) {
+          CityKit::Shape p;
+          for (vec2 l : {vec2{a, d}, vec2{b, d}, vec2{b, c}, vec2{a, c}}) p.put(s.world(l));
+          CityKit::beside(p, dug, 0, [&](const CityKit::Shape &o) {
+            uint32_t v[14];
+            for (int k = 0; k < o.n; k++) {
+              const vec2 l = s.local(o.p[k]);
+              v[k] = m.vert({l.x, ground(l.x, l.y) + lift, l.y}, {0, 1, 0}, l);
+            }
+            for (int k = 1; k + 1 < o.n; k++) m.tri(v[0], v[k], v[k + 1]);
+          });
+          continue;
+        }
         m.quad({a, ground(a, d) + lift, d}, {b, ground(b, d) + lift, d}, {b, ground(b, c) + lift, c}, {a, ground(a, c) + lift, c});
       }
   }

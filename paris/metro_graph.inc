@@ -926,7 +926,11 @@ struct RoomGraph {
   bool holds(vec3 p) const {  // is there a room round this place, with its floor right below it or no lower than the top of a gate?
     const Here h = find(p);
     const vec2 q{p.x, p.z};
-    if (h.kind == RoomNode::PLATFORM || h.kind == RoomNode::MOUTH) return true;
+    if (h.kind == RoomNode::MOUTH) return fabsf(local(ROOM_MOUTH[h.i], q).y) < 1.1f;  // between its walls, not on them
+    if (h.kind == RoomNode::PLATFORM) {  // between the outer walls of the hall
+      const MetroStation &s = axis[h.i];
+      return fabsf(MetroMap::local(s, p.x, p.z).y) < std::max(6.9f, s.gap * .5f + 2) && p.y < s.y + 1.6f;
+    }
     const float y = h.kind == RoomNode::HALL ? ROOM_HALL[h.i].y : h.kind == RoomNode::WAY ? cell[h.i][h.cell].floor(q) : 1e9f;
     return p.y > y - .6f && p.y < y + 1.5f;
   }
@@ -1190,18 +1194,30 @@ struct RoomGraph {
       const Here h = find(eye - vec3{0, 1.f, 0});
       if (h.kind >= 0) {
         o.room = true;
-        if (h.kind == RoomNode::WAY) {
+        auto from = [&](int i, float more) {
           int was = -1;
-          for (auto &c : cell[h.i])  // in a bend he stands in two pieces at once
-            if (const int k = std::min((int)run[h.i].size() - 2, (int)c.seg); k != was && c.has(e, .15f)) look(o, e, 1000000 + h.i, (was = k) * 4 + 1, all, 0);
-          for (auto &j : join[h.i])  // and what is close by belongs to it in any case
+          for (auto &c : cell[i])  // in a bend he stands in two pieces at once
+            if (const int k = std::min((int)run[i].size() - 2, (int)c.seg); k != was && c.has(e, more) && fabsf(eye.y - 1.6f - c.floor(e)) < (i == h.i ? 9.f : .7f)) look(o, e, 1000000 + i, (was = k) * 4 + 1, all, 0);
+          if (was < 0) return false;
+          for (auto &j : join[i])  // and what is close by belongs to it in any case
             if (len(last(j.way, j.end) - e) < 6) o.seen.push_back(1000000 + j.way);
           for (int end : {0, 1})
-            if (const int v = end ? ROOM_WAY[h.i].b : ROOM_WAY[h.i].a; live(v) && len(last(h.i, end) - e) < 6) o.seen.push_back(RoomNode::of(v).kind * 1000000 + RoomNode::of(v).i);
+            if (const int v = end ? ROOM_WAY[i].b : ROOM_WAY[i].a; live(v) && len(last(i, end) - e) < 6) o.seen.push_back(RoomNode::of(v).kind * 1000000 + RoomNode::of(v).i);
+          return true;
+        };
+        bool sure = true;
+        if (h.kind == RoomNode::WAY) {
+          from(h.i, .15f);
+          sure = fabsf(eye.y - 1.6f - cell[h.i][h.cell].floor(e)) < .7f;
+          for (int v : at[(size_t)((eye.z + 4448) / C) * GX_ + (size_t)((eye.x + 5152) / C)])  // where ways touch, and in the corner of a bend, he may be in the one beside it
+            if (v / 1000000 == RoomNode::WAY && v % 1000000 != h.i) sure |= from(v % 1000000, .6f);
         } else
           look(o, e, h.kind * 1000000 + h.i, -1, all, 0);
         if (h.kind == RoomNode::MOUTH) lookIn(o, e, h.i, true);
-        o.last = o.seen;
+        if (sure)
+          o.last = o.seen;
+        else  // that way passes far below him: what he saw a moment ago is still there
+          o.seen.insert(o.seen.end(), o.last.begin(), o.last.end());
       } else {  // in a tunnel: the platforms before and behind him; or the camera is caught in a wall, then what was there before
         o.seen = o.last, o.rails = true;
         for (int i = 0; i < NS; i++)

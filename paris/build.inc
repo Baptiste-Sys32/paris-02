@@ -86,7 +86,8 @@ struct CityKit {
       }
     }
   }
-  void without(const Shape &s, size_t from, float lift, bool within = true) {  // the same, but not over the stairs that lead below the street
+  // What is left of a convex outline beside the stairs that lead below the street, piece by piece. dug: the openings to look at
+  template <class F> static void beside(const Shape &s, const std::vector<int> &dug, size_t from, const F &lay) {
     for (size_t i = from; i < dug.size(); i++) {
       const StairMouth &q = gMetro.mouth[dug[i]];
       const vec2 c{(q.x0 + q.x1) * .5f, (q.z0 + q.z1) * .5f};
@@ -106,17 +107,20 @@ struct CityKit {
         const float d = dot(n, c) + (k & 1 ? hz : hx);
         Shape o, in;
         clip(rest, n.x, n.y, d, o), clip(rest, -n.x, -n.y, -d, in);
-        if (o.n > 2) without(o, i + 1, lift, within);
+        if (o.n > 2) beside(o, dug, i + 1, lay);
         rest = in;
       }
       return;
     }
-    drape(s, lift, within);
+    lay(s);
+  }
+  void without(const Shape &s, float lift, bool within = true) {  // laid on the land, but not over those stairs
+    beside(s, dug, 0, [&](const Shape &o) { drape(o, lift, within); });
   }
   void quadOn(vec2 a, vec2 b, vec2 c, vec2 d, float lift) {
     Shape s;
     s.put(a), s.put(b), s.put(c), s.put(d);
-    without(s, 0, lift, false);
+    without(s, lift, false);
   }
   static std::vector<float> folds(vec2 a, vec2 b) {  // where a line crosses the edges of the triangles, 0 and 1 included
     std::vector<float> t{0};
@@ -141,7 +145,7 @@ struct CityKit {
         if (x + R < xs || x - R > xs + w || z_ + R < zs || z_ - R > zs + w) continue;
         Shape s;
         s.put({xs, zs}), s.put({xs + w, zs}), s.put({xs + w, zs + w}), s.put({xs, zs + w});
-        without(s, 0, 0);
+        without(s, 0);
         return;
       }
       const vec2 c[4] = {{xs, zs}, {xs, zs + w}, {xs + w, zs + w}, {xs + w, zs}};
@@ -233,7 +237,7 @@ struct CityKit {
           case 12: m.st = grass; break;
           case 13: m.st = grass, lift += .02f; break;
         }
-        if (nr) without(s, 0, lift);
+        if (nr) without(s, lift);
         else drape(s, lift, true);
       }
     if (nr)
@@ -314,7 +318,7 @@ struct CityKit {
           m.st = flags();
           Shape s;
           s.put(b + in * .26f), s.put(a + in * .26f), s.put(a + in * 2.8f), s.put(b + in * 2.8f);
-          without(s, 0, CURB + .012f, false);
+          without(s, CURB + .012f, false);
         }
         if (i + 1 == f.size()) run.push_back(on(b, CURB));
       }

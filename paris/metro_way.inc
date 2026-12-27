@@ -293,6 +293,12 @@ struct WayKit {
       }
     m.X = mat4();
   }
+  // Does a road run over it there? The land is still whole over the cuttings: then nothing of them may rise above it.
+  bool paved(const WayCut &c) const {
+    for (float v : {-1.f, 0.f, 1.f})
+      if (const vec3 a = at(c, v * (c.g * .5f + tube.side + .75f), 0); paris().zone(a.x, a.z) == Paris::ROAD && terrainY(a.x, a.z) > c.p.y + 1) return true;
+    return false;
+  }
   // The end of a tunnel in daylight: a frame of stone round it, up to a parapet over the street.
   void mouth() {
     const Finish stone = S(0x9a917f, M_STONE, .85f, 0, .7f), cap = S(0xb3aa98, M_STONE, .8f, 0, .4f);
@@ -302,7 +308,7 @@ struct WayKit {
       const WayCut x = cut((float)e);
       const float half = x.g * .5f + tube.side, W = half + .9f, dir = e ? 1.f : -1.f;
       const vec3 a = at(x, -W, 0), b = at(x, W, 0);
-      const float land = std::max(terrainY(a.x, a.z), terrainY(b.x, b.z)) - x.p.y, up = std::max(tube.crown + .5f, land + 1);
+      const float land = std::max(terrainY(a.x, a.z), terrainY(b.x, b.z)) - x.p.y, up = paved(x) ? std::max(tube.crown + .02f, land - .3f) : std::max(tube.crown + .5f, land + 1);
       std::vector<float> X;
       Tube::corners(X, 0, half);
       curtain(x, 0, -W, W, X, [&](float mid, float v) { return vec2{fabsf(mid) < half ? tube.top(std::min(half, fabsf(v)), half) : -1.f, up}; }, dir, stone);
@@ -321,7 +327,9 @@ struct WayKit {
   // Open to the sky between walls, or on the level behind fences: both where the way comes out of the ground.
   void cutting() {
     const bool level = q.flags & 4;
-    const Cuts c = whole(fine ? .02f : .2f), rough = whole(.08f, 12);
+    bool road = false;
+    for (float u = 0; u <= 1; u += .1f) road |= paved(cut(u));
+    const Cuts c = whole(fine ? .02f : .2f), rough = whole(.08f, road ? 3 : 12);
     const float W = tube.side + .35f;
     const Finish stone = S(0x9a917f, M_STONE, .88f, 0, .7f), cap = S(0xb3aa98, M_STONE, .8f, 0, .4f), gravel = tiles(TI_BORE, 0x6a6055, .95f), iron = S(0x3f6152, M_METAL, .5f, 0, .3f);
     sheet(c, {-W, RAIL_BED, -1}, {W, RAIL_BED, 1}, true, gravel);
@@ -331,7 +339,8 @@ struct WayKit {
       for (size_t i = 0; i + 1 < rough.size(); i++) {
         const WayCut &A = rough[i], &Z = rough[i + 1];
         vec3 a = at(A, w * (W + A.g * .5f), 0), b = at(Z, w * (W + Z.g * .5f), 0), a1 = a + A.r * (w * .4f), b1 = b + Z.r * (w * .4f);
-        const float la = terrainY(a1.x, a1.z), lb = terrainY(b1.x, b1.z), ha = std::max(la + .95f, a.y + (level ? .1f : 1.2f)), hb = std::max(lb + .95f, b.y + (level ? .1f : 1.2f));  // the wall ends in a parapet
+        const bool shut = road && (paved(A) || paved(Z));
+        const float la = terrainY(a1.x, a1.z), lb = terrainY(b1.x, b1.z), ha = shut ? la - .1f : std::max(la + .95f, a.y + (level ? .1f : 1.2f)), hb = shut ? lb - .1f : std::max(lb + .95f, b.y + (level ? .1f : 1.2f));  // the wall ends in a parapet
         auto Y = [](vec3 p, float y) { return vec3{p.x, y, p.z}; };
         const vec3 n = A.r * w;
         Dig::face(m, Y(a, a.y - .5f), Y(b, b.y - .5f), Y(b, hb), Y(a, ha), -n, stone);
@@ -340,6 +349,7 @@ struct WayKit {
         if (!fine) continue;
         const vec3 d = b - a;
         k.solid(SOL_BOX, (a + b1) * .5f, {len(flat(d)) * .5f + .03f, 0, .2f}, atan2f(d.z, d.x), std::min(a.y, b.y) - .9f, std::max(ha, hb), std::max(ha, hb), SF_CONCRETE);
+        if (shut) continue;
         for (float h : {.45f, .85f}) m.st = iron, Kit::strut(m, Y((a + a1) * .5f, ha + h), Y((b + b1) * .5f, hb + h), .05f, .05f);
         const vec3 p = (a + a1) * .5f;
         m.bbox({p.x - .03f, ha, p.z - .03f}, {p.x + .03f, ha + .9f, p.z + .03f}, 4);
