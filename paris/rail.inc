@@ -97,6 +97,8 @@ void MetroMap::paris() {
     l.car.cars = w.cars;
     if (!strcmp(w.name, "4")) l.mates = 3, l.mate = MP14, l.mate.cars = w.cars, l.mate.look = 1;  // one train in three there is new
     if (!strcmp(w.name, "9")) l.car.look = 1;                                 // silver, with green doors
+    if (w.kind == CK_MF67) l.car.look = !strcmp(w.name, "3bis") ? 2 : !strcmp(w.name, "10") ? 3 : !strcmp(w.name, "12") ? 4 : 0;  // see paris/train_mf67.inc
+    if (!strcmp(w.name, "10")) l.mates = 4, l.mate = MF19, l.mate.cars = w.cars, l.twins = 5, l.twin = l.car, l.twin.look = 5;  // one train in four there is new, one in five has a face of jade
     l.gates = w.gates;
     for (int i = w.bit0; i < w.bit1; i++) {
       const RailBitRow &b = RAIL_BIT[i];
@@ -116,6 +118,7 @@ void MetroMap::paris() {
     const bool open = railOpen(w.name);
     settle(l, open);
     if (l.round > 0) l.trains = std::max(1, std::min(99, (int)lround(l.round / w.every)));  // 99: see MetroNow::key
+    if (!strcmp(w.name, "3") && l.trains > 3) l.mates = (l.trains + 1) / 2, l.mate = l.car, l.mate.look = 1;  // two trains there have a face of jade
     line.push_back(l);
     if (!open) continue;
     for (int i = w.part0; i < w.part1; i++) {

@@ -441,18 +441,30 @@ struct TrainSigns {
   }
 };
 
+struct TrainMf67 {  // the MF 67 stands in a file of its own, train_mf67.inc
+  static const TrainSkin &skin();
+  static std::vector<vec2> band();  // the slope over the doors, as TrainArt::cove
+  static void car(TrainKit &t, const Rolling &q, bool front);
+  static void leaf(TrainKit &t, const Rolling &q, float d);
+  static void rail(TrainKit &t, const Rolling &q, float d);  // what the leaves of one door have besides
+  static void lamps(MB &m, const Rolling &q, bool tail);
+  static void sign(MB &m, const Rolling &q, int line, int way);
+};
+
 struct TrainArt {
   typedef TrainKit K;
   typedef K::Cut Cut;
   typedef K::Band Band;
-  static bool has(int kind) { return kind == CK_MP14 || kind == CK_MP14C || kind == CK_MF01; }
+  static bool has(int kind) { return kind == CK_MP14 || kind == CK_MP14C || kind == CK_MF01 || kind == CK_MF67; }
   static const TrainSkin &skin(int kind) {
+    if (kind == CK_MF67) return TrainMf67::skin();
     static const TrainSkin mp14{{{.93f, 1.170f}, {1.10f, 1.195f}, {1.50f, 1.220f}, {1.90f, 1.222f}, {2.40f, 1.190f}, {2.90f, 1.135f}, {3.16f, 1.090f}, {3.27f, 1.045f}, {3.36f, .965f}, {3.42f, .850f}, {3.455f, .660f}, {3.47f, .400f}}},
         mf01{{{.42f, 1.030f}, {.70f, 1.090f}, {.90f, 1.140f}, {1.15f, 1.175f}, {1.50f, 1.198f}, {1.90f, 1.202f}, {2.30f, 1.186f}, {2.70f, 1.146f}, {3.00f, 1.092f}, {3.09f, 1.068f}, {3.16f, 1.040f}, {3.22f, .995f}, {3.27f, .920f}, {3.295f, .800f}, {3.30f, .260f}}, .09f};
     return kind == CK_MF01 ? mf01 : mp14;
   }
   static constexpr float HEAD = 3.04f;                       // top of the doorways, where the slope to the ceiling begins
   static std::vector<vec2> cove(int kind) {                  // from there to the middle of the ceiling: {out, height}
+    if (kind == CK_MF67) return TrainMf67::band();
     const vec3 p = inside(skin(kind), 0, HEAD, 1);
     if (kind == CK_MF01) return {{p.z, p.y}, {.78f, 3.155f}, {.74f, 3.165f}, {.27f, 3.225f}, {.25f, 3.190f}, {0, 3.190f}};
     return {{p.z, p.y}, {.80f, 3.165f}, {.74f, 3.185f}, {0, 3.205f}};
@@ -462,7 +474,7 @@ struct TrainArt {
     return kind == CK_MF01 ? b : a;
   }
   // A leading car is longer than the others: so far its front, its cab and all that belongs to them is moved ahead of the places written below.
-  static float longer(int kind) { return rollingOf(kind).nose - (kind == CK_MF01 ? 7.65f : 7.45f); }
+  static float longer(int kind) { return rollingOf(kind).nose - (kind == CK_MF01 || kind == CK_MF67 ? 7.65f : 7.45f); }
   static TrainNose nose(int kind) {
     const TrainSkin &k = skin(kind);
     const float d = longer(kind);
@@ -674,7 +686,9 @@ struct TrainArt {
   // What differs from line to line within a type: the map over the doors.
   static void strips(MB &m, const Rolling &q, vec4 map, int line) {
     const TrainSkin &k = skin(q.kind);
-    const float t0 = q.kind == CK_MF01 ? .12f : .38f, t1 = q.kind == CK_MF01 ? .86f : .97f, w = q.kind == CK_MF01 ? .82f : .70f;
+    const float t0 = q.kind == CK_MF01 ? .12f : q.kind == CK_MF67 ? .16f : .38f, t1 = q.kind == CK_MF01 ? .86f : q.kind == CK_MF67 ? .84f : .97f, w = q.kind == CK_MF01 ? .82f : q.kind == CK_MF67 ? .78f : .70f;
+    if (q.kind == CK_MF67 && (size_t)line < TrainSigns::ring.size())  // below the window in the middle
+      for (float s : {-1.f, 1.f}) K::pic(m, {0, 1.53f, s * (k.at(1.49f) + .004f)}, {s * .19f, 0, 0}, {0, .19f, 0}, TrainSigns::ring[line], .3f);
     if (q.kind == CK_MF01 && (size_t)line < TrainSigns::ring.size())  // the number of the line on the white under the windows
       for (float s : {-1.f, 1.f})
         for (float x : {-2.5f, 2.5f}) K::pic(m, {x, 1.22f, s * (k.at(1.22f) + .004f)}, {s * .085f, 0, 0}, {0, .085f, s * (k.at(1.30f) - k.at(1.14f)) * .5f}, TrainSigns::ring[line], .3f);
@@ -691,7 +705,10 @@ struct TrainArt {
   static void live(MB &b, const Rolling &q, const mat4 &X, vec4 name, const MetroLine &l, int to, float since, float time) {
     MB m(b.out);
     m.X = X;
-    if (q.kind == CK_MF01) {  // on the map a lamp for every station still to come
+    if (q.kind == CK_MF67 && q.look) return;  // paper maps
+    if (q.kind == CK_MF01 || q.kind == CK_MF67) {  // on the map a lamp for every station still to come
+      const bool old = q.kind == CK_MF67;
+      const float t0 = old ? .16f : .12f, t1 = old ? .84f : .86f, w = old ? .78f : .82f;
       std::vector<int> on;  // as in MetroSigns::stops
       for (int j = 0; j < (int)l.stop.size(); j++)
         if (l.stop[j].pair < 0 || l.stop[j].pair > j) on.push_back(l.stop[j].station);
@@ -701,9 +718,9 @@ struct TrainArt {
       for (int k = at_; k >= 0 && k < n; k += way) {
         if (k == at_ && fmodf(time, 1.f) > .6f) continue;
         for (float s : {-1.f, 1.f}) {
-          const vec3 lo = atCove(q.kind, s, .12f, .016f), up = atCove(q.kind, s, .86f, .016f) - lo, r{-s * .007f, 0, 0}, h = norm(up) * .007f;
+          const vec3 lo = atCove(q.kind, s, t0, .016f), up = atCove(q.kind, s, t1, .016f) - lo, r{-s * .007f, 0, 0}, h = norm(up) * .007f;
           for (int i = 0; i < q.doors; i++) {
-            const vec3 p = lo + up * y + vec3{q.door(i) + s * (.82f - 1.64f * lerp(a0, a1, k / std::max(1.f, n - 1.f))), 0, 0};
+            const vec3 p = lo + up * y + vec3{q.door(i) + s * (w - 2 * w * lerp(a0, a1, k / std::max(1.f, n - 1.f))), 0, 0};
             m.quad(p - r - h, p + r - h, p + r + h, p - r + h);
           }
         }
@@ -1057,7 +1074,7 @@ struct TrainArt {
   static void cabin(K &t, const Rolling &q, Finish wall, Finish desk, Finish back) {  // wall: towards the passengers, back: behind the driver
     const TrainSkin &k = skin(q.kind);
     const Paints p;
-    const float F = q.floor, x = q.cab, dx = longer(q.kind);
+    const float F = q.floor, x = q.cab, dx = longer(q.kind), up = high(q.kind);
     const std::vector<float> ys = t.ys, ub = t.ub;
     t.ys = {1.5f, 2.2f, 2.8f, 3.1f};
     t.ub.clear();
@@ -1079,7 +1096,7 @@ struct TrainArt {
       }
     if (t.fine != K::BODY) return Dig::face(t.m, {6.86f + dx, F, -1.02f}, {6.86f + dx, F, 1.02f}, {6.86f + dx, 1.76f, 1.02f}, {6.86f + dx, 1.76f, -1.02f}, {-1, 0, 0}, desk);
     Dig::face(t.m, {x, F, -1.1f}, {7.3f + dx, F, -1.1f}, {7.3f + dx, F, 1.1f}, {x, F, 1.1f}, {0, 1, 0}, S(0x2f3133, M_RUBBER, .7f));
-    const float d = 6.86f + dx, h = 1.74f;
+    const float d = 6.86f + dx, h = 1.74f + up;
     Dig::face(t.m, {d, F, -1.02f}, {d, F, 1.02f}, {d, h, 1.02f}, {d, h, -1.02f}, {-1, 0, 0}, desk);
     Dig::face(t.m, {d, h, -1.02f}, {d, h, 1.02f}, {7.22f + dx, h + .05f, 1.0f}, {7.22f + dx, h + .05f, -1.0f}, {0, 1, 0}, desk);
     Dig::face(t.m, {7.06f + dx, h + .03f, -.62f}, {7.06f + dx, h + .03f, .62f}, {7.24f + dx, h + .27f, .60f}, {7.24f + dx, h + .27f, -.60f}, {-1, .7f, 0}, S(0x1b1d1f, M_PLAIN, .4f));
@@ -1090,17 +1107,18 @@ struct TrainArt {
     for (int i = 0; i < 6; i++) t.disc({6.95f + dx, h + .017f, -.75f + i * .07f}, {0, 1, 0}, .016f, S(i % 3 ? 0xd8dadc : 0x3fae5a, M_PLAIN, .3f), 7);
     const Finish seat = S(0x24272b, M_CLOTH, .85f);
     t.m.st = seat;
-    t.m.box({6.42f + dx, F + .50f, 0}, {.22f, .05f, .23f});
-    t.m.box({6.21f + dx, F + .85f, 0}, {.045f, .32f, .22f});
+    t.m.box({6.42f + dx, F + .50f + up, 0}, {.22f, .05f, .23f});
+    t.m.box({6.21f + dx, F + .85f + up, 0}, {.045f, .32f, .22f});
     t.m.st = p.steel;
-    t.m.cyl({6.42f + dx, F, 0}, {6.42f + dx, F + .46f, 0}, .05f, .04f, 8);
+    t.m.cyl({6.42f + dx, F, 0}, {6.42f + dx, F + .46f + up, 0}, .05f, .04f, 8);
   }
   // The driver, hands on the desk. He belongs to the lamps of the leading end, so nobody sits in the cab behind.
+  static float high(int kind) { return kind == CK_MF67 ? .18f : 0; }  // how much higher the driver sits: in the old cars one sees half of him over the desk
   static void driver(MB &m, const Rolling &q) {
     MB none(m.out);
     K t(m, none, K::BODY);
-    const float F = q.floor, dx = longer(q.kind);
-    const Finish coat = S(0x1c2530, M_CLOTH, .85f), skin_ = S(0xa8806a, M_PLAIN, .65f), hair = S(0x241c17, M_PLAIN, .8f);
+    const float F = q.floor + high(q.kind), dx = longer(q.kind);
+    const Finish coat = S(q.kind == CK_MF67 ? 0x8297ab : 0x1c2530, M_CLOTH, .85f), skin_ = S(0xa8806a, M_PLAIN, .65f), hair = S(0x241c17, M_PLAIN, .8f);
     m.st = coat;
     m.ball({6.40f + dx, F + .80f, 0}, {.14f, .30f, .20f}, 10, 7);
     m.ball({6.40f + dx, F + 1.03f, 0}, {.10f, .10f, .235f}, 10, 6);
@@ -1470,13 +1488,16 @@ struct TrainArt {
   }
 
   // ---- for the rest of the game ----
-  static void car(K &t, const Rolling &q, bool front) { q.kind == CK_MF01 ? mf01(t, q, front) : mp14(t, q, front); }
-  static void leaf(K &t, const Rolling &q, float d) { q.kind == CK_MF01 ? leaf01(t, q, d) : leaf14(t, q, d); }
-  static void shut(K &t, const Rolling &q) {  // all leaves in their place, closed
+  static void car(K &t, const Rolling &q, bool front) { q.kind == CK_MF67 ? TrainMf67::car(t, q, front) : q.kind == CK_MF01 ? mf01(t, q, front) : mp14(t, q, front); }
+  static void leaf(K &t, const Rolling &q, float d) { q.kind == CK_MF67 ? TrainMf67::leaf(t, q, d) : q.kind == CK_MF01 ? leaf01(t, q, d) : leaf14(t, q, d); }
+  static void shut(K &t, const Rolling &q, bool front) {  // all leaves in their place, closed
     for (int j = 0; j < q.doors; j++)
       for (int w = 0; w < 2; w++) {
-        t.m.X = t.g.X = mTrans({q.door(j), 0, 0}) * mQuat(qaxis({0, 1, 0}, w ? PI : 0));
-        for (float e : {-1.f, 1.f}) leaf(t, q, e);
+        t.m.X = t.g.X = mTrans({q.door(j, front), 0, 0}) * mQuat(qaxis({0, 1, 0}, w ? PI : 0));
+        for (float e : {-1.f, 1.f}) {
+          leaf(t, q, e);
+          if (q.kind == CK_MF67 && j == q.doors - 1 && t.fine != K::FAR) TrainMf67::rail(t, q, e);
+        }
       }
     t.m.X = t.g.X = mat4();
   }
@@ -1520,11 +1541,12 @@ struct TrainArt {
     }
   }
   static void lamps(MB &m, const Rolling &q, bool tail) {
-    q.kind == CK_MF01 ? lamps01(m, q, tail) : lamps14(m, q, tail);
+    q.kind == CK_MF67 ? TrainMf67::lamps(m, q, tail) : q.kind == CK_MF01 ? lamps01(m, q, tail) : lamps14(m, q, tail);
     if (!tail && !driverless(q.kind)) driver(m, q);
   }
   // What the front of the trains of a line says, in the direction way: where they go, and their number.
   static void sign(MB &m, const Rolling &q, int line, int way) {
+    if (q.kind == CK_MF67) return TrainMf67::sign(m, q, line, way);
     if ((size_t)line * 2 + way >= TrainSigns::dest.size()) return;
     const TrainNose n = nose(q.kind);
     const bool mf = q.kind == CK_MF01;

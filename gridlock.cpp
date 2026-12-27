@@ -7033,14 +7033,22 @@ struct Rolling {
   float out = 1.22f, in = 1.10f;  // outer and inner face of the sides
   float way = .64f;               // half the passage between two cars
   int look = 0;                   // which of its liveries, see TrainArt; of the MP 14 without a driver, 1 on line 4
-  float door(int i) const { return (i - (doors - 1) * .5f) * pitch; }  // the middle of a doorway along the car
-  float nearest(float x) const { return door(std::max(0, std::min(doors - 1, (int)roundf(x / pitch + (doors - 1) * .5f)))); }
+  float slides = 0;               // how far a leaf goes to the side, 0 for nearly all its width
+  float lead = 0, shift = 0;      // where the first and the last car are of another build: how much longer either half of them is, and how much further ahead their doors stand
+  // cab: 1 the first car of a train, -1 the last one, 0 one between them
+  float door(int i, int cab = 0) const { return (i - (doors - 1) * .5f) * pitch + cab * shift; }  // the middle of a doorway along the car
+  int nth(float x, int cab = 0) const { return std::max(0, std::min(doors - 1, (int)roundf((x - cab * shift) / pitch + (doors - 1) * .5f))); }
+  float nearest(float x, int cab = 0) const { return door(nth(x, cab), cab); }
+  float reach(int cab) const { return L * .5f + (cab ? lead : 0); }  // half its length over the couplings
+  float tip(int cab) const { return end + (cab ? lead : 0); }        // where its ends are
+  float slide() const { return slides > 0 ? slides : dw - .05f; }
+  float clear(float open) const { return open * (slides > 0 ? slides : dw); }  // half of what is free in a doorway
 };
 enum CarKind { CK_MP05, CK_MF67, CK_MF19, CK_MP73, CK_MI09, CK_MF77, CK_MP14, CK_MP14C, CK_MF01, CK_N };
 static bool driverless(int kind) { return kind == CK_MP05 || kind == CK_MP14; }  // the passengers can go up to the window in front
 static bool oldCar(int kind) { return kind == CK_MF67 || kind == CK_MP73; }  // built the way it was done around 1970
 static const Rolling MP05{6, 15, 1.2f, 1.05f, 3.47f, 3, 5, 1.65f, true, .84f, 7.2f, 6.75f, 7.45f, CK_MP05, true};
-static const Rolling MF67{5, 15, 1.2f, 1.05f, 3.50f, 4, 3.4f, 1.30f, false, .66f, 7.1f, 5.95f, 7.45f, CK_MF67, false};     // the classic: separate cars, a driver
+static const Rolling MF67{5, 14.87f, 1.2f, 1.05f, 3.39f, 4, 3.72f, 1.30f, false, .785f, 7.195f, 6.06f, 7.57f, CK_MF67, false, 1.20f, 1.09f, .30f, 0, .65f, .3775f, -.43f};  // the classic: separate cars, a driver; the cars at the ends are longer. Looks: see paris/train_mf67.inc
 static const Rolling MF19{5, 15.4f, 1.2f, 1.05f, 3.47f, 3, 5, 1.65f, true, .84f, 7.4f, 6.10f, 7.65f, CK_MF19, false};  // the newest
 static const Rolling MP73{5, 15, 1.2f, 1.05f, 3.50f, 4, 3.4f, 1.30f, false, .66f, 7.1f, 5.95f, 7.45f, CK_MP73, true};      // on tyres, for the lines in the open air
 static const Rolling MI09{5, 22.4f, 1.45f, 1.05f, 4.42f, 3, 7.9f, 1.9f, true, 1.0f, 10.95f, 9.45f, 11.2f, CK_MI09, false, 1.45f, 1.32f};  // two decks, for the RER
@@ -7175,9 +7183,12 @@ struct MetroLine {
   std::vector<Leg> leg;
   double round = 0;    // seconds for the whole track
   bool gates = false;  // doors along the platforms
-  int mates = 0;       // every so many trains one is of the other kind, mate, as long and with its doors in the same places. 0: none
+  int mates = 0;       // every so many trains one is of the other kind, mate, with as many cars. 0: none
   Rolling mate{};
-  const Rolling &of(int train) const { return mates && train % mates == 1 ? mate : car; }
+  int twins = 0;       // the same for a third kind, twin; where a train would be both it is a mate
+  Rolling twin{};
+  int sort(int train) const { return mates && train % mates == 1 ? 1 : twins && train % twins == 2 ? 2 : 0; }
+  const Rolling &of(int train) const { const int k = sort(train); return k == 1 ? mate : k ? twin : car; }
 
   // A stop lasts this long. Doors: when they begin to open and to close, how long either takes, when the tone starts.
   static constexpr float STAY = 20, OPEN = 1, SHUT = 16.6f, OPENS = 1.3f, SHUTS = 1.7f, TONE = 14.4f;
@@ -7185,7 +7196,7 @@ struct MetroLine {
     if (since < OPEN || since > SHUT + SHUTS) return 0;
     return since < SHUT ? smooth(0, OPENS, since - OPEN) : 1 - smooth(0, SHUTS, since - SHUT);
   }
-  float length() const { return car.cars * car.L; }
+  float length() const { return car.cars * car.L + car.lead * 4; }
   bool wide() const { return car.kind == CK_MI09; }
   float gap() const { return wide() ? 3.4f : 2.84f; }                                     // between the middles of its two tracks
   float rim() const { return wide() ? 1.52f : 1.28f; }                                    // from the middle of a track to its platform
@@ -7288,8 +7299,9 @@ struct MetroLine {
       if (q.came > u) return (float)(q.came - u);
     return (float)(round - u);
   }
-  CarPose pose(float s, int c) const {  // car 0 leads
-    const float m = s + ((car.cars - 1) * .5f - c) * car.L, b = car.L * .33f;
+  CarPose pose(float s, int c, int train = 0) const {  // car 0 leads
+    const Rolling &q = of(train);
+    const float m = s + ((q.cars - 1) * .5f - c) * q.L + (c == 0 ? q.lead : c == q.cars - 1 ? -q.lead : 0), b = q.L * .33f;
     const vec3 f = tr.at(m + b), r = tr.at(m - b), d = f - r;
     return {(f + r) * .5f, atan2f(d.z, d.x), atan2f(d.y, len(flat(d)))};
   }
@@ -38739,6 +38751,7 @@ struct MetroNow {
     CarPose P;
     float open, since;
     bool head, tail;
+    int cab() const { return head - tail; }  // as in Rolling
   };  // side: where the platform is, 1 right -1 left 0 none; open: its doors there; head, tail: no car beyond that end
   struct Gate {
     vec3 o;
@@ -38753,7 +38766,7 @@ struct MetroNow {
   static int key(int l, int t, int c) { return l * 10000 + t * 100 + c; }  // so a line has 100 trains at most
   static CarPose poseOf(int k, double now) {
     const MetroLine &l = gMetro.line[k / 10000];
-    return l.pose(l.at(k / 100 % 100, now).s, k % 100);
+    return l.pose(l.at(k / 100 % 100, now).s, k % 100, k / 100 % 100);
   }
   static void around(double now, vec3 p, float R, std::vector<Car> &o, bool air = false) {  // air: only where trains can be seen from the street
     o.clear();
@@ -38763,9 +38776,9 @@ struct MetroNow {
       l.near(now, p, far_ + 4, air, [&](int k, const TrainPos &t) {
         if (len(l.tr.at(t.s) - p) > far_) return;
         for (int c = 0; c < l.car.cars; c++) {
-          Car q{i, k, c, t.stop < 0 ? 0 : l.stop[t.stop].side, l.pose(t.s, c), t.stop < 0 ? 0 : MetroLine::doors(t.since), t.stop < 0 ? -1 : t.since, c == 0,
+          Car q{i, k, c, t.stop < 0 ? 0 : l.stop[t.stop].side, l.pose(t.s, c, k), t.stop < 0 ? 0 : MetroLine::doors(t.since), t.stop < 0 ? -1 : t.since, c == 0,
                 c == l.car.cars - 1};
-          if (len(q.P.p - p) < R + l.car.L * .5f) o.push_back(q);
+          if (len(q.P.p - p) < R + l.of(k).reach(q.cab())) o.push_back(q);
         }
       });
     }
@@ -38810,7 +38823,9 @@ struct MetroNow {
     int back;
     float y = 1.05f;  // the floor it stands on
   };  // back: 1 leans against x1, -1 against x0, 0 against the wall
-  static const std::vector<Seat> &seats(int kind, bool cab) {
+  static const std::vector<Seat> &seats67(bool cab, int look);  // in paris/train_mf67.inc
+  static const std::vector<Seat> &seats(int kind, bool cab, int look = 0) {
+    if (kind == CK_MF67) return seats67(cab, look);
     static const std::vector<std::vector<Seat>> all = [] {
       std::vector<std::vector<Seat>> o(CK_N * 2);
       auto &v = o[CK_MP05 * 2];
@@ -38821,20 +38836,19 @@ struct MetroNow {
       }
       o[1] = v;
       for (float w : {-1.10f, .70f}) o[1].push_back({5.95f, 6.55f, w, w + .40f, 0});
-      auto &a = o[CK_MF67 * 2];  // pairs that face each other, two seats wide on one side and one on the other
+      auto &a = o[CK_MP73 * 2];  // pairs that face each other, two seats wide on one side and one on the other
       for (float c : {-3.4f, 0.f, 3.4f}) {
         a.push_back({c - 1.00f, c - .54f, -1.10f, -.26f, -1});
         a.push_back({c + .54f, c + 1.00f, -1.10f, -.26f, 1});
         a.push_back({c - 1.00f, c - .54f, .62f, 1.10f, -1});
         a.push_back({c + .54f, c + 1.00f, .62f, 1.10f, 1});
       }
-      o[CK_MF67 * 2 + 1] = a;
+      o[CK_MP73 * 2 + 1] = a;
       for (float w : {-1.10f, .70f}) {
         a.push_back({-6.95f, -5.95f, w, w + .40f, 0});
         a.push_back({5.95f, 6.95f, w, w + .40f, 0});
-        o[CK_MF67 * 2 + 1].push_back({-6.95f, -5.95f, w, w + .40f, 0});
+        o[CK_MP73 * 2 + 1].push_back({-6.95f, -5.95f, w, w + .40f, 0});
       }
-      for (int i = 0; i < 2; i++) o[CK_MP73 * 2 + i] = o[CK_MF67 * 2 + i];
       auto &d = o[CK_MI09 * 2];
       for (float m : {-1.f, 1.f})
         for (int up = 0; up < 2; up++) {  // on either deck: four benches on the side away from its stairs, two between them
@@ -38940,7 +38954,9 @@ struct MetroNow {
       const Rolling &q = gMetro.line[c.line].of(c.train);
       vec3 l = c.P.in(p);
       const float IN = q.in, OUT = q.out;
-      if (fabsf(l.x) > std::max(q.L * .5f, q.nose) + r || fabsf(l.z) > OUT + r || l.y > q.roof - .1f || l.y + height < .3f) continue;
+      const int cab_ = c.cab();
+      const float HALF = q.reach(cab_);
+      if (fabsf(l.x) > std::max(HALF, q.nose) + r || fabsf(l.z) > OUT + r || l.y > q.roof - .1f || l.y + height < .3f) continue;
       const vec3 was = l;
       const float fy = l.y - q.floor;
       auto box = [&](float x0, float x1, float z0, float z1, float top) {
@@ -38948,23 +38964,23 @@ struct MetroNow {
       };
       for (float w : {-1.f, 1.f}) {
         const float o = w == c.side ? c.open : 0;
-        float a = -q.L * .5f;
+        float a = -HALF;
         for (int i = 0; i < q.doors; i++) {
-          const float m = q.door(i), D = q.dw;
+          const float m = q.door(i, cab_), D = q.dw, free_ = q.clear(o);
           box(a, m - D, w * IN, w * OUT, 9);
-          if (o < .98f) {
-            box(m - D, m - D * o, w * IN, w * OUT, 9);
-            box(m + D * o, m + D, w * IN, w * OUT, 9);
+          if (free_ < D - .02f) {
+            box(m - D, m - free_, w * IN, w * OUT, 9);
+            box(m + free_, m + D, w * IN, w * OUT, 9);
           }
           a = m + D;
         }
-        box(a, q.L * .5f, w * IN, w * OUT, 9);
+        box(a, HALF, w * IN, w * OUT, 9);
         const bool shut = w > 0 ? c.head : c.tail;
-        const float END = q.end;
+        const float END = q.tip(cab_);
         if (shut)
           box(w * q.cab, w * (q.nose > q.L * .5f + .1f ? q.nose : END + .25f), -OUT, OUT, 9);
         else if (!q.through)
-          box(w * (END - .06f), w * q.L * .5f, -OUT, OUT, 9);
+          box(w * (END - .06f), w * HALF, -OUT, OUT, 9);
         else {
           box(w * (END - .06f), w * (END + .06f), q.way, OUT, 9);
           box(w * (END - .06f), w * (END + .06f), -q.way, -OUT, 9);
@@ -38973,9 +38989,13 @@ struct MetroNow {
         }
       }
       if (fabsf(l.z) < IN)
-        for (auto &s : seats(q.kind, c.head || c.tail)) {  // the last car is the first one the other way round
+        for (auto &s : seats(q.kind, c.head || c.tail, q.look)) {  // the last car is the first one the other way round
           const float f = c.tail ? -1.f : 1.f;
-          if (l.y + step < s.y + 1.1f && l.y + height > s.y) hit |= pushBox(l.x, l.z, r, s.x0 * f, s.x1 * f, s.z0 * f, s.z1 * f);
+          float z0 = s.z0, z1 = s.z1;
+          const float free_ = std::min(r, .30f) + .07f;  // the aisle of the MF 67 is narrower than he is wide: he turns his shoulders and gets through
+          if (z1 < 0) z1 = std::min(z1, -free_);
+          else if (z0 > 0) z0 = std::max(z0, free_);
+          if (l.y + step < s.y + 1.1f && l.y + height > s.y) hit |= pushBox(l.x, l.z, r, s.x0 * f, s.x1 * f, z0 * f, z1 * f);
         }
       if (q.kind == CK_MI09 && fabsf(l.z) < IN) {
         const float f = c.tail ? -1.f : 1.f;
@@ -39028,7 +39048,7 @@ struct MetroNow {
     for (auto &c : car) {
       const Rolling &q = gMetro.line[c.line].of(c.train);
       const vec3 l = c.P.in({x, c.P.p.y + q.floor, z});
-      if (fabsf(l.x) > q.L * .5f + .15f || fabsf(l.z) > (c.open > 0 && l.z * c.side > 0 ? q.out + (NEW_YORK ? .12f : .42f) : q.out)) continue;  // in a bend the platform keeps its distance
+      if (fabsf(l.x) > q.reach(c.cab()) + .15f || fabsf(l.z) > (c.open > 0 && l.z * c.side > 0 ? q.out + (NEW_YORK ? .12f : .42f) : q.out)) continue;  // in a bend the platform keeps its distance
       float hs[3] = {q.floor, q.roof, q.roof};
       if (q.kind == CK_MI09) Decks::floors(l.x, c.tail ? -l.z : l.z, hs);
       for (float h : hs) {
@@ -39044,7 +39064,7 @@ struct MetroNow {
       const Rolling &q = gMetro.line[c.line].of(c.train);
       if (in >= 0 && q.through && in / 100 == key(c.line, c.train, 0) / 100 && in % 100 != c.car) continue;  // the next car is reached through the passage
       const vec3 a = c.P.in(o), e = c.P.in(o + d) - a;
-      const float L = q.L * .5f, IN = q.in, OUT = q.out;
+      const float L = q.reach(c.cab()), END = q.tip(c.cab()), IN = q.in, OUT = q.out;
       const bool two = q.kind == CK_MI09;
       if (fabsf(a.x) > L + best || fabsf(a.z) > OUT + best) continue;
       if (fabsf(a.x) < L && fabsf(a.z) < IN && a.y > (two ? .4f : q.floor - .2f) && a.y < q.roof - .2f) {  // from inside: the lining
@@ -39078,7 +39098,7 @@ struct MetroNow {
         for (float w : {-1.f, 1.f}) {
           const bool cab = w > 0 ? c.head : c.tail, shut = cab || !q.through;
           if (e.x * w < 1e-6f) continue;
-          const float t = (w * (cab && !driverless(q.kind) ? q.cab - .05f : shut ? q.end - .1f : q.end - .05f) - a.x) / e.x;
+          const float t = (w * (cab && !driverless(q.kind) ? q.cab - .05f : shut ? END - .1f : END - .05f) - a.x) / e.x;
           if (shut || fabsf(a.z + e.z * t) > q.way - .05f || a.y + e.y * t > 2.9f) best = std::min(best, std::max(0.f, t));
           best = std::min(best, (w * (L + 1.6f) - a.x) / e.x);
         }
@@ -39109,7 +39129,7 @@ struct MetroNow {
     for (auto &c : car) {
       const Rolling &q = gMetro.line[c.line].of(c.train);
       const vec3 l = c.P.in(p);
-      if (fabsf(l.z) > q.out || l.y < q.floor - (q.kind == CK_MI09 ? .85f : .45f) || l.y > q.roof - .3f || fabsf(l.x) > q.L * .5f + .4f || fabsf(l.x) > b) continue;
+      if (fabsf(l.z) > q.out || l.y < q.floor - (q.kind == CK_MI09 ? .85f : .45f) || l.y > q.roof - .3f || fabsf(l.x) > q.reach(c.cab()) + .4f || fabsf(l.x) > b) continue;
       b = fabsf(l.x);
       k = key(c.line, c.train, c.car);
     }
@@ -39147,8 +39167,8 @@ struct MetroNow {
         if (!c.side || c.since < MetroLine::SHUT - .1f) continue;
         const Rolling &q = gMetro.line[c.line].of(c.train);
         vec3 l = c.P.in(p);
-        const float m = q.nearest(l.x), z = l.z * c.side - (q.out - 1.22f);
-        if (fabsf(l.x) > q.L * .5f || fabsf(l.x - m) > q.dw + .41f || z < .80f || z > 1.98f || fabsf(l.y - q.floor) > 1.2f) continue;
+        const float m = q.nearest(l.x, c.cab()), z = l.z * c.side - (q.out - 1.22f);
+        if (fabsf(l.x) > q.reach(c.cab()) || fabsf(l.x - m) > q.dw + .41f || z < .80f || z > 1.98f || fabsf(l.y - q.floor) > 1.2f) continue;
         l.z += c.side * (z < 1.42f ? -1.f : 1.f) * (c.since > MetroLine::SHUT + .7f ? 8.f : 2.f) * dt;
         const vec3 to = c.P.at(l);
         p.x = to.x;
@@ -39161,7 +39181,7 @@ struct MetroNow {
     for (auto &c : car) {
       const Rolling &q = gMetro.line[c.line].of(c.train);
       const vec3 l = c.P.in(p);
-      if (l.y > q.floor - .35f || l.y < -1.2f || fabsf(l.z) > q.out + .13f || l.x > (c.head ? q.nose + .3f : q.L * .5f) || l.x < -q.L * .5f - .2f) continue;
+      if (l.y > q.floor - .35f || l.y < -1.2f || fabsf(l.z) > q.out + .13f || l.x > (c.head ? q.nose + .3f : q.reach(c.cab())) || l.x < -q.reach(c.cab()) - .2f) continue;
       const int k = key(c.line, c.train, c.car);
       v = (c.P.at(l) - poseOf(k, clock - 1 / 60.).at(l)) * 60;
       if (len(v) < .05f) continue;
@@ -40875,6 +40895,7 @@ static void mfLeaf(MB &m, MB &g, float d, int K) {  // as mpLeaf
   }
 }
 #include "paris/trains.inc"
+#include "paris/train_mf67.inc"
 static void gateLeaf(MB &m, MB &g, float d) {  // of the platform doors, seen from the platform on the right: x from 0 to d * .97, z from the middle of the barrier
   const float w = .97f, x0 = std::min(0.f, d * w), x1 = std::max(0.f, d * w);
   const Finish al = S(0xd2d5d6, M_PLAIN, .35f), dark = S(0x3a3e42, M_PLAIN, .5f);
@@ -41626,6 +41647,7 @@ struct World {
       std::vector<TrainSigns::Line> l;
       for (auto &q : gMetro.line) l.push_back({q.name, q.col, q.ink, {q.stop.empty() ? "" : gMetro.stn[q.stop[q.end(0)].station].print(), q.stop.empty() ? "" : gMetro.stn[q.stop[q.end(1)].station].print()}});
       TrainSigns::paint(gAtlas, l, MetroSigns::plan);
+      Mf67::paint(gAtlas, l);
       if (!NEW_YORK) RoomSigns::paint();
     }
     if (NEW_YORK) AirSigns::paint();
@@ -77601,8 +77623,8 @@ static void miLeaf(MB &m, MB &g, float d) {
 struct MetroArt {
   // A type of train. All lines that run it share it, however long their trains are. It is built when the first one comes near, in a few milliseconds.
   struct Set {
-    enum { BODY, PANE, LAMP, LEAF, LEAF_PANE, SHUT, SHUT_PANE, NEAR, LEAF_NEAR, MID, MID_PANE, LEAF_MID, LEAF_MID_PANE, FAR, FAR_PANE, LEAF_FAR, LEAF_FAR_PANE, FAR_SHUT, FAR_SHUT_PANE, PIECES };  // each twice: a car in the middle and the first one, for the leaves of the doors either side. SHUT: a car with all its doors in it, closed.
-                                                                                                                           // The rest only of the types in paris/trains.inc: small things for close by, car and leaves for further off and for far away, and there the car with its doors closed
+    enum { BODY, PANE, LAMP, LEAF, LEAF_PANE, SHUT, SHUT_PANE, NEAR, LEAF_NEAR, MID, MID_PANE, LEAF_MID, LEAF_MID_PANE, FAR, FAR_PANE, LEAF_FAR, LEAF_FAR_PANE, FAR_SHUT, FAR_SHUT_PANE, LEAF_RAIL, PIECES };  // each twice: a car in the middle and the first one, for the leaves of the doors either side. SHUT: a car with all its doors in it, closed.
+                                                                                                                           // The rest only of the types in paris/trains.inc: small things for close by, car and leaves for further off and for far away, and there the car with its doors closed. LEAF_RAIL: what the leaves of one door in a car of the MF 67 have besides
     Rolling car;
     GpuMesh mesh[PIECES][2];
     static bool same(const Rolling &a, const Rolling &b) { return a.kind == b.kind && a.L == b.L && a.doors == b.doors && a.through == b.through && a.tyres == b.tyres && a.look == b.look; }
@@ -77642,12 +77664,13 @@ struct MetroArt {
       MB m(&a), g(&b);
       K t(m, g, piece == NEAR || piece == LEAF_NEAR ? K::NEAR : piece == FAR || piece == LEAF_FAR || piece == FAR_SHUT ? K::FAR : piece == MID || piece == LEAF_MID || piece == SHUT ? K::MID : K::BODY);
       if (piece == LAMP) return TrainArt::lamps(m, q, i == 1);
+      if (piece == LEAF_RAIL) return q.kind == CK_MF67 ? TrainMf67::rail(t, q, i ? 1.f : -1.f) : void();
       if (piece == LEAF || piece == LEAF_NEAR || piece == LEAF_MID || piece == LEAF_FAR) return TrainArt::leaf(t, q, i ? 1.f : -1.f);
       TrainArt::car(t, q, i == 1);
-      if (piece == SHUT || piece == FAR_SHUT) TrainArt::shut(t, q);
+      if (piece == SHUT || piece == FAR_SHUT) TrainArt::shut(t, q, i == 1);
     }
     void fresh() {
-      for (int p : {BODY, LAMP, LEAF, SHUT, NEAR, LEAF_NEAR, MID, LEAF_MID, FAR, LEAF_FAR, FAR_SHUT})
+      for (int p : {BODY, LAMP, LEAF, SHUT, NEAR, LEAF_NEAR, MID, LEAF_MID, FAR, LEAF_FAR, FAR_SHUT, LEAF_RAIL})
         for (int i = 0; i < 2; i++) {
           Mesh a, b;
           shape(car, p, i, a, b);
@@ -77659,7 +77682,7 @@ struct MetroArt {
   std::vector<std::unique_ptr<Set>> set;
   std::vector<GpuMesh> strip;  // per line and type, see look() and mpStrips
   std::vector<GpuMesh> sign;   // the same, [* 2 + direction]: what the front says, see TrainArt::sign
-  static int look(int line, int train) { return line * 2 + (&gMetro.line[line].of(train) != &gMetro.line[line].car); }  // a line can run two types
+  static int look(int line, int train) { return line * 3 + gMetro.line[line].sort(train); }  // a line can run three types
   const Set &setOf(int line, int train = 0) {  // the look of its trains
     const Rolling &q = gMetro.line[line].of(train);
     const Set *t = nullptr;
@@ -77670,7 +77693,7 @@ struct MetroArt {
       t = set.back().get();
     }
     const int v = look(line, train);
-    if (strip.size() < gMetro.line.size() * 2) strip.resize(gMetro.line.size() * 2), sign.resize(strip.size() * 2);
+    if (strip.size() < gMetro.line.size() * 3) strip.resize(gMetro.line.size() * 3), sign.resize(strip.size() * 2);
     if (!strip[v].vb) {
       Mesh a;
       MB m(&a);
@@ -77732,6 +77755,7 @@ struct MetroArt {
         const size_t had = set.size();
         if (gMetro.line[q.line].trains && len(vec2{q.x - eye.x, q.z - eye.z}) < 450) setOf(q.line);
         if (set.size() == had && gMetro.line[q.line].mates && len(vec2{q.x - eye.x, q.z - eye.z}) < 450) setOf(q.line, 1);
+        if (set.size() == had && gMetro.line[q.line].twins && len(vec2{q.x - eye.x, q.z - eye.z}) < 450) setOf(q.line, 2);
         if (set.size() > had) break;
       }
     const MetroPortal *hole = in ? nullptr : gMetro.facing(eye, 300);
@@ -77765,11 +77789,12 @@ struct MetroArt {
       const Rolling &q = ln.of(c.train);
       const mat4 X = c.P.X(), Y = c.tail ? X * half : X;
       const int k = c.head || c.tail;
+      const mat4 Z = k && q.shift != 0 ? Y * mTrans({q.shift, 0, 0}) : Y;  // what belongs to the doors
       const Set &t = setOf(c.line, c.train);
       const float d = len(c.P.p - eye);
       const bool fresh = TrainArt::has(q.kind);
       const vec3 off = c.P.in(eye);
-      const bool close = fresh ? len(vec3{std::max(0.f, fabsf(off.x) - q.L * .5f), off.y - 2, off.z}) < 7.5f : d <= 14;  // the new types: from its nearest end
+      const bool close = fresh ? len(vec3{std::max(0.f, fabsf(off.x) - q.reach(c.cab())), off.y - 2, off.z}) < 7.5f : d <= 14;  // the new types: from its nearest end
       const bool shut = c.open <= 0 && !close, far_ = fresh && d > 30;
       const int body = far_ ? shut ? Set::FAR_SHUT : Set::FAR : shut ? Set::SHUT : fresh && !close ? Set::MID : Set::BODY, leaf = far_ ? Set::LEAF_FAR : fresh && !close ? Set::LEAF_MID : Set::LEAF;
       put(t.mesh[body][k], Y);
@@ -77778,21 +77803,22 @@ struct MetroArt {
         if (close) put(t.mesh[Set::NEAR][k], Y);
         const int to = ln.at(c.train, s.metro).next;
         if (k && d < 90) put(sign[look(c.line, c.train) * 2 + (ln.stop[to].nth != to)], Y);
-        if (d < (q.kind == CK_MF01 ? 10 : 14)) TrainArt::live(b, q, Y, MetroSigns::plate[ln.stop[to].station], ln, to, c.since, s.t);
+        if (d < (q.kind == CK_MF01 || q.kind == CK_MF67 ? 10 : 14)) TrainArt::live(b, q, Z, MetroSigns::plate[ln.stop[to].station], ln, to, c.since, s.t);
       }
-      if (d < 60) put(strip[look(c.line, c.train)], Y);
+      if (d < 60) put(strip[look(c.line, c.train)], Z);
       if (k) put(t.mesh[Set::LAMP][c.tail], Y);
       if (!shut)
         for (float w : {-1.f, 1.f}) {
-          const float o = w == c.side ? c.open : 0, slide = (q.dw - .05f) * o, out = .07f * smooth(0, .12f, o);
+          const float o = w == c.side ? c.open : 0, slide = q.slide() * o, out = (q.slides > 0 ? -.02f : .07f) * smooth(0, .12f, o);  // into the wall, or outside along it
           for (int j = 0; j < q.doors; j++) {
-            const float m = q.door(j);
+            const float m = q.door(j, c.cab());
             const mat4 D = w > 0 ? X * mTrans({m, 0, 0}) : X * mTrans({m, 0, 0}) * half;
             for (int e = 0; e < 2; e++) {
               const mat4 L = D * mTrans({e ? slide : -slide, 0, out});
               put(t.mesh[leaf][e], L);
               put(t.mesh[leaf + 1][e], L);
               if (close && fresh) put(t.mesh[Set::LEAF_NEAR][e], L);
+              if (!far_ && j == (c.tail ? 0 : q.doors - 1)) put(t.mesh[Set::LEAF_RAIL][e], L);
             }
           }
         }
@@ -78974,7 +79000,7 @@ static void metroDoors(float dt) {
   const float a = b->since, z = a - dt;
   const Rolling &q = gMetro.line[b->line].of(b->train);
   const vec3 l = b->P.in(hero.p);
-  const vec3 p = b->P.at({q.nearest(l.x), 2.4f, b->side * q.half});
+  const vec3 p = b->P.at({q.nearest(l.x, b->cab()), 2.4f, b->side * q.half});
   auto past = [&](float t) { return z < t && a >= t; };
   const int kind = q.kind;
   const bool m14 = kind == CK_MP14 || kind == CK_MP14C;
@@ -79017,13 +79043,13 @@ struct Riders {
     float yaw, door;
     std::vector<vec3> way;
   };
-  static const std::vector<Place> &places(int kind, bool cab) {
-    static std::vector<Place> all[CK_N * 2];
-    auto &o = all[kind * 2 + cab];
+  static const std::vector<Place> &places(const Rolling &q, bool cab) {
+    static std::vector<Place> all[CK_N * 2 * 8];
+    const int kind = q.kind;
+    auto &o = all[(q.look * CK_N + kind) * 2 + cab];
     if (!o.empty()) return o;
-    const Rolling &q = rollingOf(kind);
-    const float F = q.floor, aisle = kind == CK_MP05 ? .23f : kind == CK_MP14 || kind == CK_MF01 ? .22f : kind == CK_MI09 || kind == CK_MF77 || kind == CK_MP14C ? 0 : .185f;
-    for (auto &s : MetroNow::seats(kind, cab)) {
+    const float F = q.floor, aisle = kind == CK_MP05 ? .23f : kind == CK_MP14 || kind == CK_MF01 ? .22f : kind == CK_MI09 || kind == CK_MF77 || kind == CK_MP14C || kind == CK_MF67 ? 0 : .185f;
+    for (auto &s : MetroNow::seats(kind, cab, q.look)) {
       const float zm = (s.z0 + s.z1) * .5f, xm = (s.x0 + s.x1) * .5f, wall = sgn(zm);
       const int n = s.back ? (s.z1 - s.z0 > .6f ? 2 : 1) : std::max(1, (int)((s.x1 - s.x0) / (TrainArt::has(kind) ? .39f : .5f)));
       for (int i = 0; i < n; i++) {
@@ -79033,7 +79059,7 @@ struct Riders {
         const vec3 face = s.back ? vec3{-(float)s.back, 0, 0} : vec3{0, 0, -wall};
         p.yaw = atan2f(face.z, face.x);
         const vec3 front = vec3{p.hip.x, s.y, p.hip.z} + face * .55f;
-        p.door = q.nearest(xm);
+        p.door = q.nearest(xm, cab);
         if (kind == CK_MI09 && s.y != F) {  // over the stairs
           const float g = xm > p.door ? 1.f : -1.f, w = s.y > F ? 1.f : -1.f, V = Decks::VEST, T = Decks::ST;
           p.way.push_back({p.door + g * .95f, F, w * .68f});
@@ -79174,15 +79200,21 @@ struct Riders {
     const int i = here.nth;
     const float dir = here.v < 0 ? -1.f : 1.f, side = (float)here.side;
     const MetroStation &s = gMetro.stn[here.station];
-    const float edge = l.rim(here), F = l.car.floor;
-    for (int c = 0; c < l.car.cars; c++) {
-      const bool tail = c == l.car.cars - 1;
+    const Rolling &car = l.of(v.train);
+    const float edge = l.rim(here), F = car.floor;
+    for (int c = 0; c < car.cars; c++) {
+      const bool tail = c == car.cars - 1;
       const float f = tail ? -1.f : 1.f;
-      const auto &pl = places(l.of(v.train).kind, c == 0 || tail);
-      const CarPose P = l.pose(l.stop[v.stop].s, c);
+      const auto &pl = places(car, c == 0 || tail);
+      const CarPose P = l.pose(l.stop[v.stop].s, c, v.train);
       int in[8] = {}, out[8] = {};
       std::vector<std::pair<int, uint32_t>> on;
-      auto doorOf = [&](float x) { return std::max(0, std::min(7, (int)roundf(x / l.car.pitch + (l.car.doors - 1) * .5f))); };
+      auto doorOf = [&](float x) { return car.nth(x, (c == 0) - tail); };
+      auto round_ = [&](Road &o, const Place &q, float side_, const CarPose *W_) {  // where two poles stand in the doorway: past them on the side he goes to
+        if (car.kind != CK_MF67 || q.way.empty()) return;
+        const vec3 at{f * (q.door + sgn(q.way[0].x - q.door) * .38f), F, side_ * .64f};
+        o.to(W_ ? W_->at(at) : at);
+      };
       for (int z = 0; z < (int)pl.size(); z++) {
         uint32_t was, is = sitter(v.line, v.train, v.pass, c, z, i, come(l, v.late), &was);
         if (!here.left) is = 0;  // everybody out
@@ -79194,6 +79226,7 @@ struct Riders {
         w.go = 2.0f + .75f * out[doorOf(x)]++;
         w.a.pace = 1.25f + .3f * part(mix(was, 1, 1));
         for (size_t n = q.way.size(); n-- > 0;) w.a.to(P.at({f * q.way[n].x, q.way[n].y, f * q.way[n].z}));
+        round_(w.a, q, side, &P);
         w.a.to(P.at({x + lat, F, side * .7f}));
         w.a.to(P.at({x + lat, F, side * (edge + .5f)}));
         Road r;
@@ -79214,7 +79247,7 @@ struct Riders {
         const int d = doorOf(x), n = in[d]++;
         const float g = n & 1 ? 1.f : -1.f, off = part(mix(h, 4, 4));
         Person w{h, true, c, q_.first, 0, 0, 0, {}, {}};
-        const vec3 spot{x + g * (l.car.dw + .42f + .56f * (n / 2) + .1f * off), F, side * (edge + .95f + .45f * off)};
+        const vec3 spot{x + g * (car.dw + .42f + .56f * (n / 2) + .1f * off), F, side * (edge + .95f + .45f * off)};
         w.a.pace = w.b.pace = 1.25f + .3f * part(mix(h, 1, 1));
         wayIn(s, dir, mix(h, 2, 2), w.a, true);
         if (w.a.p.empty()) continue;
@@ -79228,6 +79261,7 @@ struct Riders {
         w.b.to(spot);
         w.b.to({x + lat, F, side * (edge + .42f)});
         w.b.to({x + lat, F, side * .7f});
+        round_(w.b, q, side, nullptr);
         for (auto &p : q.way) w.b.to({f * p.x, p.y, f * p.z});
         w.sat_ = w.go + w.b.time();
         v.who.push_back(std::move(w));
@@ -79325,7 +79359,7 @@ struct Riders {
       const double off = s.metro + l.round * c.train / l.trains, lap = floor((off - l.stop[j].came) / l.round);
       const float w = (float)(off - l.stop[j].came - lap * l.round);
       if (!q.left) continue;  // everybody out
-      const auto &pl = places(l.of(c.train).kind, c.head || c.tail);
+      const auto &pl = places(l.of(c.train), c.head || c.tail);
       for (int z = 0; z < (int)pl.size(); z++) {
         uint32_t was;
         const uint32_t is = sitter(c.line, c.train, (int)lap * 2 + (j > q.nth), c.car, z, q.nth, come(l, late), &was);
@@ -79355,23 +79389,23 @@ struct Riders {
           t->used = frame;
           const float now = l.at(k, s.metro).s;
           for (auto &p : t->who) {
-            const bool tail = p.car == l.car.cars - 1;
-            const Place &g = places(l.of(k).kind, p.car == 0 || tail)[p.place];
+            const bool tail = p.car == l.of(k).cars - 1;
+            const Place &g = places(l.of(k), p.car == 0 || tail)[p.place];
             if (p.boards) {
               if (w < p.from || w >= 30) continue;
               if (w >= p.sat_) {
-                seat(p.h, l, l.pose(now, p.car), tail, g, std::min(1.f, (w - p.sat_) / .8f));
+                seat(p.h, l, l.pose(now, p.car, k), tail, g, std::min(1.f, (w - p.sat_) / .8f));
                 continue;
               }
               Body o = person(p.h, false);
               if (w >= p.go) {
-                const CarPose P = l.pose(now, p.car);
+                const CarPose P = l.pose(now, p.car, k);
                 walk(o.n, p.b, w - p.go, &P, *o.l);
               } else {
                 const float u = w - p.from, T = p.a.time();
                 walk(o.n, p.a, std::min(u, T), nullptr, *o.l);
                 if (u >= T) {  // waits
-                  const CarPose P = l.pose(l.stop[j].s, p.car);
+                  const CarPose P = l.pose(l.stop[j].s, p.car, k);
                   const float m = part(mix(p.h, 8, 8)), side = (float)l.stop[j].side;
                   o.n.yaw = lerpAng(o.n.yaw, P.yaw - side * PI * .5f + .5f * (m - .5f), smooth(0, .7f, u - T));
                   o.n.speed = 0;
@@ -79386,7 +79420,7 @@ struct Riders {
             } else {
               if (w < 0) continue;
               if (w < p.go) {
-                seat(p.h, l, l.pose(now, p.car), tail, g, 1 - smooth(p.go - .9f, p.go, w));
+                seat(p.h, l, l.pose(now, p.car, k), tail, g, 1 - smooth(p.go - .9f, p.go, w));
                 continue;
               }
               if (w - p.go > p.a.time()) continue;
