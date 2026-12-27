@@ -20,7 +20,8 @@ struct MetroEye {
   float home = 0;      // seconds he goes on walking to the edge of the platform, to climb up there
   bool mouse = false;  // has the mouse ever been moved? Without one left and right turn his head
   long tape = 0;       // up to here nothing is replayed: he was below
-  bool sits = false;   // on a seat of a train or of a platform. Only his eyes are there; the rest of him waits beside it, seen by nobody
+  bool sits = false;   // on a seat of a train or of a platform
+  bool seated = false;  // his eyes have arrived there, and the rest of him, seen by nobody, is on the seat too: whoever wants to get to him finds him there
   bool eyes() const { return w > .85f; }  // so far in that nothing of him may be drawn
 
   void step(float dt);                             // one tick: is he below?
@@ -32,6 +33,9 @@ struct MetroEye {
   template <class L> bool climb(bool key, L &l);   // SPACE: can he pull himself up on the platform here?
   bool shore(vec3 p, vec3 &to) const;              // is he on the track of a station? to: the way to the platform beside him, as long as it is far
   bool lost() const;                               // out of all rooms, somewhere in a tunnel: only there R still brings him back to the street
+  void net(float dt);                              // back on firm ground, whoever falls through a hole or gets into the ground beside the rooms
+  bool room(vec3 p, float &y) const;               // is he in a room there, between its walls? y: the height of its floor by the table
+  void rise();                                     // off the seat, to where he stood
   vec3 lead(vec3 p, vec3 to);                      // the police go where he went, not through walls
   bool sitting(bool key, float want);             // F: he sits down where he can, and gets up again; so he does when he wants to walk
   bool mine(int line, int train, int car, int place) const {  // that seat of a train is his: for nobody else, as long as the train is about
@@ -39,12 +43,12 @@ struct MetroEye {
       if (k.line == line && k.train == train && k.car == car && k.place == place) return true;
     return false;
   }
-  static void stay(View &v, vec3 p);               // keeps the camera outside him in the room at p
+  void stay(View &v, vec3 p, double now, float dt);  // keeps the camera outside him in the room at p. now: the clock of the trains
   static float ceiling(vec3 p);                    // how high the room at p is over the rail, the floor or the step, as a height; far up where there is none
   static float stoop(const Snap &s);               // how far he has to duck in the doorway of a train
   static bool poles(const Rolling &q, int cab, vec3 &l, float r);  // moves somebody out of the bars that stand in the doorways of a train
   static int gate(vec3 p, float R);                       // the opening, or the door of a hall on the street, that reaches within R of p; else -1
-  static bool topStep(int m, vec3 p, float r, vec3 &n, float &d);  // wheels end there at the first step: the way back for something r wide at p, and how far
+  static bool topStep(int m, vec3 p, float r, vec3 &n, float &d, const vec3 *mid = nullptr);  // wheels end there at the first step: the way back for something r wide at p, and how far. mid: of the vehicle p is part of
   static bool stop(vec3 &p, float r, vec3 &n);                      // the same for a bike: moves p back
 
  private:
@@ -57,10 +61,14 @@ struct MetroEye {
     int line, train, car, place, ride;  // ride: -1 a bench
     vec3 eye;                           // in the frame of the car
     float yaw;                          // away from the back
+    vec3 on, by;                        // his feet when he sits, and where he stood before
   } seat{};
   std::vector<Chair> kept;
   vec3 gaze{1, 0, 0};
   float down = 0, turnT = 0, askT = 0;  // down: 1 his eyes are at the seat
+  std::vector<vec3> firm;               // where he last stood well below, the newest at the end
+  float astray = 0;                     // seconds in which he has been nowhere
+  float swing = 0, side = 0;            // so far the camera outside him is turned round him, and has to be, where a wall is right behind it
   bool chair(Chair &o) const;           // a free seat before him
 };
 static MetroEye gEye;
@@ -75,12 +83,21 @@ int MetroEye::gate(vec3 p, float R) {
   }
   return -1;
 }
-bool MetroEye::topStep(int m, vec3 p, float r, vec3 &n, float &d) {
+bool MetroEye::topStep(int m, vec3 p, float r, vec3 &n, float &d, const vec3 *mid) {
   const RoomMouthRow &q = ROOM_MOUTH[m];
   const vec2 l = RoomGraph::local(q, {p.x, p.z});
   const float edge = (q.kind ? .25f : 2.95f) + r;  // a door: just before it
   if (p.y > q.y + 1.6f || fabsf(l.y) > 1.25f || l.x > edge || l.x < edge - (q.kind ? 1.6f : 5.9f)) return false;
   n = yawDir(q.yaw), d = edge - l.x;
+  if (mid && !q.kind) {  // a long nose reaches in over the parapet: back to where the rest of it is, or the pillar would hold it for ever
+    const vec2 c = RoomGraph::local(q, {mid->x, mid->z}), s = RoomGraph::right(RoomGraph::dirOf(q.yaw));
+    const float side = fabsf(c.y) - 1.25f, back = -2.95f - c.x, front = c.x - 2.95f;
+    const float sy = c.y < 0 ? -1.f : 1.f;
+    if (side > front && side > back)
+      n = vec3{s.x, 0, s.y} * sy, d = 1.25f - l.y * sy;
+    else if (back > front)
+      n = n * -1.f, d = l.x + 2.95f;
+  }
   return true;
 }
 bool MetroEye::stop(vec3 &p, float r, vec3 &n) {
@@ -169,16 +186,17 @@ void MetroEye::step(float dt) {
   sits = sits && in && hero.mode == PM_FOOT && !hero.dead && !hero.busted && player.act == Player::A_MOVE && gTrains.ride == seat.ride;
   kept.erase(std::remove_if(kept.begin(), kept.end(), [](const Chair &k) { return std::none_of(gTrains.car.begin(), gTrains.car.end(), [&](const MetroNow::Car &c) { return c.line == k.line && c.train == k.train; }); }), kept.end());
   easy = std::max(0.f, easy - dt), home = in ? std::max(0.f, home - dt) : 0;
+  if (!sits) rise();
+  else if (seated || down >= 1) {
+    seated = true;
+    hero.p = (seat.ride >= 0 ? MetroNow::poseOf(seat.ride, gTrains.clock) : CarPose()).at(seat.on);
+  }
   if (!in) {
     if (!trail.empty() && len(hero.p - trail[0]) > 12) trail.clear();
     return;
   }
   if (!was) player.aiming = false, player.holdT = 0, player.idleClip = -1;
-  if (hero.mode == PM_FOOT && player.act == Player::A_AIR && !hero.dead && W.ground(hero.p.x, hero.p.z, hero.p.y + .3f).y < hero.p.y - 8) {
-    if (const size_t n = trail.size(); n && hero.p.y < trail.back().y - 1.3f && len(flat(hero.p - trail.back())) < 4)
-      player.toFoot(trail[n > 2 ? n - 3 : 0], hero.yaw);  // through a gap in the floor, or a room that is not there yet: back to where he came from, not down into nothing
-    return;
-  }
+  if (hero.mode == PM_RAGDOLL && gTrains.ride < 0 && W.ground(hero.p.x, hero.p.z, hero.p.y + .3f).y < hero.p.y - 8) return;  // no way for anybody to follow, see net()
   if (trail.empty() || len(hero.p - trail.back()) > 30) {
     trail.clear();
     if (const int m = gate(hero.p, 1); m >= 0)  // from before the first step on
@@ -190,6 +208,78 @@ void MetroEye::step(float dt) {
   if (vec3 to; player.act == Player::A_MOVE && home <= 0 && hero.mode == PM_FOOT && shore(hero.p, to)) gDash.hint("[SPACE] Climb back up to the platform", .4f);
 }
 bool MetroEye::lost() const { return gTrains.ride < 0 && roomGraph().find(hero.p).kind < 0; }
+// ---- the net below everything ----
+bool MetroEye::room(vec3 p, float &y) const {
+  const RoomGraph &g = roomGraph();
+  const RoomGraph::Here h = g.find(p);
+  if (h.kind == RoomNode::HALL) y = ROOM_HALL[h.i].y;
+  else if (h.kind == RoomNode::WAY && h.cell >= 0) y = g.cell[h.i][h.cell].floor({p.x, p.z});
+  else if (h.kind == RoomNode::PLATFORM) {
+    const MetroStation &s = gMetro.stn[h.i];
+    const float v = MetroMap::local(s, p.x, p.z).y;
+    if (gSight.cell.empty()) gSight.sort();
+    if (const int k = gSight.home[h.i]; k >= 0 && fabsf(v) > railRoom(RAIL_PART[k], s.gap, gMetro.line[s.line].wide())) return false;  // behind its wall
+    y = s.y + (s.onTrack(v, 0) ? RAIL_BED - RAIL_UP : 0);
+  } else if (h.kind == RoomNode::MOUTH) {
+    const RoomMouthRow &m = ROOM_MOUTH[h.i];
+    y = m.y - (2.9f - RoomGraph::local(m, {p.x, p.z}).x) * (m.y - m.floor) / m.run;
+  }
+  return h.kind >= 0;
+}
+void MetroEye::net(float dt) {
+  const bool limp = hero.mode == PM_RAGDOLL && player.rag.upT < 0;
+  const vec3 p = hero.p;
+  if (!firm.empty() && len(p - firm.back()) > 40) firm.clear();
+  if (hero.dead || gTrains.ride >= 0 || (hero.mode != PM_FOOT && !limp) || !gMetro.under(p) || gMetro.catacomb(p)) {
+    astray = 0;
+    return;
+  }
+  float y;
+  bool well = room(p, y);
+  if (!well) {  // the tunnels are no rooms: down on a track, not on top of a vault
+    static MetroSight s;
+    s.look(p + vec3{0, 1, 0});
+    if (s.hall)
+      for (auto &q : s.on) well |= fabsf(p.y - gMetro.line[q.line].tr.at(q.s).y) < 2;
+  }
+  const bool falls = (limp || player.act == Player::A_AIR) && W.ground(p.x, p.z, p.y + .3f).y < p.y - 8;
+  astray = well ? 0 : astray + dt;
+  if (!falls && astray < 1) {
+    if (well && !limp && player.ground && player.act == Player::A_MOVE && !seated && (firm.empty() || len(p - firm.back()) > 1)) {
+      firm.push_back(p);
+      if (firm.size() > 8) firm.erase(firm.begin());
+    }
+    return;
+  }
+  astray = 0;
+  while (!firm.empty()) {  // every place helps once, so whoever falls again goes further back
+    const vec3 q = firm.back();
+    firm.pop_back();
+    if (len(flat(q - p)) < .7f || fabsf(Player::floorAt(q, q.y + .4f) - q.y) > .5f || !Player::roomAt(q)) continue;
+    player.toFoot(q, hero.yaw);
+    return;
+  }
+  vec3 q{p.x, terrainY(p.x, p.z), p.z};  // on the street above
+  y = hero.yaw;
+  if (!Skater::sidewalk(q, y))
+    for (int k = 0; k < 400; k++) {  // no road near: the first place round there with a floor and room for him
+      const float R = .07f * k, a = 2.4f * k;
+      vec3 c{p.x + cosf(a) * R, 0, p.z + sinf(a) * R};
+      c.y = terrainY(c.x, c.z);
+      if (gMetro.open(c.x, c.z)) continue;
+      const float f = Player::floorAt(c, c.y + .6f);
+      if (fabsf(f - c.y) > .5f || !Player::roomAt({c.x, f, c.z})) continue;
+      q = {c.x, f, c.z};
+      break;
+    }
+  player.toFoot(q, y);
+}
+void MetroEye::rise() {
+  if (!seated) return;
+  seated = false;
+  const CarPose P = seat.ride >= 0 ? MetroNow::poseOf(seat.ride, gTrains.clock) : CarPose();
+  if (hero.mode == PM_FOOT && !hero.dead && !hero.busted && gTrains.ride == seat.ride && len(hero.p - P.at(seat.on)) < 1) hero.p = P.at(seat.by);
+}
 vec3 MetroEye::uphill(vec3 w) const {
   vec3 to;
   return shore(hero.p, to) ? norm(to) : w;
@@ -229,7 +319,7 @@ bool MetroEye::chair(Chair &o) const {
     for (int i = 0; i < (int)all.size(); i++) {
       const vec3 h{all[i].hip.x * f, all[i].hip.y, all[i].hip.z * f};
       const float yaw = all[i].yaw + (c.tail ? PI : 0.f), y = h.y - .43f;
-      if (!taken[i]) offer(c.P.at(h), c.P.at({h.x, y, h.z}).y, {c.line, c.train, c.car, i, gTrains.ride, vec3{h.x, y + SIT, h.z} + yawDir(yaw) * .08f, yaw});
+      if (!taken[i]) offer(c.P.at(h), c.P.at({h.x, y, h.z}).y, {c.line, c.train, c.car, i, gTrains.ride, vec3{h.x, y + SIT, h.z} + yawDir(yaw) * .08f, yaw, {h.x, y, h.z}, {}});
     }
   }
   if (const RoomGraph::Here h = roomGraph().find(hero.p); gTrains.ride < 0 && h.kind == RoomNode::PLATFORM)
@@ -244,7 +334,7 @@ bool MetroEye::chair(Chair &o) const {
       if (wall ? off(m + out) > off(m) : dot(hero.p - m, out) < 0) out = out * -1.f;
       for (int j = 0; j < 4; j++) {
         const vec3 p = m + along * (-.9f + .6f * j) + out * (wall ? .10f : .30f);
-        offer(p + vec3{0, .43f, 0}, q.y0, {-1, -1, -1, -1, -1, p + vec3{0, SIT, 0}, atan2f(out.z, out.x)});
+        offer(p + vec3{0, .43f, 0}, q.y0, {-1, -1, -1, -1, -1, p + vec3{0, SIT, 0}, atan2f(out.z, out.x), p, {}});
       }
       return false;
     });
@@ -252,7 +342,10 @@ bool MetroEye::chair(Chair &o) const {
 }
 bool MetroEye::sitting(bool key, float want) {
   static const std::string ask = "[F] Sit down";
-  if (sits) return sits = !key && want < .1f;
+  if (sits) {
+    if (key || want >= .1f) sits = false, rise();
+    return sits;
+  }
   if (!in || hero.mode != PM_FOOT || player.act != Player::A_MOVE || home > 0 || down > 0) return false;
   if (!key && (want > .1f || len(player.hv) > .5f || (askT -= DT) > 0 || (gDash.tipT > 0 && gDash.tip != ask))) return false;
   askT = .15f;
@@ -264,6 +357,7 @@ bool MetroEye::sitting(bool key, float want) {
   }
   if (gDash.tip == ask) gDash.tipT = 0;
   seat = c, turnT = GLIDE;
+  seat.by = (c.ride >= 0 ? MetroNow::poseOf(c.ride, gTrains.clock) : CarPose()).in(hero.p);
   if (c.ride >= 0 && !mine(c.line, c.train, c.car, c.place)) kept.push_back(c);
   return sits = true;
 }
@@ -319,6 +413,7 @@ bool MetroEye::see(View &v, const Snap &s, float dt, float &yaw, float &pitch) {
   const float a = .011f * sat(pace / 4) + .011f * sat((pace - 4) / 3);
   dip = damp(dip, std::max(player.dip, player.act == Player::A_LAND ? .9f : 0.f), 12, dt);
   vec3 dir{cosf(yaw) * cosf(pitch), -sinf(pitch), sinf(yaw) * cosf(pitch)}, r{-sinf(yaw), 0, cosf(yaw)}, e = s.pos;
+  if (sits) e = (seat.ride >= 0 ? MetroNow::poseOf(seat.ride, s.metro) : CarPose()).at(seat.by);  // his eyes come from there, and from there they go back
   e.y += H + lag - a * cosf(2 * phase - .6f) - .22f * dip;
   e += r * (a * .55f * sinf(phase));
   roof = std::min(roof + 2 * dt, ceiling(s.pos) - s.pos.y);
@@ -341,7 +436,8 @@ bool MetroEye::see(View &v, const Snap &s, float dt, float &yaw, float &pitch) {
   v.near_ = lerp(v.near_, NEAR_, k);
   v.roll *= 1 - k, v.dof *= 1 - k;
   if (k > .5f) v.live = false, v.keep = v.eye;
-  if (!eyes && in) stay(v, s.pos);
+  if (!eyes && in) stay(v, s.pos, s.metro, dt);
+  else swing = side = 0;
   if (!eyes && !in) pitch = damp(pitch, clampf(pitch, -.25f, .5f), 6, dt);  // the camera behind him does not go so far up and down
   return true;
 }
@@ -356,19 +452,41 @@ void MetroEye::shadow(const Snap &s, const View &) {
   R.unseen.upload(m, true);
 }
 // Hit, dead or arrested he is seen from outside, but the camera stays in the room with him.
-void MetroEye::stay(View &v, vec3 p) {
-  const RoomGraph &g = roomGraph();
+void MetroEye::stay(View &v, vec3 p, double now, float dt) {
   const vec3 o = p + vec3{0, .9f, 0}, d = v.eye - o;
-  if (gTrains.ride >= 0 || g.find(p).kind < 0) return;
-  const float L = len(d);
-  float to = 0;
-  for (float t = .2f;; t = std::min(L, t + .2f)) {
-    const vec3 q = o + d * (t / L);
-    if (g.find(q - vec3{0, std::min(1.f, q.y - p.y), 0}).kind < 0) break;
-    to = t;
-    if (t >= L) break;
+  if (gTrains.ride >= 0) {  // between the walls of the car
+    const MetroLine &l = gMetro.line[gTrains.ride / 10000];
+    const Rolling &q = l.of(gTrains.ride / 100 % 100);
+    const CarPose P = MetroNow::poseOf(gTrains.ride, now);
+    vec3 e = P.in(v.eye);
+    const float x = q.L * .5f - (q.through ? -1.5f : .5f);
+    e = {clampf(e.x, -x, x), clampf(e.y, q.floor + .35f, q.floor + 1.95f), clampf(e.z, .15f - q.in, q.in - .15f)};
+    v.eye = P.at(e);
+    return;
   }
-  v.eye = o + d * (std::max(.5f, to < L ? to - .3f : L) / std::max(L, .5f));
+  float y;
+  if (!room(p, y)) return;
+  const float L = std::max(len(d), .5f);
+  auto far_ = [&](float a) {  // so far one gets from him on that side
+    const vec3 e = turned(d, a) / L;
+    float to = 0;
+    for (float t = .2f;; t = std::min(L, t + .2f)) {
+      const vec3 q = o + e * t;
+      if (!room(q - vec3{0, std::min(1.f, q.y - p.y), 0}, y)) break;
+      to = t;
+      if (t >= L) break;
+    }
+    return to;
+  };
+  if (float best = far_(side); best < std::min(L, 1.6f))
+    for (float a : {.5f, -.5f, 1.f, -1.f, 1.6f, -1.6f, 2.3f, -2.3f, PI})
+      if (const float to = far_(a); to > best + .3f) {
+        best = to, side = a;
+        if (to >= std::min(L, 2.4f)) break;
+      }
+  swing = w > .9f ? side : damp(swing, side, 3, dt);
+  const float to = far_(swing);
+  v.eye = o + turned(d, swing) * (std::max(.5f, to < L ? to - .3f : L) / L);
   v.eye.y = std::min(v.eye.y, ceiling({v.eye.x, p.y, v.eye.z}) - .25f);
 }
 #endif

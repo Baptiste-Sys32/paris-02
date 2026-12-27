@@ -38978,6 +38978,7 @@ struct MetroNow {
       auto box = [&](float x0, float x1, float z0, float z1, float top) {
         if (fy + step < top) hit |= pushBox(l.x, l.z, r, x0, x1, z0, z1);
       };
+      if (!NEW_YORK && fy < -.7f && r > .25f) box(-HALF, HALF, -OUT, OUT, 0);  // on the track nobody stands inside it, nor between its sides until it leaves
       for (float w : {-1.f, 1.f}) {
         const float o = w == c.side ? c.open : 0;
         float a = -HALF;
@@ -39198,7 +39199,9 @@ struct MetroNow {
     for (auto &c : car) {
       const Rolling &q = gMetro.line[c.line].of(c.train);
       const vec3 l = c.P.in(p);
-      if (l.y > q.floor - .35f || l.y < -1.2f || fabsf(l.z) > q.out + .13f || l.x > (c.head ? q.nose + .3f : q.reach(c.cab())) || l.x < -q.reach(c.cab()) - .2f) continue;
+      if (l.y > q.floor - .35f || l.y < -1.2f || fabsf(l.z) > q.out + .28f || l.x > (c.head ? std::max(q.nose, NEW_YORK ? 0 : q.reach(1)) + .3f : q.reach(c.cab())) || l.x < -q.reach(c.cab()) - .2f) continue;
+      const bool side = fabsf(l.z) > q.out + .13f;  // only his shoulder: he is pushed aside, if there is room for him
+      if (side && (NEW_YORK || beside(c, l, to) < .05f)) continue;
       const int k = key(c.line, c.train, c.car);
       v = (c.P.at(l) - poseOf(k, clock - 1 / 60.).at(l)) * 60;
       if (len(v) < .05f) continue;
@@ -39216,9 +39219,13 @@ struct MetroNow {
         to.y = terrainY(to.x, to.z) + .15f;
         return true;
       }
+      if (NEW_YORK || len(v) < .9f) continue;  // one that creeps only pushes him
+      if (!side) beside(c, l, to);
+      return true;
     }
     return false;
   }
+  float beside(const Car &c, vec3 l, vec3 &to) const;  // the place next to a car where the wall leaves most room; how far the wall reaches into it
 };
 static MetroNow gTrains;
 
@@ -41908,6 +41915,21 @@ struct World {
   }
 };
 static World W;
+float MetroNow::beside(const Car &c, vec3 l, vec3 &to) const {
+  const Rolling &q = gMetro.line[c.line].of(c.train);
+  float best = 1e9f;
+  for (float w : {1.f, -1.f}) {  // on the right of every track is the wall, on the left there may be the other track
+    if (fabsf(l.z) > q.out + .13f && w * l.z < 0) continue;
+    vec3 p = c.P.at({l.x, 0, w * (q.out + .31f)}), o;
+    p.y = W.ground(p.x, p.z, p.y + .6f).y;
+    W.near(p.x, p.z, .28f, [&](int, const Solid &s) {
+      if (vec2 d; s.y0 < p.y + 1.6f && std::max(s.ya, s.yb) > p.y + .45f && s.push(p.x, p.z, .28f, d) && len(d) > len(o)) o = {d.x, 0, d.y};
+      return false;
+    });
+    if (len(o) + (w < 0 ? .1f : 0) < best) best = len(o) + (w < 0 ? .1f : 0), to = p + o;
+  }
+  return best;
+}
 // ---- what just happened ------------------------------------------------------
 // Systems tell each other things through this list. Events raised during one tick can be read by everyone until the end of the next.
 enum EvType {
@@ -54441,6 +54463,11 @@ struct Ragdoll {
       q[i] = p[i] - (v + cross(spin, k.j[i] - k.j[J_PELVIS])) * dt;
     }
   }
+  void carry(const CarPose &a, const CarPose &b) {  // with what he lies in, from a to b
+    for (int i = 0; i < J_N; i++) p[i] = b.at(a.in(p[i])), q[i] = b.at(a.in(q[i]));
+    foot = b.at(a.in(foot)), yaw = wrapPi(yaw + wrapPi(b.yaw - a.yaw));
+    for (vec3 &j : lie.j) j = b.at(a.in(j));
+  }
   void hit(vec3 at, vec3 dv, float dt = 1 / 120.f) {
     for (int i = 0; i < J_SOL; i++) q[i] -= dv * (dt * (.25f + .75f * expf(-dot(p[i] - at, p[i] - at) * 9)));
     still = 0;
@@ -54457,12 +54484,13 @@ struct Ragdoll {
     const int(*C)[2] = bones();
     static const float RAD[J_SOL] = {.13f, .14f, .07f, .11f, .06f, .07f, .05f, .04f, .07f, .05f, .04f, .10f, .07f, .06f, .10f, .07f, .06f, .035f, .035f};
     const float g2 = 11.2f * dt * dt, vmax = 45 * dt;
+    const bool dry = gMetro.under(p[0]);  // in a tunnel below the river
     wet = false;
     for (int i = 0; i < J_SOL; i++) {
       vec3 v = (p[i] - q[i]) * .9992f;
       float l = len(v), wy = waterY(p[i].x, p[i].z);
       if (l > vmax) v *= vmax / l;
-      bool w = p[i].y < wy;
+      bool w = !dry && p[i].y < wy;
       if (w) {
         v *= .955f;
         wet = true;
@@ -54599,6 +54627,10 @@ struct Ragdoll {
       if (carNear(c, foot, .5f))
         if (float d = carBall(c, foot + vec3{0, .5f, 0}, .32f, n); d > 0 && n.y < .7f) foot += norm(flat(n)) * d;
     foot.y = std::max(W.ground(foot.x, foot.z, p[J_PELVIS].y + .45f).y, carsGround(foot, p[J_PELVIS].y + .25f, nullptr));
+    if (foot.y < p[J_PELVIS].y - 2.5f) {  // half a metre behind him there is no floor, as beside the stairs to the metro: right where he lies then
+      foot = p[J_PELVIS];
+      foot.y = std::max(foot.y - .3f, W.ground(foot.x, foot.z, foot.y + .45f).y);
+    }
   }
   Skel raw() const {
     Skel k;
@@ -61472,7 +61504,7 @@ struct Contacts {
       return true;
     }
     face(up, dt, false);
-    if (s.y0 > .5f) face({0, -1, 0}, p.y - s.y0, false);
+    if (s.y0 > (NEW_YORK ? .5f : terrainY(p.x, p.z) + .5f)) face({0, -1, 0}, p.y - s.y0, false);  // what hangs over the street; out of what stands on it nothing is pushed down into the ground
     if (s.t == SOL_CYL) {
       float r = sqrtf(u * u + w * w);
       face(r > .01f ? vec3{(u * s.cs - w * s.sn) / r, 0, (u * s.sn + w * s.cs) / r} : norm(flat(from - p)), s.hx - r, true);
@@ -61523,7 +61555,7 @@ struct Contacts {
     if (const int m = MetroEye::gate(s.G, h.R); m >= 0)  // the stairs to the metro are not for cars
       for (int k = 0; k < h.n; k++) {
         vec3 p = s.P[h.skin[k]], n;
-        if (float d; MetroEye::topStep(m, p, 0, n, d)) add(s, nullptr, p, n, std::min(d, .3f), h.skin[k], -1, .20f);
+        if (float d; MetroEye::topStep(m, p, 0, n, d, &s.G)) add(s, nullptr, p, n, std::min(d, .3f), h.skin[k], -1, .20f);
       }
     near.clear();
     float R = h.R;
@@ -69925,6 +69957,8 @@ struct Life {
       if (moves && collide && (near || slot_)) {
         vec3 nn;
         W.collide(n.p, .23f, .34f, 1.7f, nn);
+        if (float d; !NEW_YORK && (gMetro.bits(n.p.x, n.p.z) & 2))  // nor down the stairs to the metro: that is not where he wants to go
+          if (const int m = MetroEye::gate(n.p, .25f); m >= 0 && MetroEye::topStep(m, n.p, .25f, nn, d)) n.p += nn * std::min(d, 3 * dt);
       }
       if (slot_ && moves) {
         for (auto &c : cars.v)
@@ -73268,6 +73302,7 @@ struct Player {
     int who = -1;
     float cg = carsGround(p, hero.p.y + step + .02f, &who);
     Ground g = W.ground(p.x, p.z, hero.p.y + step + .02f);
+    if (float y; g.y < hero.p.y - 5 && !NEW_YORK && gMetro.under(p) && gEye.room({p.x, hero.p.y, p.z}, y) && fabsf(y - hero.p.y) < 1.2f) g.y = y;  // a room whose floor is not there yet, or has a hole
     slope = g.n;
     bool onCar = cg > g.y;
     float gy = onCar ? cg : g.y;
@@ -73367,7 +73402,7 @@ struct Player {
       return;
     }
     deckBuf = in.hit[K_BOARD] && sinceMode > .05f ? .9f : deckBuf - dt;
-    if (deckBuf > 0 && gMetro.under(hero.p)) {
+    if (deckBuf > 0 && gMetro.under(hero.p) && (NEW_YORK || !gMetro.catacomb(hero.p))) {
       deckBuf = 0;
       gDash.hint("No skating in the metro", 2);
     }
@@ -73390,7 +73425,14 @@ struct Player {
       w = c * dot(w, c);
     }
     if (gEye.home > 0) w = gEye.uphill(w);
-    if (gEye.sitting(in.hit[K_ENTER], len(w))) w = {0, 0, 0};
+    if (gEye.sitting(in.hit[K_ENTER], len(w))) {
+      w = {0, 0, 0};
+      if (gEye.seated) {  // the seat holds him, no walls and no floor
+        hv = hero.v = w;
+        hero.stamina = std::min(1.f, hero.stamina + dt / 9);
+        return;
+      }
+    }
     float wl = len(w);
     sneaking = in.down[K_X] && ground && !gEye.in;
     bool sprint = in.down[K_MANUAL] && wl > .1f && !aiming && windedT <= 0 && !(gEye.in && dot(w, norm(flat(hero.look))) < .2f);
@@ -75570,6 +75612,11 @@ void Police::act(int k, float dt) {
   n.kick = damp(n.kick, 0, 14, dt);
   n.flash -= dt;
   if ((n.sayT -= dt) <= 0) n.say = nullptr;
+  if (!NEW_YORK && !gTrains.car.empty())
+    if (const int c = gTrains.inside(n.p + vec3{0, .05f, 0}); c >= 0) {  // the train takes him along
+      const CarPose was = MetroNow::poseOf(c, gTrains.clock - dt), now = MetroNow::poseOf(c, gTrains.clock);
+      n.p = now.at(was.in(n.p)), n.yaw = wrapPi(n.yaw + wrapPi(now.yaw - was.yaw));
+    }
   vec3 h = hero.p;
   float d = len(h - n.p);
   if (n.rag >= 0) {
@@ -95617,7 +95664,11 @@ struct Game {
     gDash.blips.clear();
     hero.look = norm(hero.mode == PM_BOARD ? yawDir(cam.yaw) : yawDir(mcam.yaw) + vec3{0, -sinf(mcam.pitch), 0});
     stuntStep(DT);
-    gTrains.step(DT, hero.p, hero.yaw, hero.mode == PM_FOOT && mode != TITLE);
+    const bool lies = !NEW_YORK && hero.mode == PM_RAGDOLL;  // knocked over or dead in a train he stays in it
+    const int in_ = lies ? gTrains.ride : -1;
+    const double before = gTrains.clock;
+    gTrains.step(DT, hero.p, hero.yaw, (hero.mode == PM_FOOT || lies) && mode != TITLE);
+    if (in_ >= 0) player.rag.carry(MetroNow::poseOf(in_, before), MetroNow::poseOf(in_, gTrains.clock));
     if (static int turn = 0; turn++ % 4 == 0) {  // what stands or moves near the tracks
       gTrams.thing.clear();
       for (auto &o : traffic.ob)
@@ -95663,21 +95714,8 @@ struct Game {
     if (vec3 v, to; (hero.mode == PM_FOOT || hero.mode == PM_BOARD) && !hero.dead && gTrams.strikes(hero.p, v, to)) player.byTrain(v, to);
     if (vec3 v, to; hero.mode == PM_FOOT && !hero.dead && gTrains.strikes(hero.p, v, to)) player.byTrain(v, to);
     player.step(k, DT);
-    // In the ground beside the rooms of the metro, where getting off a motorcycle on its stairs may leave him: no way out of there. The tunnels
-    // are no rooms either, but lost knows them.
-    static float astray = 0;
-    static MetroSight lost;
-    bool buried = false;
-    if (!NEW_YORK && hero.mode == PM_FOOT && gTrains.ride < 0 && (gMetro.bits(hero.p.x, hero.p.z) & 1) && gMetro.under(hero.p) && roomGraph().find(hero.p).kind < 0 && !gMetro.catacomb(hero.p)) {
-      if ((astray += DT) > 2) {
-        astray = 0, buried = true;
-        lost.look(hero.p + vec3{0, 1, 0});
-        if (lost.hall)
-          for (auto &q : lost.on) buried &= fabsf(hero.p.y - gMetro.line[q.line].tr.at(q.s).y) > 2;  // down on a track, not on top of a vault
-      }
-    } else
-      astray = 0;
-    if (hero.mode == PM_FOOT && (buried || hero.p.y < World::PIT * .6f)) {  // fallen out of the metro: back on the street above
+    if (!NEW_YORK) gEye.net(DT);
+    if (hero.mode == PM_FOOT && hero.p.y < World::PIT * .6f) {  // fallen out of the metro: back on the street above
       vec3 p{hero.p.x, terrainY(hero.p.x, hero.p.z), hero.p.z};
       float y = hero.yaw;
       if (!Skater::sidewalk(p, y)) p.y += .1f;
