@@ -880,8 +880,7 @@ void WayKit::hall() {
       for (float o : {rer ? -4.8f : -4.3f, rer ? 4.8f : 4.3f}) {
         if (fabsf(u + o) + 2.2f > half - .3f || shut(u + o - 2.2f, u + o + 2.2f, w)) continue;
         Dig d = here(u + o);
-        back(d, 0, 4.4f, .77f, 3.10f, .04f, kit.frame);
-        lean(d, 0, 4.1f, .92f, 2.95f, .065f, Kit::tAds[r.i(8)], 0, .15f);
+        Posters::onVault(d, w, wallV, Posters::wideAt(stn, i * 2 + (o > 0) + (w < 0 ? 5 : 0)), kit.frame);
       }
     }
   if (isle)  // seats down the middle of the platform

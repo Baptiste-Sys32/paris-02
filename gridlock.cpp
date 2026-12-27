@@ -1343,7 +1343,7 @@ vec4 folds(vec3 p){ float s=p.z*.9+p.y*1.15,w=sin(s*1.7+p.x*2.9)*.30+sin(p.x*4.7
 float crease(vec4 f,vec3 k){ return k.x*(.085*f.x+.075*f.y+.022*f.z)+k.y*(.085*f.w+.04*f.y)+k.z*(.03*f.x+.03*f.y); }
 #endif
 layout(location=0) out vec4 oC;                    // alpha: how strongly wet ground here mirrors the screen, picked up by the reflection pass
-uniform sampler2DArray uAtlas; uniform sampler2D uRefl,uWear,uWords,uPlan; uniform sampler2DArrayShadow uShadow; uniform float uPlane;
+uniform sampler2DArray uAtlas,uBills; uniform sampler2D uRefl,uWear,uWords,uPlan; uniform sampler2DArrayShadow uShadow; uniform float uPlane;
 #ifdef LOW
 const bool hi=false;
 #else
@@ -1700,7 +1700,7 @@ R"GLSL(  if(lid){ float g=texture(uNoise,vP.xz*.9).b,l=ns(vP.xz*.031); alb=mix(v
 
 #ifdef P_CUT
   if(id==6){                                       // printed signage
-    vec4 t=texture(uAtlas,vec3(fract(uv.x),uv.y,floor(uv.x))); alpha=t.a; if(alpha<.35) discard; alb=desat(t.rgb,.90)*vC.rgb*.90; emi=alb*em; alb*=.80+.3*ns(vP.xz*.4+vP.y*.3); if(par>.5) alpha=1.; if(rough<.68&&dot(vN.xyz,V)<0.){ alb=vec3(.115,.118,.122)*(.7+.6*ns(vP.xz*.9+vP.y*1.7)); emi=vec3(0.); } rough=.55;      // from behind: plain sheet metal; cloth (rough) shows through
+    float pg=floor(uv.x*.5-32.); vec4 t=uv.x<64.?texture(uAtlas,vec3(fract(uv.x),uv.y,floor(uv.x))):texture(uBills,vec3(uv.x-64.5-2.*pg,uv.y,pg)); alpha=t.a; if(alpha<.35) discard; alb=desat(t.rgb,.90)*vC.rgb*.90; emi=alb*em; alb*=.80+.3*ns(vP.xz*.4+vP.y*.3); if(par>.5) alpha=1.; if(rough<.68&&dot(vN.xyz,V)<0.){ alb=vec3(.115,.118,.122)*(.7+.6*ns(vP.xz*.9+vP.y*1.7)); emi=vec3(0.); } rough=.55;      // from behind: plain sheet metal; cloth (rough) shows through
   } else if(id==35){                               // crossed iron bars, each of them a small girder of its own; far away the share of the panel they cover
     vec2 c=fract(uv); float t=par*.5,w=max(fw,1e-4),e=min(min(c.x,1.-c.x),min(c.y,1.-c.y)),d1=abs(c.x-c.y)*.7071,d2=abs(c.x+c.y-1.)*.7071,d=min(min(d1,d2),e); float a=1.-smoothstep(t,t+w,d);
     float s=(d==e?(e==c.x||e==1.-c.x?c.y:c.x):d==d1?(c.x+c.y)*.7071:(c.x-c.y)*.7071)/(t*3.2),z=abs(abs(fract(s)-.5)*2.-.5)*2.; float in_=max(smoothstep(.62,.74,d/t),1.-smoothstep(.20,.20+w/t,abs(d/t-z)*.6)); a*=mix(.95,in_,smoothstep(.30*t,.08*t,w));
@@ -1964,7 +1964,7 @@ struct Prog {
   void m(const char *n, const mat4 &a) { glUniformMatrix4fv(u(n), 1, GL_FALSE, a.m); }
 };
 // Every sampler keeps one texture unit for good, so a pass only binds what changes.
-enum Unit { TU_NOISE, TU_ATLAS, TU_REFL, TU_SHADOW, TU_WEAR, TU_LDAT, TU_LIDX, TU_WAVE, TU_WORDS, TU_DEF, TU_A, TU_B, TU_C, TU_D, TU_E, TU_LEAF, TU_METER, TU_PLAN, TU_LAND };
+enum Unit { TU_NOISE, TU_ATLAS, TU_REFL, TU_SHADOW, TU_WEAR, TU_LDAT, TU_LIDX, TU_WAVE, TU_WORDS, TU_DEF, TU_A, TU_B, TU_C, TU_D, TU_E, TU_LEAF, TU_METER, TU_PLAN, TU_LAND, TU_BILLS };
 static GLuint compileStage(GLenum t, const char *name, const char *src, bool common, const std::string &defs) {
   GLuint s = glCreateShader(t);
   const char *p[4] = {"#version 410 core\n", defs.c_str(), common ? GLSL_COMMON : "", src};
@@ -2004,7 +2004,7 @@ static Prog makeProg(const char *name, const char *vs, const char *fs, const std
                                                     {"uLDat", TU_LDAT},   {"uLIdx", TU_LIDX},   {"uWave", TU_WAVE}, {"uWords", TU_WORDS},   {"uDef", TU_DEF},
                                                     {"uLeaf", TU_LEAF},   {"uMeter", TU_METER}, {"uTex", TU_A},     {"uZ", TU_B},           {"uDepth", TU_C},
                                                     {"uBloom", TU_D},     {"uSsr", TU_D},       {"uAO", TU_E},      {"uRoof", TU_E},        {"uFont", TU_A},
-                                                    {"uPlan", TU_PLAN},   {"uLand", TU_LAND}};
+                                                    {"uPlan", TU_PLAN},   {"uLand", TU_LAND},   {"uBills", TU_BILLS}};
   for (auto &q : un) {
     GLint l = glGetUniformLocation(p.id, q.first);
     if (l >= 0) glUniform1i(l, q.second);
@@ -2811,7 +2811,7 @@ struct Renderer {
   std::vector<Fade> fades;  // fades: pairs of meshes changing places in the main view. The first covers k of each pixel's samples, the other the rest
   std::vector<Light> lights;
   int statVer = 0;
-  GLuint noise = 0, wear = 0, wave = 0, atlas = 0, font = 0, words = 0, emptyVao = 0, ubo = 0, ivb = 0, defTex = 0, leaf = 0, lDat = 0, lIdx = 0, smTex = 0,
+  GLuint noise = 0, wear = 0, wave = 0, atlas = 0, bills = 0, font = 0, words = 0, emptyVao = 0, ubo = 0, ivb = 0, defTex = 0, leaf = 0, lDat = 0, lIdx = 0, smTex = 0,
          smFb[CASC] = {}, keepTex = 0, keepFb[2] = {}, roofTex = 0, roofFb = 0;
   int W = 0, H = 0;
   GLuint msFb = 0, msCol = 0, msDep = 0;
@@ -3931,6 +3931,7 @@ struct Renderer {
     tex(TU_PLAN, GL_TEXTURE_2D, plan);
     tex(TU_LAND, GL_TEXTURE_2D, land);
     tex(TU_ATLAS, GL_TEXTURE_2D_ARRAY, atlas);
+    tex(TU_BILLS, GL_TEXTURE_2D_ARRAY, bills);
     tex(TU_WEAR, GL_TEXTURE_2D, wear);
     tex(TU_WAVE, GL_TEXTURE_2D, wave);
     tex(TU_LEAF, GL_TEXTURE_2D_ARRAY, leaf);
@@ -4436,6 +4437,7 @@ struct Atlas {  // pages of a texture array. A UV's page is the whole part of it
   }
 };
 static Atlas gAtlas;
+#include "paris/posters.inc"
 
 // ---- HUD text and shapes, in a virtual 720-high canvas ----------------------
 enum Font { T_COND, T_MARK, T_VCR, T_COUNT };
@@ -10485,7 +10487,7 @@ struct Kit {
                {"DOG DAYS", "SUMMER MIXTAPE", "vol. 6 out now", 0xb3141b, 0xffffff, 0xf5c518, F_FUTURA},
                {"LUCKY LOTTO", "$14 MILLION", "hey, you never know", 0x0d6b3a, 0xffe04a, 0xffffff, F_COPPER}};
     for (int i = 0; i < 8; i++)
-      tAds[i] = A.add(500, 242, [&](Paint &p) {
+      tAds[i] = !NEW_YORK ? Posters::wide(i * 2) : A.add(500, 242, [&](Paint &p) {
         Ad &q = ads[i];
         CGContextScaleCTM(p.g, 500 / 620.f, 242 / 300.f);
         p.w = 620;
@@ -10518,6 +10520,10 @@ struct Kit {
     unsigned pc[] = {0xf4f0e2, 0x20d08a, 0xf0e060, 0xf08a5a, 0x9ac0f0, 0xf05a78, 0xe8e0d0, 0xf0f0f0, 0xf7b32b, 0x7ee0d0, 0xd8301f, 0xc8a0f0};
     for (int i = 0; i < 12; i++)
       tPosters[i] = A.add(180, 250, [&](Paint &p) {
+        if (!NEW_YORK) {
+          Bill b(p);
+          return Posters::note(b, i);
+        }
         p.all(pc[i]);
         p.text(po[i][0], F_IMPACT, 60, 90, 215, 0x141414, 164);
         p.fill(0x141414, 14, 84, 152, 100);
@@ -41656,6 +41662,7 @@ struct World {
     if (NEW_YORK) TramSigns::paint();
     if (NEW_YORK) LiftSigns::paint();
     gAtlas.finish();
+    if (!NEW_YORK) Posters::paint([](int n, const std::function<void(int)> &f) { parallel(n, f); });
     show(.56f);
     cell.resize(GX * GZ);
     rcell.resize(GX * GZ);

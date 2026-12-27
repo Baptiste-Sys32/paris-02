@@ -596,13 +596,13 @@ struct RoomBuild {
       const int c = (int)(f.L / 6.2f + .4f);
       for (int j = 0; j < c; j++, n++) {
         const vec2 p = f.a + f.u * (f.L * (j + .5f) / c);
-        const float y = f.c->y0 + 1.08f;
+        const float y = f.c->y0 + 1.02f;
         bool sign_ = false;
         for (auto &j : G.join[i]) sign_ |= len(p - across(i, j)) < 2.7f;
         if (sign_) continue;
         if (n % 3 == 1)
-          for (int z = -1; z < 2; z++) framed(p + f.u * (z * .68f), f.n, y, .60f, .84f, Kit::tPosters[(n * 5 + z + 1) % 12], .10f);
-        else framed(p, f.n, y, 1.9f, .92f, Kit::tAds[(n * 3) & 7], .12f);
+          for (int z = -1; z < 2; z++) framed(p + f.u * (z * .94f), f.n, y, .80f, 1.20f, Posters::uprightAt(i, n + z + 1), .10f);
+        else framed(p, f.n, y, 1.60f, 1.20f, Posters::wideAt(i + 1000, n), .12f);
       }
     }
     if (const int g = G.gatesIn(i); g >= 0) {
@@ -1173,8 +1173,10 @@ struct RoomBuild {
       std::sort(x.begin(), x.end(), [](const Item &a, const Item &b) { return ROOM_MOUTH[a.mouth].no < ROOM_MOUTH[b.mouth].no; });
       board({c.x - u.x * .05f, h.y + H - .36f, c.y - u.y * .05f}, u * -1.f, {{2, x}}, 3.4f, true, .26f);
     }
+    hung = 0;
     for (auto &t : plan.thing) thing(h, i, t);
   }
+  int hung = 0;  // posters in this hall so far
   void thing(const RoomHallRow &h, int i, const HallPlan::Thing &t) {
     const float U = h.hl - RoomGraph::HWALL, V = h.hw - RoomGraph::HWALL;
     const vec2 n = t.wall < 0 ? vec2{0, 0} : RoomGraph::outOf(t.wall);
@@ -1229,7 +1231,7 @@ struct RoomBuild {
         break;
       case 'w': {
         e.block({-2.68f, .50f, 0}, {2.68f, 2.08f, .03f}, dark);
-        const bool old = t.kind == 3;
+        const bool old = NEW_YORK && t.kind == 3;  // the picture over the block party hung there
         e.sign({0, 1.29f, .04f}, 5.2f, 1.46f, {0, 0, 1}, old ? Kit::tMural : MetroSigns::wallArt[t.kind % 3], .03f);
         break;
       }
@@ -1239,7 +1241,10 @@ struct RoomBuild {
         // fallthrough: a poster over it
       case 'p': {
         const vec2 q = W;
-        framed(q, RoomGraph::dirOf(out), h.y + 1.62f, 2.2f, 1.06f, Kit::tAds[t.kind & 7], .12f);
+        const vec2 f = RoomGraph::dirOf(out);
+        if (t.kind & 1) framed(q, f, h.y + 1.52f, 2.0f, 1.5f, Posters::wideAt(i + 3000, hung++), .12f);
+        else
+          for (float s : {-.55f, .55f}) framed(q + RoomGraph::right(f) * s, f, h.y + 1.52f, .98f, 1.47f, Posters::uprightAt(i + 3000, hung++), .12f);
         break;
       }
       case 's': {  // the shops are those of New York, which think of a hall 14 m wide with its floor 4.6 m under the frame
