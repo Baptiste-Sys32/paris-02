@@ -245,7 +245,8 @@ inline void WalkNet::aroundOpenings() {
   };
   for (int i = 0; i < (int)link.size(); i++)
     if (link[i].rev > i) file(i);
-  for (int m = 0; m < RoomGraph::NM + RoomGraph::NH; m++) {
+  for (int turn = 0; turn < 2 * (RoomGraph::NM + RoomGraph::NH); turn++) {  // all of them twice: the way round one may lead over the next
+    const int m = turn % (RoomGraph::NM + RoomGraph::NH);
     RoomMouthRow q = ROOM_MOUTH[std::min(m, RoomGraph::NM - 1)];
     float HU = 3.07f, HV = 1.27f;  // half of what they take up, parapets included
     if (m >= RoomGraph::NM) {      // a ticket hall that stands on the street is in the way as well
@@ -335,7 +336,23 @@ inline void WalkNet::aroundOpenings() {
         const int c = add(on(RoomGraph::world(q, way[0].x, way[0].y))), e = add(on(RoomGraph::world(q, way[1].x, way[1].y)));
         const vec2 along = norm(way[1] - way[0]), to = dot(way[0], vec2{-along.y, along.x}) > 0 ? vec2{-along.y, along.x} : vec2{along.y, -along.x};
         const float free_ = std::min({room(way[0], to), room((way[0] + way[1]) * .5f, to), room(way[1], to)});
-        for (auto [x, y] : {std::pair<int, int>{A, c}, {c, e}, {e, B}})
+        auto turn_ = [&](vec2 p, vec2 to_, int from, int at) {  // from a place close beside it one more corner may be in between
+          auto over = [&](vec2 u, vec2 v) {
+            for (float x = .02f; x < 1; x += .02f)
+              if (const vec2 g = u + (v - u) * x; fabsf(g.x) < HU + .1f && fabsf(g.y) < HV + .1f) return true;
+            return false;
+          };
+          if (over(p, to_))
+            for (vec2 k : {vec2{to_.x, -to_.y}, vec2{-to_.x, to_.y}})
+              if (const vec2 g = RoomGraph::world(q, k.x, k.y); !over(p, k) && P.zone(g.x, g.y) >= 0) {
+                const int n = add(on(g));
+                if (const int j_ = join(n, at, kind, -.25f, .25f); j_ >= 0) file(j_);
+                at = n;
+                break;
+              }
+          return std::pair<int, int>{from, at};
+        };
+        for (auto [x, y] : {turn_(a, way[0], A, c), std::pair<int, int>{c, e}, turn_(b, way[1], B, e)})
           if (const int k = join(x, y, kind, -.25f, .25f); k >= 0) widen(k, to, x == c ? free_ : std::min(free_, 1.f)), file(k);
         continue;
       }

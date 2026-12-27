@@ -2122,6 +2122,20 @@ struct CityKit {
       if (x + R >= x0 && x - R <= x1 && z + R >= z0 && z - R <= z1) dug.push_back((int)i);
     }
   }
+  void aprons() {  // an opening of the metro in the middle of a lawn: paving round it, or the stairs would end in the grass
+    for (int i : dug) {
+      const StairMouth &q = gMetro.mouth[i];
+      const vec2 c{(q.x0 + q.x1) * .5f, (q.z0 + q.z1) * .5f}, u = vec2{q.cs, q.sn} * ((q.x1 - q.x0) * .5f + 2.2f), v = vec2{-q.sn, q.cs} * ((q.z1 - q.z0) * .5f + 1.2f);
+      bool lawn = mine(c);
+      for (vec2 p : {c, c + u + v, c + u - v, c - u + v, c - u - v}) {
+        const int g = C.soilAt(p.x, p.y);
+        lawn &= g == City::COVER + Paris::LAWN || g == City::COVER + Paris::WOOD;
+      }
+      if (!lawn) continue;
+      m.st = flags();
+      quadOn(c - u + v, c + u + v, c + u - v, c - u - v, CURB + .06f);  // a finger's breadth over the grass
+    }
+  }
   void build(int a) {
     frame(a);
     std::vector<int> tiles;
@@ -2131,6 +2145,7 @@ struct CityKit {
     sheet();
     soft();
     if (nr) basins();
+    if (nr) aprons();
     if (look != SHELL) stairs();
     fence();
     for (int t : tiles) planted(t), woods(t);
