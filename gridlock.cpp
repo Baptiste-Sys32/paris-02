@@ -38937,7 +38937,8 @@ struct MetroNow {
     return all[kind * 2 + cab];
   }
   std::vector<int> open;  // the stations close by where one can get down to the track
-  bool near(vec3 p) const { return (!car.empty() || !gate.empty() || !open.empty()) && len(p - at) < 40; }
+  bool all = false;       // policemen may be in the train with him: every car of it is there to stand on, not only those near him
+  bool near(vec3 p) const { return (!car.empty() || !gate.empty() || !open.empty()) && len(p - at) < (all ? 95 : 40); }
   bool slows() const {  // does the train he is in brake for a station, or stand there?
     const MetroLine &l = gMetro.line[ride / 10000];
     const int k = ride / 100 % 100;
@@ -39167,7 +39168,7 @@ struct MetroNow {
     open.clear();
     for (int i = 0; i < (int)gMetro.stn.size(); i++)
       if (const MetroStation &s = gMetro.stn[i]; len(vec3{s.x, s.y, s.z} - p) < s.half + 45 && !gMetro.line[s.line].gates && gMetro.line[s.line].trains) open.push_back(i);
-    around(clock, p, 14, car);
+    around(clock, p, all ? 90 : 14, car);
     gatesAround(clock, p, 14, gate);
     ride = walks ? inside(p) : -1;
     if (walks)
@@ -75606,10 +75607,15 @@ void Police::act(int k, float dt) {
   n.kick = damp(n.kick, 0, 14, dt);
   n.flash -= dt;
   if ((n.sayT -= dt) <= 0) n.say = nullptr;
+  if (!NEW_YORK && gTrains.ride >= 0 && fabsf(n.p.y - hero.p.y) < 4 && len(n.p - hero.p) < 90) gTrains.all = true;  // he may be in another car of the same train
   if (!NEW_YORK && !gTrains.car.empty())
     if (const int c = gTrains.inside(n.p + vec3{0, .05f, 0}); c >= 0) {  // the train takes him along
       const CarPose was = MetroNow::poseOf(c, gTrains.clock - dt), now = MetroNow::poseOf(c, gTrains.clock);
       n.p = now.at(was.in(n.p)), n.yaw = wrapPi(n.yaw + wrapPi(now.yaw - was.yaw));
+      if ((gTrains.ride < 0 || c / 100 != gTrains.ride / 100) && len(now.p - was.p) > dt && len(hero.p - n.p) > 15) {  // gone with a train the player is not in: a little further on there is no floor under him
+        drop(k);
+        return;
+      }
     }
   vec3 h = hero.p;
   float d = len(h - n.p);
@@ -76866,6 +76872,7 @@ void Police::step(float dt) {
   streets.init();
   tick++;
   shooters = melee = 0;
+  gTrains.all = false;
   hear();
   watch(dt);
   dispatch(dt);
@@ -95694,6 +95701,8 @@ struct Game {
   // somewhere else its people and cars are laid out anew before he sees the first of the sky, as after any other jump.
   bool rests = false;
   bool resting() const {
+    for (auto &n : police.a)  // a policeman down here with him would stand like a statue, and be left behind by the train he is in
+      if (n.on && !n.out && len(n.p - hero.p) < 90 && gMetro.under(n.p)) return false;
     return !NEW_YORK && !W.restless && mode == PLAY && W.out > (rests ? 62 : 75) && (hero.mode == PM_FOOT || hero.mode == PM_BOARD) && !hero.dead && !hero.busted && !hero.stars() && missions.cur < 0 && gMetro.under(hero.p);
   }
   // One 120 Hz step of the whole world.
