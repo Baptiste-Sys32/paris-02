@@ -95,6 +95,8 @@ void MetroMap::paris() {
   for (auto &w : RAIL_LINE) {
     MetroLine l{w.name, w.col, w.ink, rollingOf(w.kind), w.vmax, w.bend, 0, {}, {}, {}, 0};
     l.car.cars = w.cars;
+    if (!strcmp(w.name, "4")) l.mates = 3, l.mate = MP14, l.mate.cars = w.cars, l.mate.look = 1;  // one train in three there is new
+    if (!strcmp(w.name, "9")) l.car.look = 1;                                 // silver, with green doors
     l.gates = w.gates;
     for (int i = w.bit0; i < w.bit1; i++) {
       const RailBitRow &b = RAIL_BIT[i];
