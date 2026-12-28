@@ -161,6 +161,11 @@ template <class F> static void hallFolk(int i, double now, const F &fn) {
   auto say = [&](vec3 p, float yaw, int hold, float up, int who) {  // nobody stands in somebody else
     for (int k = 0; k < some; k++)
       if (len(flat(p - there[k])) < .80f) return;
+    for (auto &t : hallPlan(i).thing)  // nor in a pier
+      if (t.wall == -2 && t.what != 'x') {
+        const vec2 q = RoomGraph::world(h, t.at, t.len);
+        if (len(vec2{p.x - q.x, p.z - q.y}) < .70f) return;
+      }
     if (some < 40) there[some++] = p;
     fn(p, yaw, hold, up, who);
   };
