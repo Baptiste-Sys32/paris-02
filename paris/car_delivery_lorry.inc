@@ -54,7 +54,7 @@ static CarShape lorryShape() {
     if (lod < 2) {
       for (float x : {4650.f, 5355.f, 6050.f}) f.face(1, x, x + 36, 1170, 3420, on, alu, 3000);
       f.face(1, 4650, 6086, 1170, 1206, on, alu, 3000), f.face(1, 4650, 6086, 3384, 3420, on, alu, 3000);
-      if (!lod) f.block(5310, 5350, 1255, 1292, 1530, 1670, black), f.block(5395, 5435, 1255, 1292, 1530, 1670, black), f.block(4750, 4950, 1255, 1277, 1265, 1395, alu);
+      if (!lod) f.block(5310, 5350, 1255, 1292, 1530, 1670, black), f.block(5395, 5435, 1255, 1292, 1530, 1670, black), f.block(4760, 4930, 1255, 1277, 1490, 1590, alu);
     }
     // the two doors at the back: lock bars with their cams, hinges
     if (lod < 2) {
