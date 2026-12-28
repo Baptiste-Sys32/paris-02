@@ -581,7 +581,11 @@ void HallDress::well(bool fine) const {
     d.block({-1.2f, ya - .72f, za + .8f}, {.6f, ya - .27f, za + 1.5f}, S(0xd8661c, M_PLAIN, .4f));
     for (int i = 0; i < 6; i++) d.block({-1.06f + i * .28f, ya - .62f, za + .795f}, {-.92f + i * .28f, ya - .38f, za + .81f}, black);
   } else  // the wall of the arch was green once
-    for (float z : {4.5f, 5.6f}) here(h.well).block({.013f, h.top(z) + .47f, z}, {.03f, h.top(z) + 2.1f, z + .8f}, S(0x4f6a55, M_PLAIN, .6f));
+    for (float z : {4.5f, 5.6f}) {
+      Dig c = here(h.well);
+      const float y = h.top(z) + .47f;
+      c.m.st = S(0x5c7a62, M_SIGN, .6f, .02f), pane(c.m, {.026f, y, z}, {.026f, y, z + .8f}, {.026f, y + 1.63f, z + .8f}, {.026f, y + 1.63f, z}, {1, 0, 0}, {uv.x, uv.y, lerp(uv.x, uv.z, .3f), lerp(uv.y, uv.w, .7f)});
+    }
 }
 
 // ---- g: standards of black tube before the wall, bent over the platform, three globes under black cones at the end of each ----
