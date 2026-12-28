@@ -1503,7 +1503,9 @@ struct RoomBuild : RoomPieces {
         bool twin = false;
         for (auto &o : G.join[i])  // the back of one that is read the other way must not hang before this one, nor show round its edges: then both share a place half-way
           if (const float t = fork(o, -to), e = (t - s) * to; &o != &j && !twin && e > -3.5f && e < .6f) twin = true, s = (s + t) * .5f - to * .04f;
-        const vec2 ar = apart({p.x, p.z}, u * to, G.onWay(i, clampf(j.s + to * 3.5f, 0, d.back())), aside_);
+        vec2 us;  // as it hangs, before a bend perhaps
+        const vec3 ps = G.onWay(i, clampf(s, .25f, d.back() - .25f), &us);
+        const vec2 ar = apart({ps.x, ps.z}, us * to, G.onWay(i, clampf(j.s + to * 3.5f, 0, d.back())), aside_);
         std::vector<Row> rows{{(int)ar.x, on}, {(int)ar.y, off_}};
         order(rows);
         hang(s, to, rows, twin);
