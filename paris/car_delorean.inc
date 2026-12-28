@@ -207,10 +207,10 @@ static CarShape deloreanBody(bool time = false) {  // time: for the time machine
   c.badgeF = c.badgeR = {0, 0};
   c.aerial = {0, 0, 2};
   c.wiper = {{C::FRONT, {.30f, .806f}, {-.10f, .838f}, {-.66f, .842f}}, {C::FRONT, {-.22f, .806f}, {.62f, .842f}, {.10f, .838f}}};
-  c.sizeF = {.937f, .937f, .907f}, c.sizeR = {1.052f, 1.052f, 1.093f};
+  c.sizeF = {.918f, .918f, .907f}, c.sizeR = {1.012f, 1.012f, 1.093f};  // as they stand on the road, 4 % flatter than the size on the tyre: with that the wheels filled the arches
   // The wheel: 45 thin fins round a solid middle with four nuts, a bright lip outside
   C::Rim w;
-  w.kind = C::Rim::SPOKES, w.n = 15, w.in = .02f, w.out = .035f, w.rim = .655f, w.capR = .13f, w.f = S(0xaeb3b7, M_METAL, .30f, 0, .80f), w.cap = S(0x17181a, M_PLAIN, .35f);
+  w.kind = C::Rim::SPOKES, w.n = 15, w.in = .02f, w.out = .035f, w.rim = .630f, w.capR = .13f, w.f = S(0xaeb3b7, M_METAL, .30f, 0, .80f), w.cap = S(0x17181a, M_PLAIN, .35f);
   w.face = [w](Mesh &o, float rr, float h) {
     Pen k(&o);
     k.hy = 0;
