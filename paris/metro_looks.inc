@@ -114,7 +114,7 @@ static const HallLook HALL_LOOK[] = {
     {"4", "Mouton-Duvernet", 'P', 'b', .25f, 3.20f, 0, 0xb4b3ac, 0x2f3032, 'p', 'e', 2.30f, .42f, 1.97f, nullptr, 'm', 0xb4b7ba, 'a', 0x9acace, 4, 'w', 0x9a9da0, 'p', 0x8d9092, {"n V d V n b V p V n V p v V n p V n", "V p n V b V n d V n V p V n v V p V"}, 0, TILE_WHITE, "", 0, 0xae3022},
     {"4", "Alesia", 'B', 'b', 0, 0, 0, 0, 0x2f3032, 'p', 'e', 1.60f, .40f, 1.97f, nullptr, 'm', 0x2f3134, 'a', 0x8dcaca, 4, 'w', 0x9a9da0, 'p', 0x8d9092, {"V X n V b V n X V v V n X V n b V X", "n V X V n V b X n V n X V v V n X V"}, 0, TILE_WHITE, "", 0, 0x739442},
     {"4", "Porte d'Orleans", 'I', 'b', 0, 0, 0x868c8f, 0xf0eee6, 0x2f3032, 'p', 'e', 2.30f, .50f, 2.05f, "Porte d'Orl\303\251ans|G\303\251n\303\251ral Leclerc", 'm', 0xb4b7ba, 'a', 0x78bfc6, 4, 'f', 0x9a9da0, 't', 0x55595c, {"n A p v A n p A n b A n d A n p A n", "A n p A n v p A n p A b n p A n p A"}, 0, TILE_WHITE, "y"},
-    {"4", "Chatelet", 'P', 'p', .45f, 3.45f, 0, 0x55524d, 0x2b2b2d, 'p', 'e', 1.75f, .50f, 1.97f, nullptr, 'm', 0xb4b7ba, 'm', 0xe9e5d8, 4, 'w', 0x9a9da0, 'p', 0x8d9092, {"n A p n v A n p I n A n p A n A v n p n A n", "A n p n A v n A p n A I n p A n v A n p n A"}, 0, 0x9a978e, "H"},
+    {"4", "Chatelet", 'P', 'p', .45f, 3.45f, 0, 0x55524d, 0x2b2b2d, 'p', 'e', 1.75f, .50f, 2.20f, nullptr, 'm', 0xb4b7ba, 'm', 0xe9e5d8, 4, 'w', 0x9a9da0, 'p', 0x8d9092, {"n A p n v A n p I n A n p A n A v n p n A n", "A n p n A v n A p n A I n p A n v A n p n A"}, 0, 0x9a978e, "H"},
     {"4", "Cite", 'B', 'b', .25f, 0, 0, 0, SK_BLACK, 'p', 'g', 1.95f, .46f, 1.97f, nullptr, 'k', 0x2a6b48, 'h', 0x00603d, 3, 'w', 0x00603d, 'g', 0x19191b, {"n s D b n s n l s n v p n s D n b s n p n s", "n s n l s n v b n s D n s p n s b n D n s n"}, 0, 0xefece2, "3"},
     {"4", "Saint-Michel", 'B', 'b', .15f, 0, 0, 0, 0x2f3032, 'p', 'e', 1.83f, .35f, 1.97f, nullptr, 'm', 0xb4b7ba, 'a', 0xded9ce, 4, 'f', 0x9a9da0, 'p', 0x1b1b1d, {"n s D n v s b n D n l n s p n D b s n p n", "s n D b n s v n D n s n l n p s n b D n s"}, 0, 0xe9e6dc, "K"},
     {"4", "Saint-Germain-des-Pres", 'B', 'b', 0, 0, 0, 0, SK_BLACK, 'p', 'e', 3.36f, .35f, 1.97f, nullptr, 'm', 0x1f1d20, 'a', 0xf0ede4, 5, 'w', 0x9a9da0, 'p', 0x8d9092, {"y n Y b n y n Y v n y n Y b", "n Y b y n Y n v y n Y n b y"}},
@@ -288,7 +288,7 @@ static float hallPitch(const HallLook &k) { return k.seat == 'a' ? .65f : k.seat
 static float wingWide(const HallLook &k) { return std::max(k.pw + .35f, (k.row - 1) * hallPitch(k) + 1.60f); }
 static constexpr float ARCH_WIDE = 2.70f, ARCH_PIER = 1.90f, ARCH_SPRING = 1.30f, ARCH_TOP = 2.20f;  // `a`: so wide is either opening and the pier between them, so high begins its arch and lies its crown
 static float hallLen(const HallLook &k, char c) {
-  const bool small = k.vault == 'L' || k.plate == 'm' || k.lamp == 's';
+  const bool small = k.vault == 'L' || k.plate == 'm' || k.lamp == 's' || strchr(k.has, 'H');
   const float one = small ? 3.2f : k.frame == 'h' ? 4.45f : k.frame == '-' ? 4.05f : k.frame == 'm' ? 4.1f : 4.25f;
   switch (c) {
     case 'n': return std::max(k.pw, strchr(k.has, '3') ? 4.25f : k.pw >= 2.35f ? 2.85f : 1.42f) + (k.vault == 'L' ? .1f : .16f);
@@ -1187,7 +1187,8 @@ struct HallDress {
   }
   void maps(float u, float x, float g, float out) const {
     const int n = strchr(k.has, '3') ? 3 : k.pw >= 2.35f ? 2 : 1;
-    for (int i = 0; i < n; i++) slab(u, x + (i - (n - 1) * .5f) * 1.40f, g, 1.30f, .80f, .80f + 1.09f, out, LookArt::map[(i + stn + (n < 2 && x > 0)) & 1], .05f, white);
+    const float y = strchr(k.has, 'H') ? 1.06f : .80f;  // not behind the apron
+    for (int i = 0; i < n; i++) slab(u, x + (i - (n - 1) * .5f) * 1.40f, g, 1.30f, y, y + 1.09f, out, LookArt::map[(i + stn + (n < 2 && x > 0)) & 1], .05f, white);
   }
 
   // ---- the lamps over the platform of side g; v: how far across they hang ----
@@ -1502,10 +1503,10 @@ struct HallDress {
 void HallDress::wallThings(float g) {
   if (h.mod) return modernThings(g);
   const int e = g < 0;
-  const bool liner = k.vault == 'L', net = k.plate == 'm', small = liner || net || k.lamp == 's';
+  const bool liner = k.vault == 'L', net = k.plate == 'm', cloth = strchr(k.has, 'H') != nullptr, small = liner || net || cloth || k.lamp == 's';
   const Finish sheet = liner && k.beam ? S(k.beam, M_PLAIN, .22f) : S(0xf0efe9, M_PLAIN, .16f), lath = liner && k.beam ? S(rgb(k.beam) * .85f, M_PLAIN, .18f) : white;
   int nth[128] = {};  // how many of the kind there were: no two alike side by side
-  const float out = .035f, foot = k.on == 't' ? .54f : small ? .62f : h.sky == 'A' ? .40f : .50f;  // under a folded roof the wall ends lower
+  const float out = .035f, foot = k.on == 't' ? .54f : cloth ? 1.08f : small ? .62f : h.sky == 'A' ? .40f : .50f;  // under a folded roof the wall ends lower
   if (k.on == 't') bench(g);
   auto curve = [&](std::vector<float> y, float o) {
     std::vector<vec3> p;
