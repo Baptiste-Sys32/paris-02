@@ -2433,8 +2433,9 @@ static Cooked cook(const Mesh &m, float grain, bool lod = true) {
   }
   return o;
 }
-// The short form of cook() for the mesh of all that moves, which is made anew for every picture: one part per family, a single level, one box around
-// everything, and the memory is kept.
+// The short form of cook() for the mesh of all that moves, which is made anew for every picture: a single level, and the memory is kept. One person comes after
+// the other in it, so parts of a few hundred triangles in a row lie close together: each gets a box of its own, and who stands behind a house or outside a
+// shadow map need not be drawn. The boxes are put together from those of 256 points at a time, which cost nothing on the way.
 static void brew(const Mesh &m, Cooked &o) {
   static const std::array<uint8_t, 256> FAM = [] {
     std::array<uint8_t, 256> t;
@@ -2445,7 +2446,19 @@ static void brew(const Mesh &m, Cooked &o) {
   o.v.resize(nv);
   o.i.resize(nt * 3);
   o.ch.clear();
-  float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+  struct Box {
+    float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+    void with(const float *a, const float *b) {
+      for (int j = 0; j < 3; j++) {
+        lo[j] = std::min(lo[j], a[j]);
+        hi[j] = std::max(hi[j], b[j]);
+      }
+    }
+    vec3 mid() const { return {(lo[0] + hi[0]) * .5f, (lo[1] + hi[1]) * .5f, (lo[2] + hi[2]) * .5f}; }
+    vec3 half() const { return {(hi[0] - lo[0]) * .5f, (hi[1] - lo[1]) * .5f, (hi[2] - lo[2]) * .5f}; }
+  };
+  static std::vector<Box> page, box;
+  page.assign((nv >> 8) + 1, Box());
   for (size_t k = 0; k < nv; k++) {
     const Vtx &a = m.v[k];
     GVtx &g = o.v[k];
@@ -2456,33 +2469,47 @@ static void brew(const Mesh &m, Cooked &o) {
     memcpy(g.c, a.c, 4);
     memcpy(g.m, a.m, 4);
     const float p[3] = {a.p.x, a.p.y, a.p.z};
-    for (int j = 0; j < 3; j++) {
-      lo[j] = std::min(lo[j], p[j]);
-      hi[j] = std::max(hi[j], p[j]);
-    }
+    page[k >> 8].with(p, p);
   }
-  uint32_t n[FM_N] = {}, at[FM_N] = {};
+  Box all;
+  for (auto &q : page) all.with(q.lo, q.hi);
+  o.lo = {all.lo[0], all.lo[1], all.lo[2]};
+  o.hi = {all.hi[0], all.hi[1], all.hi[2]};
+  const uint32_t PART = 512 * 3;
+  uint32_t n[FM_N] = {}, at[FM_N] = {}, first[FM_N] = {}, part[FM_N] = {}, seen[FM_N] = {};
   for (size_t t = 0; t < nt; t++) n[FAM[m.v[m.i[t * 3]].m[0]]] += 3;
   for (int f = 1; f < FM_N; f++) at[f] = at[f - 1] + n[f - 1];
-  o.lo = {lo[0], lo[1], lo[2]};
-  o.hi = {hi[0], hi[1], hi[2]};
-  for (int f = 0; f < FM_N; f++)
-    if (n[f]) {
+  for (int f = 0; f < FM_N; f++) {
+    part[f] = (uint32_t)o.ch.size();
+    first[f] = at[f];
+    seen[f] = ~0u;
+    for (uint32_t a = 0; a < n[f]; a += PART) {
       Chunk c{};
-      c.c = (o.lo + o.hi) * .5f;
-      c.h = (o.hi - o.lo) * .5f;
       c.fam = (Fam)f;
       for (int l = 0; l < LODS; l++) {
-        c.first[l] = at[f];
-        c.n[l] = n[f];
+        c.first[l] = at[f] + a;
+        c.n[l] = std::min(PART, n[f] - a);
       }
       o.ch.push_back(c);
     }
+  }
+  box.assign(o.ch.size(), Box());
   for (size_t t = 0; t < nt; t++) {
-    const uint32_t *w = &m.i[t * 3];
-    uint32_t &k = at[FAM[m.v[w[0]].m[0]]];
+    const uint32_t *w = &m.i[t * 3], f = FAM[m.v[w[0]].m[0]];
+    uint32_t &k = at[f];
     memcpy(&o.i[k], w, 12);
+    const uint32_t c = (k - first[f]) / PART;
+    if (c * PART == k - first[f]) seen[f] = ~0u;
+    for (int j = 0; j < 3; j++)
+      if (const uint32_t g = w[j] >> 8; g != seen[f]) {
+        box[part[f] + c].with(page[g].lo, page[g].hi);
+        seen[f] = g;
+      }
     k += 3;
+  }
+  for (size_t i = 0; i < box.size(); i++) {
+    o.ch[i].c = box[i].mid();
+    o.ch[i].h = box[i].half();
   }
 }
 struct InstV {
