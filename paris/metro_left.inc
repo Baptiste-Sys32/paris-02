@@ -279,6 +279,7 @@ void HallDress::itemLeft(Dig &d, float u, char what, float g, float out, int &ad
       for (float o : {-.66f, .66f}) {
         const vec3 p[] = {{o - .52f, .42f, v}, {o - .52f, .66f, v - g * .20f}, {o - .36f, .80f, v - g * .26f}, {o + .36f, .80f, v - g * .26f}, {o + .52f, .66f, v - g * .20f}, {o + .52f, .42f, v}};
         for (int i = 0; i < 5; i++) Kit::strut(d.m, p[i], p[i + 1], .06f, .06f);
+        d.face({o - .36f, .735f, v - g * .285f}, {o + .36f, .735f, v - g * .285f}, {o + .36f, .772f, v - g * .291f}, {o - .36f, .772f, v - g * .291f}, {0, -.3f, -g}, S(0x8e8b84, M_PLAIN, .4f));  // its underside in the shade, or white on white it is not seen
       }
       d.hard({-1.2f, .5f, v - g * .28f}, {1.2f, .84f, v}, SF_METAL, true);
       break;
@@ -606,7 +607,7 @@ void HallDress::extrasLeft() {
     for (auto &r : HALL_RIB) {
       if (strcmp(r.line, k.line) || strcmp(r.name, k.name)) continue;
       Dig d = here(r.u);
-      const Finish f = S(0xffa42e, M_GLOW, .4f, .55f);
+      const Finish f = S(0xff7a12, M_GLOW, .4f, .07f);
       static constexpr int N = 17;
       for (int i = 0; i < N; i++) {
         const float v = h.C - h.out(3.6f) * .96f * cosf(PI * (i + .5f) / N), y = h.top(v) - .10f;
