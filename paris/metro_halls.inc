@@ -627,7 +627,7 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Ternes", 2, -1, MS_GUIMARD, MF_ARCH},
     {"Ternes", -1, -1, MS_MODERN, 0},
     {"Victor Hugo", 1, -1, MS_GUIMARD, MF_ARCH},
-    {"Victor Hugo", -1, -1, MS_DERVAUX, 0},
+    {"Victor Hugo", -1, -1, MS_STONE, MF_ROUND | MF_BARE},
     {"Porte Dauphine", 1, -1, MS_DERVAUX, MF_MAST | MF_TWO},
     {"Porte Dauphine", 3, -1, MS_SHELTER, 0},
     {"Porte Dauphine", 4, -1, MS_GUIMARD, MF_ARCH},
