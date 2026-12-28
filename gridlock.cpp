@@ -7239,6 +7239,15 @@ struct MetroLine {
     }
     return o;
   }
+  int passes(int j) const {  // a stop between j and the next one where only trains of the other direction stop, or -1
+    const std::vector<int> o = row();
+    auto at = [&](int i) { return (int)(std::find(o.begin(), o.end(), stop[i].nth == i || stop[i].pair < 0 ? i : stop[i].pair) - o.begin()); };
+    const int n = (int)stop.size(), a = at(j), b = at((j + 1) % n);
+    for (int i = std::min(a, b) + 1; i < std::max(a, b); i++)
+      if (stop[o[i]].pair < 0 && (stop[o[i]].nth == o[i]) != (stop[j].nth == j)) return o[i];
+    return -1;
+  }
+  bool loops(int j) const { return !NEW_YORK && trains && !stop[j].left && stop[j].pair < 0; }  // the end of the line, but its trains back do not stop there: they come round a loop to another station first, and whoever likes stays on
   bool ends(int station, int way) const { const MetroStop &q = stop[end(way)]; return q.station == station && q.pair >= 0; }  // a platform where the trains of that direction end: nobody gets in there
   float bore() const { return wide() ? 3.6f : 3.0f; }                                     // the running tunnel: half its width, and above the platforms
   float spring() const { return wide() ? 2.2f : 1.35f; }                                  // where it begins to close
@@ -36264,6 +36273,14 @@ struct MetroSigns {
   inline static std::vector<vec4> plate, onto, disc, strip;  // plate: per station; onto: per line, two directions; strip: per line, the map over the doors
   inline static std::vector<vec4> mosaic, toward, onward;     // mosaic: a name in tiles; toward: the same for directions; onward: the way to a line, arrow right, left, ahead
   inline static std::vector<vec4> ended;   // in Paris, like onto: for the platform where that direction ends and only gets out
+  inline static std::vector<vec4> rounds;  // like onto: for the platform where that direction ends, but its trains go round a loop to another station and back
+  static vec4 bound(int stn, int dir) {    // the board for the trains at a platform of a station, by the side it lies on
+    const MetroStation &s = gMetro.stn[stn];
+    const MetroLine &l = gMetro.line[s.line];
+    for (int e = 0; e < 2; e++)
+      if (l.loops(l.end(e)) && l.stop[l.end(e)].station == stn) return rounds[s.line * 2 + e];
+    return (l.ends(stn, dir) ? ended : onto)[s.line * 2 + dir];
+  }
   inline static vec4 noway;                // and there in place of the minutes
   inline static std::vector<vec4> change;  // per end of a station: which lines one changes to there, with an arrow up (straight on) and down (behind)
   inline static vec4 metropolitain, hublot[3], nogo, train;
@@ -36328,6 +36345,7 @@ struct MetroSigns {
     plate.clear();
     onto.clear();
     ended.clear();
+    rounds.clear();
     disc.clear();
     strip.clear();
     mosaic.clear();
@@ -36520,7 +36538,7 @@ struct MetroSigns {
     }
     for (auto &l : gMetro.line) {
       if (!l.trains) {
-        disc.push_back({}), onto.resize(onto.size() + 2), ended.resize(onto.size());
+        disc.push_back({}), onto.resize(onto.size() + 2), ended.resize(onto.size()), rounds.resize(onto.size());
         continue;
       }
       disc.push_back(A.add(128, 128, [&](Paint &p) { bullet(p, l, 64, 64, 62); }));
@@ -36541,6 +36559,21 @@ struct MetroSigns {
           p.text((std::string("Trains to ") + gMetro.stn[l.stop[l.end(1 - d)].station].print() + (gMetro.stn[l.stop[l.end(d)].station].island ? ": other side" : ": other platform")).c_str(), F_HELV, 34, 138, 56, 0x16357f, !strcmp(l.name, "4") || !strcmp(l.name, "14") ? 530 : 565, -1);  // room to spare on the beam over their doors: small letters come out a little wider than they measure
         }));
     }
+    rounds.resize(onto.size());
+    for (auto &l : gMetro.line)
+      for (int d = 0; d < 2 && l.trains; d++) {
+        const int j = l.end(d);
+        if (!l.loops(j)) continue;
+        const int n = (j + 1) % (int)l.stop.size();
+        rounds[(&l - gMetro.line.data()) * 2 + d] = A.add(720, 150, [&](Paint &p) {
+          p.all(0xf6f6f2);
+          p.fill(l.col, 0, 0, 720, 26);
+          letter(p, 70, 88, 46, 0x16357f, 0xf6f6f2);
+          bullet(p, l, 176, 88, 46);
+          p.text(gMetro.stn[l.stop[l.last(n)].station].print(), F_HELV, 50, 246, 108, 0x16357f, 455, -1);
+          p.text((std::string("round the loop, next stop ") + gMetro.stn[l.stop[n].station].print()).c_str(), F_HELV, 32, 246, 56, 0x16357f, 455, -1);
+        });
+      }
     for (auto &l : gMetro.line) strip.push_back(l.trains ? Fine.add(1000, 100, [&](Paint &p) { stops(p, l); }) : vec4{});
     out = A.add(420, 110, [](Paint &p) {
       p.all(0x16357f);
@@ -79177,7 +79210,7 @@ static void metroGuide() {
   was = r;
   if (t.stop >= 0 && !got) {
     if (said != t.stop + 100 && t.since < 1) {
-      const std::string c = gMetro.changes(l.stop[t.stop].station), end = over(t.stop) ? ". Terminus. All change" : "";
+      const std::string c = gMetro.changes(l.stop[t.stop].station), end = over(t.stop) ? ". Terminus. All change" : l.loops(t.stop) ? ". End of the line. Get out here, or stay on: the train goes round the loop to " + name(t.next) : "";
       gDash.hint(name(t.stop) + end + (c.empty() ? "" : ". Change here for " + c), c.empty() && end.empty() ? 5 : 7);
       said = t.stop + 100;
     }
@@ -79187,10 +79220,16 @@ static void metroGuide() {
   if (t.stop < 0 && over((t.next + (int)l.stop.size() - 1) % (int)l.stop.size())) return;  // see turnedOut
   said = t.next;
   const bool turns = t.stop >= 0 && !l.stop[t.stop].left;
+  if (turns && l.loops(t.stop)) {
+    const int m = std::max(1, (int)lround(l.leg[t.stop].t.back() / 60));
+    return gDash.hint("Line " + std::string(l.name) + " to " + name(l.last(t.next)) + ", round the loop. Next stop " + name(t.next) + " in " + std::to_string(m) + (m > 1 ? " minutes" : " minute"), 7);
+  }
   if (turns && over(t.stop)) return gDash.hint("Terminus. All change. Trains to " + name(l.last(t.next)) + " leave from the " + (gMetro.stn[l.stop[t.stop].station].island ? "other side of this platform" : "other platform"), 7);
+  const int by = NEW_YORK ? -1 : l.passes((t.next + (int)l.stop.size() - 1) % (int)l.stop.size());
   gDash.hint((l.wide() ? "RER " : "Line ") + std::string(l.name) + (turns ? ", end of the line. The train turns round for " : " to ") + name(l.last(t.next)) +
-                 (turns ? "" : ". Next stop " + name(t.next) + (gMetro.changes(l.stop[t.next].station).empty() ? "" : ", change for " + gMetro.changes(l.stop[t.next].station))),
-             7);
+                 (turns ? "" : ". Next stop " + name(t.next) + (gMetro.changes(l.stop[t.next].station).empty() ? "" : ", change for " + gMetro.changes(l.stop[t.next].station))) +
+                 (by < 0 ? "" : ". Only trains to " + name(l.last(by)) + " stop at " + name(by)),
+             by < 0 ? 7 : 9);
 }
 // On foot on a platform from where one can walk to another line: at which end.
 static void changeGuide() {

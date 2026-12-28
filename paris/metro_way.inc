@@ -76,10 +76,7 @@ static const std::vector<HallDoor> &hallDoors(int stn) {
 
 // ---- the pieces ----
 // The board over a platform: where its trains go, or that they end there.
-static vec4 whither(int stn, int dir) {
-  const MetroLine &l = gMetro.line[gMetro.stn[stn].line];
-  return (l.ends(stn, dir) ? MetroSigns::ended : MetroSigns::onto)[gMetro.stn[stn].line * 2 + dir];
-}
+static vec4 whither(int stn, int dir) { return MetroSigns::bound(stn, dir); }
 struct HallLook;
 struct HallShape;
 // The wall behind a platform as it is built: flat from cut to cut along the hall, and from corner to corner in height. What hangs on it bends at the very same places, or one of the two comes

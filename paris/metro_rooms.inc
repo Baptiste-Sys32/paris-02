@@ -357,7 +357,7 @@ struct RoomBuild : RoomPieces {
       } else
         for (auto &q : l) {
           Line a{r.arrow, {}, false, 0};
-          if (q.dir < 2) a.pic.push_back({(gMetro.line[q.line].ends(q.stn, q.dir) ? MetroSigns::ended : MetroSigns::onto)[q.line * 2 + q.dir], 4.8f});
+          if (q.dir < 2) a.pic.push_back({MetroSigns::bound(q.stn, q.dir), 4.8f});
           else a.pic.push_back({MetroSigns::onward[q.line * 3 + (r.arrow == 0 ? 0 : r.arrow == 1 ? 1 : 2)], 5.8f}), a.arrow = -2;
           v.push_back(a);
         }
