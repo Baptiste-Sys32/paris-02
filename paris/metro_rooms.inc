@@ -1798,8 +1798,8 @@ struct RoomBuild : RoomPieces {
         const float f = trains ? 1.f : -1.f;
         const auto rows = past(i, c, u * -f, trains);
         if (rows.empty()) continue;  // behind these gates everything is still shut (Concorde, the hall of line 12)
-        const float tall = rows.size() > 2 ? .19f : .26f;  // three rows still end below the ceiling and over the heads
-        board({c.x + (u.x * .05f + by.x) * f, h.y + H - std::max(.36f, .04f + rows.size() * tall * .56f), c.y + (u.y * .05f + by.y) * f}, u * f, rows, 3.4f, true, tall);
+        const float hem = look.row ? drop() : .10f, tall = std::min(rows.size() > 2 ? .19f : .26f, (H - hem - 1.85f) / (rows.size() * 1.12f));  // below what hangs from the ceiling, and still over the heads
+        board({c.x + (u.x * .05f + by.x) * f, h.y + H - std::max(.36f, hem + .02f + rows.size() * tall * .56f), c.y + (u.y * .05f + by.y) * f}, u * f, rows, 3.4f, true, tall);
       }
     }
     hung = 0;
