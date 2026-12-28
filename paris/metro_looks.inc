@@ -20,6 +20,7 @@ struct HallLook {
   char plate;            // e white letters on blue enamel, t a name set in tiles, m yellow letters on maroon in a cream box, w enamel in a white frame; s the second line on a band of brown, q with the
                          // part of a large station it lies in, r bars with ways on under the name; g ivory letters that shine out of black, j the same on teal, v white on green, k black on champagne, b gold letters on black in a lip of brass with bolts
                          // z a band of blue light; there what stands before a # is the part of the station
+                         // d capitals that dance up and down on black
                          // a letters of brass, each by itself on the wall
                          // o an old one: a small line in capitals above a much larger one
                          // in a name of tiles beam is the colour of those tiles if it is not 0
@@ -197,7 +198,9 @@ static const HallLook HALL_LOOK[] = {
     {"9", "Chaussee d'Antin - La Fayette", 'P', 'f', 0, 3.05f, 0, 0xdcdad2, 0, '-', 'e', 2.00f, .47f, 1.95f, "Chauss\303\251e d'Antin|La Fayette", 'm', 0xa8abae, 'm', 0x3f64a8, 3, 't', 0x9c4c2b, 'h', 0x8d9092, {"n s n D n b n s n D v n s n p n", "v n s n p n D n b s n D n s n p"}, 0, TILE_WHITE, "rpf"},
     {"9", "Richelieu - Drouot", 'B', 'b', 0, 0, 0x232c8c, 0, 0xe07029, '-', 't', 2.36f, .66f, 1.95f, "^RICHELIEU-DROUOT", 'l', 0xa0803a, 'm', 0xf07a1e, 4, 't', 0xe07029, 'a', 0xb8603a, {"s n p n s n Z n s n s n v p n s n s", "v n s n s n b n p n s n s n K s n s"}, 0, TILE_WHITE, "reR", 0, 0, nullptr, 9},
     {"9", "Grands Boulevards", 'I', 'i', .15f, 0, 0xcfccc2, 0xd8d5cc, 0, '-', 'e', 2.15f, .30f, 2.11f, nullptr, 'm', 0xe4e2d8, 'm', 0x4fae3c, 7, 't', 0x96b32c, 'a', 0x75882f, {"n A n K A n p n b A n K A n A n v K n A n s", "v n A n K A n A n b n p A n K A n A n K n A"}, 0, 0xeeece4, "rec1W"},
+    {"9", "Bonne Nouvelle", 'D', 'b', .1f, 0, 0, 0, 0x8a4527, '-', 'd', 2.36f, .54f, 1.97f, "BONNE NOUVELLE", 'l', 0x5a3f22, 'm', 0xb9bcc0, 4, 'b', 0x2f3133, 'p', 0x1b1b1d, {"s n p n s n Z n s n p n s n v s n p n s n", "v n s n p n s n s n Z n p n s n s n p n s"}, 0, TILE_WHITE, "r"},
     {"9", "Strasbourg - Saint-Denis", 'I', 'i', .35f, 0, 0xcfccc2, 0xdad8d0, 0x8a8d8e, 'c', 'e', 1.50f, .55f, 2.09f, "Strasbourg|Saint-Denis", 'm', 0xe4e2d8, 'a', 0xf0cf1a, 5, 'w', 0x9a9da0, 'a', 0xa98d3c, {"n D n s b n D n s n p v n D n s n D n s n", "v n s n D n s n D n b s n D n p n D v n s"}, 0, 0xeae8df, "recW"},
+    {"9", "Republique", 'D', 'b', 0, 0, 0, 0, 0x6d747c, '-', 'e', 1.95f, .40f, 1.97f, nullptr, 'm', 0x9a9c9e, 'm', 0xf0b81c, 4, 'b', 0x2f3133, 'a', 0xd8b23f, {"B n s n p n s n D n B n s n p v n s n D n", "n s n D n v s n B n s n p n s n D n B n s"}, 0, TILE_WHITE, "reT"},
     {"9", "Oberkampf", 'B', 'b', 0, 0, 0x16205a, 0, 0x6e3a28, '-', 't', 2.60f, .66f, 1.95f, "OBERKAMPF", 'l', 0xb98f35, 'm', 0xf07a1e, 4, 'b', 0x2f3133, 'r', 0xe8e8e2, {"s n s n E E n s n p n s n s n p n s n v s", "v n s n p n s n b n s n s n p n s n s n s n"}, 0, TILE_WHITE, "rp", 0, 0, nullptr, 5},
     {"9", "Saint-Ambroise", 'B', 'b', 0, 0, 0x1d2556, 0, 0xefede5, 'c', 't', 2.50f, .66f, 1.95f, "^STAMBROISE", 'l', 0xcf9d33, 'a', 0xee6f1e, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"s n p n s n Z n s n s n p n s n v s n s n p", "v n s n s n p n s n b n s n s n p n s n s n"}, 0, TILE_WHITE, "rh", 0, 0, nullptr, 8},
     {"9", "Voltaire", 'B', 'b', 0, 0, 0, 0, 0x6e3a28, '-', 'e', 1.65f, .48f, 1.95f, "Voltaire|L\303\251on Blum", 'l', 0xa98434, 'a', 0xf0d020, 5, 'w', 0x5a5c5e, 'a', 0xcdb02f, {"s n s n p n s n s n p n s n v s n s n p n s n", "s n p n Z B Z n s n p n s n s b n p n v s n s"}, 0, TILE_WHITE, "rep"},
@@ -527,6 +530,7 @@ struct LookArt {
       case 'k': return S(0xc9ae78, M_METAL, .3f, 0, .6f);
       case 'z': return S(0xb4b8ba, M_METAL, .3f, 0, .8f);
       case 'b': return S(0xb8925a, M_METAL, .3f, 0, .6f);
+      case 'd': return S(0x0c0c0e, M_PLAIN, .2f);
     }
     return S(0x101a52, M_PLAIN, .2f);
   }
@@ -574,6 +578,21 @@ struct LookArt {
     if (const size_t i = a.find('|'); i != a.npos) b = a.substr(i + 1), a = a.substr(0, i);
     if (k.plate == 'o') return p.all(0x141f66), p.text(a.c_str(), F_HELV, h * .30f, w * .5f, h * .80f, 0xefece4, w * .60f), p.text(b.c_str(), F_HELV, h * .60f, w * .5f, h * .36f, 0xefece4, w * .94f);
     if (k.plate == 'a') return p.text(a.c_str(), F_HELV, h * .98f, w * .5f + 2, h * .5f - 2, 0x3a2c12, w * .98f), p.text(a.c_str(), F_HELV, h * .98f, w * .5f, h * .5f, 0xe2b654, w * .98f);
+    if (k.plate == 'd') {  // every letter stands a little higher or lower than the last one, like tall letters on a hill
+      float s = h * .74f, all = 0, x = 0;
+      for (char c : a) all += printed(std::string(1, c).c_str(), F_COND, s);
+      const float fit = std::min(1.f, w * .84f / all);  // some room stays between them
+      s *= fit, all *= fit;
+      p.all(0x0c0c0e);
+      static const float up[] = {.02f, -.05f, .06f, -.02f, .05f, 0, -.05f, .05f, -.03f, .06f, -.05f, .03f, -.02f, .05f};
+      const float gap = (w * .93f - all) / std::max<size_t>(1, a.size() - 1);
+      x = w * .035f;
+      for (size_t i = 0; i < a.size(); i++) {
+        const std::string c(1, a[i]);
+        p.text(c.c_str(), F_COND, s, x, h * (.5f + up[i % 14]), 0xf4f2ea, 1e9f, -1), x += printed(c.c_str(), F_COND, s) + gap;
+      }
+      return;
+    }
     if (k.plate == 't') {  // square tiles of 15 cm with letters of ivory on them, in a moulding of white clay
       const float e = w * .105f / 2.9f, c = (w - 2 * e) / 18;
       p.all(0xe9e5d8), p.frame(0xb9b4a6, 2, 3), p.fill(k.beam ? k.beam : 0x15264f, e, e, w - 2 * e, h - 2 * e);

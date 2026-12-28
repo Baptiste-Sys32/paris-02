@@ -283,6 +283,10 @@ static const HallRib HALL_RIB[] = {
     {"11", "Jourdain", 26, 1.30f, 0, 3.80f},
     {"9", "Nation", -14, 4.6f, 0, 3.74f, true},
     {"9", "Nation", 9, 5.4f, 0, 3.70f, true},
+    {"9", "Republique", -44, 1.6f, .55f, 0},
+    {"9", "Republique", -36.5f, 1.1f, .45f, 0},
+    {"9", "Republique", 38, 1.1f, .45f, 0},
+    {"9", "Republique", 45, 1.6f, .55f, 0},
 };
 
 // ---- the hall that is a ship of copper: straps with rivets on its sheets, round windows with a small scene behind each, a light along the foot of the walls, and wheels that hang out of a slit in its crown ----
@@ -377,6 +381,8 @@ static const HallMid HALL_MID[] = {
     {"11", "Telegraphe", 11, 2, {-.95f, .95f}, .62f, -.62f, 1.78f, .62f, true},
     {"9", "Grands Boulevards", 7, 1, {0, 0}, .48f, -.62f, 1.44f, .48f, true, 0, 4},
     {"9", "Strasbourg - Saint-Denis", 9, 1, {0, 0}, 1.05f, .12f, 1.32f, .60f, true, 'b', 2, true},
+    {"9", "Bonne Nouvelle", 7, 1, {0, 0}, .46f, -.62f, 1.34f, .46f, true, 0, 2},
+    {"9", "Republique", 13, 2, {-1.05f, 1.05f}, .36f, .12f, 1.18f, .36f, true, 'o'},
 };
 void HallDress::divide(bool fine) {
   static constexpr float T = .09f;  // half as thick as that: trains pass close by on either side
