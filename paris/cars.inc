@@ -23,6 +23,7 @@ struct CarShape {
   std::vector<Rib> rib;
   std::vector<int> fold;  // points of the ribs at which the skin has an edge
   std::vector<int> foldFar;  // which of them the far version holds; empty: all
+  std::vector<int> spare;        // lines along the car which only the near version has to hold, for sides made of many of them
   struct Arch {
     float r, y, out, wide;  // of the wheel opening: radius, height of its middle, how far its lip stands out and over what width
   } arch[2];
@@ -237,11 +238,13 @@ struct CarShape {
     float floor, firewall;      // height of the carpet, x of the wall behind the pedals
     Line dash;                  // {x, y}: section of the dashboard from the windscreen down to the knees
     int brow;                   // the point of it that rises over the instruments
+    bool plain = false;         // an electric car of today: it does not rise, a pale band and a slot for the air run across it, a wide console stands between the seats
     float belt;                 // the lining is plastic below this height at the pillars, cloth above
     vec3 rear;                  // the hip of who sits on the bench
+    float bench = 0;            // half its width; 0: from wall to wall. For cars whose sides lean in over its back
     float shelf, shelfX0, shelfX1;  // parcel shelf: height, from, to
     float wall = 0;             // x of a wall behind the seats: vans. None if it is 0
-    int spokes = 3;             // of the steering wheel: 2, 3 or 4
+    int spokes = 3;             // of the steering wheel: 2, 3 or 4; 5: flat below, a pad in the middle and a silver V under it
     vec4 screen{0, 0, 0, 0};    // {x, height of its middle, half its width, half its height}: a big display that stands before the dashboard
     float screenZ = 0;
     bool dials = true, radio = true, vents = true;
@@ -602,7 +605,7 @@ struct CarKit {
     for (size_t i = X.size() - 1; i-- > 0;) U.push_back(lerp(L, ue, X[i]));
     const std::vector<int> &hold = c.foldFar.empty() ? c.fold : c.foldFar;
     for (int k = 0; k <= (int)tp; k++)
-      if (!far || !k || k == (int)tp || std::find(hold.begin(), hold.end(), k) != hold.end()) V.push_back((float)k);
+      if ((!far && (tol < .01f || std::find(c.spare.begin(), c.spare.end(), k) == c.spare.end())) || !k || k == (int)tp || std::find(hold.begin(), hold.end(), k) != hold.end()) V.push_back((float)k);
     V = knots(V, 9, [&](float v, int k) { return side(L * (k + .5f) / 9, v); });
     const std::vector<float> H = knots({0, 1}, 8, [&](float h, int k) { return k ? wall(lerp(ua, deck() ? ub : L, (k - 1) / 6.f), h) : front(0, h); });
     std::vector<float> W, Wr, Us, Ur, Uh, Ud;
@@ -840,6 +843,12 @@ struct CarKit {
       }
       if (hi.x < k.lo.x - EPS || lo.x > k.hi.x + EPS || hi.y < k.lo.y - EPS || lo.y > k.hi.y + EPS || dot(nn, k.v.d) < .16f * q.n || !(q.sheet & sheets)) {
         out.push_back(q);
+        // the middle of a tailgate that is drawn from the side: seen along its face, but it goes with the rest
+        if (c_.what == CarShape::GATE && c_.from == CarShape::SIDE && q.sheet & (TUB | UPPER) && fabsf(dot(nn, k.v.d)) < .16f * q.n) {
+          bool all = true;
+          for (int i = 0; i < q.n; i++) all &= within(k.p, flat(k.v, q.p[i]));
+          if (all) take(out.back(), id);
+        }
         continue;
       }
       st.clear();
@@ -1396,7 +1405,7 @@ struct CarKit {
     MB b(&m);
     b.st = black;
     for (auto &k : blade)
-      if (k.c->what == CarShape::ARCH) {
+      if (k.c->what == CarShape::ARCH && k.c->far >= lod && k.c->first <= lod) {
         vec2 mid{0, 0};
         std::vector<vec2> q = k.p;
         for (auto &p : q) p.y = std::max(p.y, c.rib[0].p[0].x + .02f), mid = mid + p * (1.f / q.size());
@@ -1543,7 +1552,7 @@ struct CarKit {
       const vec2 b = e ? c.badgeR : c.badgeF;
       const float y = b.x;
       if (y <= 0) continue;
-      Pen k(&o.part[e ? VP_TRUNK : VP_BUMP_F]);
+      Pen k(&o.part[e ? VP_TRUNK : y > c.bonnet[0].y + .015f ? VP_HOOD : VP_BUMP_F]);
       k.m.X = place(e ? CarShape::BACK : CarShape::FRONT, 0, y, b.y);
       k.hy = 0;
       k.m.st = chrome;
@@ -1736,11 +1745,11 @@ struct CarKit {
     for (auto &q : in.skin) {
       vec3 m{0, 0, 0};
       for (int i = 0; i < 3; i++) m += q.p[i] / 3;
-      if (q.sheet & (HOOD | COWL | DECK | SHELF) || m.x > C.firewall + .12f || (q.sheet == TUB && m.y < C.floor - .06f) || (C.wall != 0 && m.x < C.wall - .1f) || (c.engine == CarShape::BEHIND && m.x < s.seat.x - .62f) || (deck() && q.sheet == TUB && m.x < (C.rear.y > 0 ? C.rear.x - .55f : s.seat.x - .55f))) continue;  // nobody sees the inside of a boot or behind the wall of a van
+      if (q.sheet & (HOOD | COWL | DECK | SHELF) || m.x > C.firewall + .12f || (q.sheet == TUB && m.y < C.floor - .06f) || (C.wall != 0 && m.x < C.wall - .1f) || (c.engine == CarShape::BEHIND && m.x < s.seat.x - .62f) || (deck() && q.sheet == TUB && m.x < (C.rear.y > 0 ? C.rear.x - (C.bench > 0 ? 1.15f : .55f) : s.seat.x - .55f))) continue;  // nobody sees the inside of a boot or behind the wall of a van
       t.push_back(q);
     }
     for (auto &k : c.cut)
-      if (k.what == CarShape::DOOR_F || k.what == CarShape::DOOR_R || k.what == CarShape::GATE || k.what == CarShape::PANE || k.what == CarShape::SCREEN || (k.what == CarShape::LAMP && !k.first) || k.what == CarShape::ARCH) in.slice(k, t);
+      if (k.what == CarShape::DOOR_F || k.what == CarShape::DOOR_R || k.what == CarShape::GATE || k.what == CarShape::PANE || k.what == CarShape::SCREEN || ((k.what == CarShape::LAMP || k.what == CarShape::ARCH) && !k.first)) in.slice(k, t);
     for (int side = 1; side >= -1; side -= 2) {
       auto M = [&](vec3 p) { return vec3{p.x, p.y, p.z * side}; };
       for (auto &q : t) {
@@ -1786,7 +1795,7 @@ struct CarKit {
     const int nd = (int)C.dash.size();
     auto dash = [&](float a, float v) {  // a: -1 to 1 across
       const vec2 q = curve(C.dash, clampf(v, 0, nd - 1.f));
-      const float zw = room(std::min(q.x, C.firewall - .02f), std::max(q.y, .45f)), z = a * zw, e = (z - zs) / br, up = fabsf(e) < 1 ? powf(1 - e * e, .7f) : 0, rise = std::max(0.f, 1 - fabsf(v - C.brow) / 1.6f), over = std::max(0.f, 1 - fabsf(v - C.brow) / .9f);
+      const float zw = room(std::min(q.x, C.firewall - .02f), std::max(q.y, .45f)), z = a * zw, e = (z - zs) / br, up = !C.plain && fabsf(e) < 1 ? powf(1 - e * e, .7f) : 0, rise = std::max(0.f, 1 - fabsf(v - C.brow) / 1.6f), over = std::max(0.f, 1 - fabsf(v - C.brow) / .9f);
       return vec3{q.x + .05f * a * a * smooth(C.brow - 1.f, C.brow + 1.f, v) - .080f * up * over, q.y + .058f * up * rise, z};
     };
     Cuts A;
@@ -1888,10 +1897,20 @@ struct CarKit {
       });
     };
     const float zr = room(C.dash[C.brow].x, .80f) - .015f;
-    if (C.strip.col.x > 0)
+    if (C.plain) {
+      auto over = [&](float v0, float v1, float up, Finish f) {
+        m.st = f;
+        k.grid(lin(-zr, zr, 22), {v0, (v0 + v1) * .5f, v1}, [&](float z, float v) {
+          const vec3 p = front(z, v), q = front(z, v + .1f), r = front(z + .02f, v), n = norm(cross(q - p, r - p));
+          return p + (n.x < 0 ? n : -n) * up;
+        });
+      };
+      over(vb - .85f, vb - .05f, .003f, C.strip);
+      over(vb + .02f, vb + .34f, .002f, S(0x050607, M_PLAIN, .6f));
+    } else if (C.strip.col.x > 0)
       for (float q : {-1.f, 1.f}) along(q > 0 ? .155f : -zr, q > 0 ? zr : zs - br - .005f, vb + .62f, vb + 1.0f, .003f, C.strip);
     for (float v : {vb + 1.15f, vb + 2.6f}) along(.165f, zr - .05f, v, v + .05f, .0015f, dkp);
-    along(.33f, .41f, vb + 1.25f, vb + 1.55f, .008f, dkp);
+    if (!C.plain) along(.33f, .41f, vb + 1.25f, vb + 1.55f, .008f, dkp);
     // ---- floor, tunnel, lever, pedals
     const float xr = C.rear.x - .20f;
     m.st = C.carpet;
@@ -1907,6 +1926,23 @@ struct CarKit {
     m.st = C.dashLow;
     m.roundBox({C.helm.x + .02f, C.floor + .145f, 0}, {.24f, .045f, .085f}, .03f);
     m.roundBox({s.seat.x - .02f, C.floor + .15f, 0}, {.17f, .040f, .060f}, .03f);
+    if (C.plain) {  // the console: a slope with a place for two telephones below the display, a lid with a bright edge, an arm rest
+      const float x0 = s.seat.x - .30f, x1 = C.helm.x - .10f, x2 = C.dash[C.brow + 1].x + .02f, y0 = C.floor + .275f, y1 = C.dash.back().y + .02f;
+      m.st = C.dashF;
+      m.roundBox({(x0 + s.seat.x + .14f) * .5f, (C.floor + y0) * .5f + .012f, 0}, {(s.seat.x + .14f - x0) * .5f, (y0 - C.floor) * .5f + .012f, .115f}, .03f);
+      m.bbox({s.seat.x + .10f, C.floor, -.108f}, {x1, y0, .108f});
+      const vec3 up = norm(vec3{-(y1 - y0), x2 - x1, 0});
+      m.quad({x1, y0, .118f}, {x2, y1, .118f}, {x2, y1, -.118f}, {x1, y0, -.118f});
+      for (float q : {-1.f, 1.f}) q > 0 ? m.quad({x1, C.floor, .118f}, {x2, C.floor, .118f}, {x2, y1, .118f}, {x1, y0, .118f}) : m.quad({x2, C.floor, -.118f}, {x1, C.floor, -.118f}, {x1, y0, -.118f}, {x2, y1, -.118f});
+      m.st = S(0x2e3033, M_CLOTH, .95f);
+      const vec3 a = vec3{x1, y0, 0} + up * .003f, b = vec3{x2, y1, 0} + up * .003f;
+      for (float q : {-1.f, 1.f}) {
+        const vec3 z0{0, 0, q > 0 ? .008f : -.098f}, z1{0, 0, q > 0 ? .098f : -.008f}, p0 = lerp(a, b, .12f), p1 = lerp(a, b, .90f);
+        m.quad(p0 + z1, p1 + z1, p1 + z0, p0 + z0);
+      }
+      m.st = silver;
+      m.bbox({x1 - .150f, y0, -.095f}, {x1 - .144f, y0 + .003f, .095f});
+    }
     if (C.lever != CarShape::Cabin::NO_LEVER) {
       const vec3 g{C.helm.x - .04f, C.floor + .19f, 0};
       const bool stick = C.lever == CarShape::Cabin::STICK;
@@ -1943,7 +1979,7 @@ struct CarKit {
       m.bbox({h.x - .058f, h.y + .015f, q * .078f - .011f}, {h.x - .022f, h.y + .022f, q * .078f + .011f});
     }
     if (C.rear.y > 0) {
-      const float w = room(C.rear.x, C.rear.y + .2f) - .03f;
+      const float w = C.bench > 0 ? C.bench : room(C.rear.x, C.rear.y + .2f) - .03f;
       for (float q : {-1.f, 1.f}) chair(o.body, {C.rear.x, C.rear.y, q * w * .5f}, w * .5f, .36f, C.seat, C.seatMid, true, .47f, .55f);
       m.st = S(0x1a1b1d, M_CLOTH, .95f);
       m.bbox({C.rear.x - .10f, C.floor, -w}, {C.rear.x + .32f, C.rear.y - .24f, w});
@@ -1951,7 +1987,8 @@ struct CarKit {
     if (C.shelf > 0) {
       m.st = S(0x25272a, M_CLOTH, .95f);
       k.grid(lin(-1, 1, 6), {C.shelfX0, C.shelfX1}, [&](float a, float x) { return vec3{x, C.shelf, a * (room(x, C.shelf) + .01f)}; });
-      if (deck()) m.bbox({C.shelfX0 - .02f, C.floor, -room(C.shelfX0, .7f)}, {C.shelfX0, C.shelf, room(C.shelfX0, .7f)});  // the wall to the boot
+      const float wb = std::min(room(C.shelfX0, .7f), C.bench > 0 ? room(C.shelfX0, C.shelf) + .02f : 9.f);
+      if (deck()) m.bbox({C.shelfX0 - .02f, C.floor, -wb}, {C.shelfX0, C.shelf, wb});  // the wall to the boot
       else m.bbox({C.shelfX0 + .04f, C.floor + .12f, -.60f}, {C.shelfX1, C.floor + .14f, .60f});
     }
     if (C.wall != 0) {  // vans: a wall behind the seats, with a door in it
@@ -1994,6 +2031,7 @@ struct CarKit {
         const vec3 q{x + (e ? -.02f : .16f), C.floor + .16f, (room(x + .1f, C.floor + .16f) - .022f) * w};
         d.m.st = dkp;
         d.m.cyl(q, q - vec3{0, 0, w * .012f}, .078f, .070f, 18);
+        if (C.plain) continue;  // no winder
         const vec3 r{x + .02f, y - .085f, (room(x, y - .085f) - .02f) * w};
         d.m.cyl(r, r - vec3{0, 0, w * .02f}, .020f, .016f, 10);
         d.bar(r - vec3{0, 0, w * .022f}, r + vec3{-.075f, .015f, -w * .026f}, .010f, .005f, {0, 0, 1});
@@ -2001,7 +2039,7 @@ struct CarKit {
       }
     // ---- under the bonnet and in the boot, seen when a lid has gone
     CarBuild old(VK_COMPACT, 0, CarBuild::defOf(VK_COMPACT), o);
-    const float y0 = c.rib[0].p[0].x + .10f, x0 = C.firewall + .06f, x1 = c.corner - .02f, yt = C.dash[0].y - .14f, xt = c.plan.back().x + .16f;
+    const float y0 = c.rib[0].p[0].x + .10f, x0 = C.firewall + .06f, x1 = c.corner - .02f, yt = C.plain ? std::min(C.dash[0].y - .14f, c.bonnet[0].y - .03f) : C.dash[0].y - .14f, xt = c.plan.back().x + (C.plain ? .27f : .16f);  // plain: a low nose and a tail drawn in below its edge, the boxes end under them
     c.engine == CarShape::AHEAD ? old.engineBay(x0, x1, .50f, y0, yt, c.cylinders, 0x2a2c2e) : old.boot(x0, x1, .48f, y0, yt);
     const float yr = deck() ? c.deck.back().y - .10f : c.crest.back().y - .3f;
     if (c.engine == CarShape::BEHIND) old.engineBay(xt, xt + .75f, .50f, y0, yr, c.cylinders, 0x2a2c2e);
@@ -2011,6 +2049,39 @@ struct CarKit {
   static void helm(Mesh &o, int spokes = 3) {
     Pen k(&o);
     MB &m = k.m;
+    if (spokes == 5) {
+      auto ring = [](float a) {  // round above, flat below
+        const float c = cosf(a), s = sinf(a), n = s < 0 ? 2.9f : 2.f, q = powf(powf(fabsf(c), n) + powf(fabsf(s), n), -1 / n);
+        return vec3{0, s * q * (s < 0 ? .90f : 1.f), c * q};
+      };
+      m.st = S(0x1b1c1e, M_PLAIN, .5f);
+      k.hy = 0;
+      k.grid(lin(0, TAU, 36), lin(0, TAU, 8), [&](float a, float t) {
+        const vec3 e = ring(a);
+        return e * (1 + cosf(t) * .085f) + vec3{sinf(t) * .095f, 0, 0};
+      });
+      m.st = S(0x222427, M_PLAIN, .55f);
+      auto pad = [&](float a, float v) {  // wider above
+        const float c = cosf(a), s = sinf(a), q = powf(powf(fabsf(c), 4.f) + powf(fabsf(s), 4.f), -.25f), g = v < 1.5f ? 1.f : v < 2.5f ? .86f : 0;
+        return vec3{v < .5f ? .16f : v < 1.5f ? 0 : -.05f, s * q * .30f * g - .01f, c * q * (.33f + .07f * s) * g};
+      };
+      k.grid(lin(0, TAU, 28), {0, 1, 2, 3}, pad);
+      for (float w : {-1.f, 1.f}) {  // two arms with a silver edge, dark keys and a roller
+        auto P = [&](float z, float y, float x) { return vec3{x, y, z * w}; };
+        auto quad = [&](vec3 a, vec3 b, vec3 c_, vec3 d) { w > 0 ? m.quad(d, c_, b, a) : m.quad(a, b, c_, d); };
+        m.st = S(0x9da2a7, M_METAL, .35f, 0, .7f);
+        quad(P(.34f, .15f, -.005f), P(.96f, .11f, -.005f), P(.95f, -.10f, -.005f), P(.34f, -.08f, -.005f));
+        m.st = S(0x101113, M_PLAIN, .3f);
+        quad(P(.34f, .125f, -.012f), P(.95f, .085f, -.012f), P(.94f, -.10f, -.012f), P(.34f, -.08f, -.012f));
+        m.st = S(0x55595d, M_METAL, .4f, 0, .5f);
+        m.cyl(P(.60f, .02f, -.04f), P(.60f, .02f, .02f), .055f, .055f, 10);
+        m.st = S(0xb4b9be, M_METAL, .3f, 0, .8f);
+        quad(P(.255f, -.26f, -.020f), P(.325f, -.26f, -.020f), P(.185f, -.86f, .0f), P(.125f, -.86f, .0f));
+      }
+      m.st = S(0x17181a, M_PLAIN, .5f);
+      m.quad({0, -.86f, .13f}, {0, -.86f, -.13f}, {-.01f, -.25f, -.26f}, {-.01f, -.25f, .26f});
+      return;
+    }
     m.st = S(0x131415, M_PLAIN, .5f);
     k.hy = 0;
     k.grid(lin(0, TAU, 32), lin(0, TAU, 8), [&](float a, float t) {
