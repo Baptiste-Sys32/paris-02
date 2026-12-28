@@ -108,18 +108,18 @@ static CarShape saxoShape() {
   const vec3 cf{-.7071f, 0, .7071f}, cb{.7071f, 0, .7071f};
   const vec3 b0{q.x(100), .624f, .482f}, b1{q.x(203), .642f, .615f};
   for (vec3 b : {b0, b1}) c.cut.push_back({C::LAMP, C::CORNER_F, C::oval(b, .052f, .046f, 0, cf), 0, clear, {}, S(0xe2e8ea, M_METAL, .16f, 0, .45f), 1, 0, TUB, 1});
-  c.bulb.push_back({b0, {.080f, .055f}, .055f, 0});
+  c.bulb.push_back({b0, {.096f, .060f}, .055f, 0});
   c.bulb.push_back({b1, {.052f, .052f}, .045f, 1});
   // ---- the tail ----
   c.cut.push_back({C::LAYER, C::CORNER_B, with(topR, q.corner({{3706, 460, -100, 0}, {3706, 460, 0, -1}, {3697, 460, 198, -1}, {3674, 460, 356, -1}, {3642, 460, 474, -1}, {3606, 460, 567, -1}, {3552, 460, 650, -1}, {3494, 460, 716, -1}, {3428, 461, 752, -1}, {3360, 463, 764, -1}, {3294, 465, 766, 0}})), .004f, strip, {}, {}, 2, 0, TUB});
-  c.cut.push_back({C::LAYER, C::BACK, q.front({{-50, 914, 0}, {240, 910, 30}, {302, 868, 0}, {296, 730, 14}, {-50, 726, 0}}), -.020f, paint, {}, {}, 0, 0, TUB});  // the hollow of the plate
+  c.cut.push_back({C::LAYER, C::BACK, q.front({{-50, 914, 0}, {240, 910, 30}, {302, 868, 0}, {296, 730, 14}, {-50, 726, 0}}), -.013f, paint, {}, {}, 0, 0, TUB});  // the hollow of the plate
   c.cut.push_back({C::LAYER, C::BACK, q.front({{-20, 906, 0}, {0, 906, 0}, {17, 898, -1}, {24, 881, -1}, {17, 864, -1}, {0, 857, 0}, {-20, 857, 0}}), .006f, S(0x9a9ea2, M_METAL, .30f, 0, .7f), {}, {}, 0, 0, TUB});  // its lock
   c.cut.push_back({C::LAMP, C::CORNER_B, q.corner({{3437, 770, 735, 6}, {3449, 778, 713, -1}, {3488, 782, 641, -1}, {3532, 779, 559, -1}, {3561, 766, 505, -1}, {3584, 746, 464, -1}, {3596, 710, 443, -1}, {3600, 638, 439, 6}, {3517, 632, 596, -1}, {3434, 636, 750, 6}}), .045f, red, S(0xe43c3c, M_METAL, .30f, 0, .30f), S(0x8e0d14, M_PLAIN, .12f), 2, 0, TUB});
   c.cut.push_back({C::LAMP, C::CORNER_B, q.corner({{3445, 768, 722, 8}, {3480, 774, 655, -1}, {3524, 773, 577, -1}, {3556, 761, 510, -1}, {3580, 736, 470, -1}, {3586, 716, 460, 8}, {3515, 708, 596, -1}, {3443, 710, 727, 8}}), .040f, clear, S(0xc9ced2, M_METAL, .30f, 0, .6f), S(0xc4cacd, M_METAL, .14f, 0, .4f), 1, 0, TUB});
   c.grille.push_back({C::CORNER_B, q.corner({{3440, 700, 742, 0}, {3515, 697, 598, 0}, {3594, 706, 446, 0}, {3596, 644, 444, 0}, {3517, 639, 596, 0}, {3440, 643, 742, 0}}), C::Grille::SLATS, .0135f, .0024f, -.006f, S(0x7a0a12, M_PLAIN, .3f)});
   c.grille.push_back({C::CORNER_B, q.corner({{3448, 764, 718, 0}, {3524, 768, 577, 0}, {3560, 754, 504, 0}, {3582, 722, 464, 0}, {3515, 713, 596, 0}, {3448, 715, 718, 0}}), C::Grille::POSTS, .0065f, .0016f, -.006f, S(0xa8aeb2, M_PLAIN, .3f)});
   // in no version of the skin (far -1): the lining leaves out what lies under it, for it would come through the step over the bumper
-  c.cut.push_back({C::LAMP, C::BACK, q.front({{-50, 540, 0}, {900, 540, 0}, {900, 860, 0}, {-50, 860, 0}}), 0, {}, {}, {}, -1, 0, TUB});
+  c.cut.push_back({C::LAMP, C::BACK, q.front({{-50, 540, 0}, {900, 540, 0}, {900, 642, 0}, {-50, 642, 0}}), 0, {}, {}, {}, -1, 0, TUB});
   c.tailAt = {q.x(3500), .70f, .62f};
   c.cut.push_back({C::LAYER, C::BACK, C::oval({0, .385f, .345f}, .046f, .028f, .5f, {0, 0, 1}, 10), -.030f, black, {}, {}, 0, 1, TUB});  // the towing eye
   // ---- the sides ----
@@ -142,10 +142,10 @@ static CarShape saxoShape() {
   c.plateF = {.452f, .012f}, c.plateR = {.786f, .002f}, c.plateOnR = VP_TRUNK;
   c.badgeF = {.622f, .012f}, c.badgeR = {0, 0}, c.badge = {.050f, .034f};
   c.aerial = {q.x(1700), .42f, 0};
-  c.wiper = {{C::FRONT, {.09f, .966f}, {.06f, .992f}, {.56f, .980f}}, {C::FRONT, {-.46f, .955f}, {-.52f, .980f}, {-.02f, .996f}}, {C::BACK, {.004f, .996f}, {.01f, 1.022f}, {.44f, 1.034f}}};
+  c.wiper = {{C::FRONT, {.09f, .966f}, {.06f, .992f}, {.56f, .980f}}, {C::FRONT, {-.46f, .955f}, {-.52f, .980f}, {-.02f, .996f}}, {C::BACK, {-.110f, .998f}, {-.02f, 1.030f}, {.40f, 1.034f}}};
   c.stud = {{{q.x(865), .004f, .219f}, {.012f, .006f, .009f}, S(0x101112, M_PLAIN, .5f), C::BONNET}};
   C::Rim seven;  // a silver cap of seven broad arms with round notches between them, and one of five petals
-  seven.kind = C::Rim::HOLES, seven.n = 7, seven.in = .125f, seven.out = .150f, seven.at = .850f, seven.egg = .35f, seven.dome = .12f, seven.rim = .640f, seven.f = S(0xa2a7ac, M_METAL, .38f, 0, .50f), seven.cap = S(0x8e9398, M_METAL, .3f, 0, .5f), seven.capR = .12f;
+  seven.kind = C::Rim::HOLES, seven.n = 7, seven.in = .175f, seven.out = .165f, seven.at = .800f, seven.egg = .45f, seven.dome = .12f, seven.rim = .640f, seven.f = S(0xa2a7ac, M_METAL, .38f, 0, .50f), seven.cap = S(0x8e9398, M_METAL, .3f, 0, .5f), seven.capR = .12f;
   C::Rim five = seven;
   five.n = 5, five.in = .070f, five.out = .220f, five.at = .870f, five.egg = -.2f, five.square = 3, five.nuts = 0, five.capR = .20f;
   c.rims = {seven, seven, five};
