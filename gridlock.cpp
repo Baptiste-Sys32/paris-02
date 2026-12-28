@@ -3006,6 +3006,8 @@ struct Renderer {
   void anew() {
     scale = 1;
     lite = false;
+    patience = SOON, tried = LONG;
+    good = 1, was = 0;
     gpuMs = 0;
     calm = 0;
     for (bool &q : tqOn) q = false;
@@ -3942,13 +3944,24 @@ struct Renderer {
       false;  // the last resort for slow graphics: coarser meshes sooner, no mirrored scene, no beams of light, no reflections of the screen on dry ground
   int over = 0;       // pictures in a row that took far too long: then the size goes down in one step, for small ones would take many seconds
   bool held = false;  // the benchmark wants to see what a level costs as it is
+  // After a slow spell (somebody else was at work on this computer, and a chip that shares its power with the processor then runs at less than half its speed) the
+  // picture has to find its way back to the size it had, but what does not depend on the size takes so much of the time that it never gets fast enough for that by
+  // itself. So where there is a little room it tries the next better one; if that proves too dear within half a minute, it waits twice as long before the next
+  // try. Without such a spell the size is left alone: a picture that turns sharper and softer again every few seconds is worse than a small one.
+  static const int SOON = 60, LATE = 1800, LONG = 450;  // in fours of pictures, see clockStart: four seconds, two minutes, half a minute
+  int patience = SOON, tried = LONG;                   // tried: how long ago the last try was
+  float good = 1, was = 0;                             // the last size that held, and the one to get back to after a slow spell, or 0
   void pace() {
+    if (tried < LONG) tried++;
     if (dozing) calm = 0;
     const float budget = std::min(30.f, this->budget * gfx.slack());
     over = gpuMs > budget * 1.6f ? over + 1 : 0;
     if ((++calm < 12 && over < 7) || held) return;
     float s = scale;
+    if (gpuMs <= budget && calm > SOON && !was) good = scale;
+    if (over > 6) was = std::max(good, scale), patience = SOON, tried = LONG;
     if (gpuMs > budget) {
+      if (tried < LONG) patience = std::min(LATE, patience * 2), tried = LONG;
       const float narrow = gfx.least(W / scale), least = lite && gpuMs > 28 ? narrow * .73f : narrow;  // smaller still only where it would otherwise fall below thirty pictures a second
       if (scale > least)
         s = std::max(least, scale * (over > 6 ? clampf(sqrtf(budget / gpuMs) * 1.05f, .5f, .88f) : .88f));
@@ -3959,7 +3972,13 @@ struct Renderer {
     }
     const float fair = gfx.least(W / scale);
     if (scale < fair && gpuMs < 20 && calm > 45) s = std::min(fair, scale / .88f);
-    else if (gpuMs < budget * .62f && calm > 60) {
+    else if (const bool room = gpuMs < budget * .86f && calm > patience; lite && room && calm > patience * 4) {  // seldom: one sees the reflections come and go
+      lite = false;
+      calm = tried = 0;
+    } else if (room && !lite && scale < was) {
+      s = std::min(was, scale / .88f);
+      tried = 0;
+    } else if (gpuMs < budget * .62f && calm > 60) {
       if (scale < 1)
         s = std::min(1.f, scale / .88f);
       else if (lite && gpuMs < budget * .3f) {
@@ -3972,6 +3991,7 @@ struct Renderer {
       scale = s;
       calm = over = 0;
     }
+    if (scale >= was) was = 0;
   }
 
   void render(const View &v, vec3 focus, GLuint outFb, int outW, int outH) {
