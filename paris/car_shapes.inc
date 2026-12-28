@@ -77,6 +77,7 @@ static CarShape clioShape() {
   c.cut.push_back({C::LAYER, C::BACK, C::front({{-.05f, .912f, 0}, {.20f, .910f, -1}, {.380f, .908f, -1}, {.580f, .904f, 0}, {.577f, .971f, -1}, {.559f, 1.082f, -1}, {.539f, 1.161f, -1}, {.518f, 1.230f, -1}, {.50f, 1.28f, 0}, {.47f, 1.5f, 0}, {-.05f, 1.5f, 0}}), 0, band, {}, {}, 2, 0, UPPER});
   c.cut.push_back({C::SCREEN, C::BACK, C::front({{-.05f, .960f, 0}, {.36f, .957f, -1}, {.512f, .955f, .04f}, {.507f, 1.067f, -1}, {.481f, 1.161f, -1}, {.449f, 1.241f, -1}, {.415f, 1.288f, .04f}, {.277f, 1.300f, -1}, {.10f, 1.306f, -1}, {-.05f, 1.306f, 0}}), 0, {}, {}, {}, 1, 0, UPPER});
   c.cut.push_back({C::LAYER, C::BACK, C::front({{-.05f, 1.309f, 0}, {.200f, 1.309f, -1}, {.349f, 1.299f, -1}, {.448f, 1.283f, -1}, {.524f, 1.250f, 0}, {.53f, 1.5f, 0}, {-.05f, 1.5f, 0}}), 0, strip, {}, {}, 1, 0, UPPER});
+  c.cut.push_back({C::LAYER, C::BACK, C::front({{-.05f, 1.312f, 0}, {.150f, 1.312f, 0}, {.150f, 1.5f, 0}, {-.05f, 1.5f, 0}}), 0, S(0xa01218, M_PLAIN, .12f), {}, {}, 1, 0, UPPER, 1});  // the lamp in the spoiler, which only the near version has
   c.lip.push_back({C::BACK, {{0, 1.306f}, {.200f, 1.307f}, {.349f, 1.297f}, {.448f, 1.281f}, {.522f, 1.250f}}, .030f, .032f, strip, S(0xa01218, M_PLAIN, .12f), .150f, C::GATE});
   // ---- the nose ----
   c.cut.push_back({C::LAYER, C::CORNER_F, {{1.560f, .60f, .79f, 0}, {1.607f, .438f, .757f, -1}, {1.640f, .381f, .732f, -1}, {1.675f, .322f, .684f, -1}, {1.702f, .293f, .631f, -1}, {1.742f, .284f, .534f, -1}, {1.792f, .281f, .348f, -1}, {1.82f, .278f, .08f, -1}, {1.83f, .278f, -.1f, 0}, {1.90f, .55f, -.1f, 0}, {1.66f, .55f, .72f, 0}}, -.005f, paint, {}, {}, 0, 0, TUB});
@@ -105,7 +106,10 @@ static CarShape clioShape() {
         if (const float z = in(y - .01f) + .008f + i * .043f + (r & 1) * .021f; z < .42f) c.bar.push_back({C::FRONT, {z, y}, {z - .002f, y - .0205f}, .0048f, -.0145f, g});
     }
   }
-  c.cut.push_back({C::LAMP, C::CORNER_F, {{1.425f, .90f, .700f, 0}, {1.441f, .822f, .692f, 0}, {1.452f, .780f, .722f, -1}, {1.467f, .740f, .745f, -1}, {1.484f, .700f, .760f, -1}, {1.501f, .660f, .768f, -1}, {1.518f, .616f, .772f, 0}, {1.607f, .605f, .744f, -1}, {1.670f, .601f, .689f, -1}, {1.713f, .597f, .605f, -1}, {1.734f, .585f, .431f, 0}, {1.699f, .635f, .432f, -1}, {1.673f, .674f, .434f, 0}, {1.673f, .9f, .434f, 0}}, .065f, clear, S(0x7d8489, M_METAL, .38f, 0, .55f), S(0xaab4ba, M_METAL, .10f, 0, .55f), 2, 0, TUB});
+  c.cut.push_back({C::LAMP, C::CORNER_F, {{1.425f, .90f, .700f, 0}, {1.441f, .822f, .692f, 0}, {1.452f, .780f, .722f, -1}, {1.467f, .740f, .745f, -1}, {1.484f, .700f, .760f, -1}, {1.501f, .660f, .768f, -1}, {1.518f, .616f, .772f, 0}, {1.607f, .605f, .744f, -1}, {1.670f, .601f, .689f, -1}, {1.713f, .597f, .605f, -1}, {1.734f, .585f, .431f, 0}, {1.699f, .635f, .432f, -1}, {1.673f, .674f, .434f, 0}, {1.673f, .9f, .434f, 0}}, .065f, clear, S(0x7d8489, M_METAL, .38f, 0, .55f), S(0x59636b, M_METAL, .24f, 0, .35f), 2, 0, TUB});
+  // from farther off its two reflectors are bright spots in it: without them a silver car has no face
+  c.cut.push_back({C::LAMP, C::CORNER_F, C::oval({1.594f, .681f, .722f}, .046f, .050f, 0, cf), 0, clear, {}, S(0xe2e8ea, M_METAL, .16f, 0, .45f), 1, 0, TUB, 1});
+  c.cut.push_back({C::LAMP, C::CORNER_F, C::oval({1.664f, .664f, .622f}, .038f, .043f, 0, cf), 0, clear, {}, S(0xe2e8ea, M_METAL, .16f, 0, .45f), 1, 0, TUB, 1});
   c.bulb.push_back({{1.594f, .681f, .722f}, {.044f, .050f}, .050f, 0});
   c.bulb.push_back({{1.664f, .664f, .622f}, {.037f, .043f}, .045f, 0});
   c.bulb.push_back({{1.548f, .771f, .692f}, {.027f, .029f}, .035f, 1, {-.100f, -.028f}});
@@ -119,8 +123,8 @@ static CarShape clioShape() {
   c.cut.push_back({C::LAYER, C::BACK, C::front({{-.05f, .790f, 0}, {.060f, .790f, .01f}, {.048f, .860f, -1}, {.030f, .884f, .01f}, {-.05f, .884f, 0}}), .012f, paint, {}, {}, 0, 0, TUB});
   // ---- the sides ----
   c.cut.push_back({C::LAYER, C::SIDE, C::side({{-.893f, .530f, -1}, {-.880f, .552f, -1}, {-.840f, .558f, 0}, {-.277f, .552f, -1}, {.10f, .541f, -1}, {.451f, .524f, -1}, {.587f, .518f, 0}, {.637f, .507f, -1}, {.648f, .490f, -1}, {.632f, .470f, -1}, {.588f, .463f, 0}, {-.276f, .477f, -1}, {-.839f, .492f, 0}, {-.880f, .503f, -1}}), .012f, strip, {}, {}, 1, 0, TUB});
-  c.cut.push_back({C::LAYER, C::SIDE, C::side({{-.200f, .738f, .006f}, {-.184f, .770f, -1}, {-.119f, .781f, -1}, {-.068f, .770f, -1}, {-.030f, .736f, .006f}, {-.115f, .734f, -1}}), .010f, S(0x1c1d1f, M_PLAIN, .45f), {}, {}, 0, 0, TUB});
-  c.cut.push_back({C::LAYER, C::SIDE, C::side({{-1.114f, .770f, .006f}, {-1.088f, .800f, -1}, {-1.033f, .812f, -1}, {-.979f, .801f, -1}, {-.943f, .769f, .006f}, {-1.030f, .766f, -1}}), .010f, S(0x1c1d1f, M_PLAIN, .45f), {}, {}, 0, 0, TUB});
+  c.cut.push_back({C::LAYER, C::SIDE, C::side({{-.200f, .738f, .006f}, {-.184f, .770f, -1}, {-.119f, .781f, -1}, {-.068f, .770f, -1}, {-.030f, .736f, .006f}, {-.115f, .734f, -1}}), .010f, S(0x1c1d1f, M_PLAIN, .45f), {}, {}, 1, 0, TUB});
+  c.cut.push_back({C::LAYER, C::SIDE, C::side({{-1.114f, .770f, .006f}, {-1.088f, .800f, -1}, {-1.033f, .812f, -1}, {-.979f, .801f, -1}, {-.943f, .769f, .006f}, {-1.030f, .766f, -1}}), .010f, S(0x1c1d1f, M_PLAIN, .45f), {}, {}, 1, 0, TUB});
   c.dish = {{{-.110f, .729f}, {.094f, .055f}, .022f}, {{-1.024f, .763f}, {.094f, .052f}, .022f}};
   c.cut.push_back({C::LAYER, C::SIDE, C::oval({-.181f, .649f, 0}, .015f, .015f), .002f, S(0xb8bcc0, M_METAL, .25f, 0, .85f), {}, {}, 0, 0, TUB});
   c.cut.push_back({C::LAYER, C::SIDE, C::oval({.839f, .690f, 0}, .033f, .017f, .5f), .006f, S(0xc05a10, M_PLAIN, .12f), {}, {}, 1, 0, TUB});

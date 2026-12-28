@@ -1346,7 +1346,7 @@ struct CarKit {
       t.push_back(q);
     }
     for (auto &k : c.cut)
-      if (k.what == CarShape::DOOR_F || k.what == CarShape::DOOR_R || k.what == CarShape::GATE || k.what == CarShape::PANE || k.what == CarShape::SCREEN || k.what == CarShape::LAMP || k.what == CarShape::ARCH) in.slice(k, t);
+      if (k.what == CarShape::DOOR_F || k.what == CarShape::DOOR_R || k.what == CarShape::GATE || k.what == CarShape::PANE || k.what == CarShape::SCREEN || (k.what == CarShape::LAMP && !k.first) || k.what == CarShape::ARCH) in.slice(k, t);
     for (int side = 1; side >= -1; side -= 2) {
       auto M = [&](vec3 p) { return vec3{p.x, p.y, p.z * side}; };
       for (auto &q : t) {

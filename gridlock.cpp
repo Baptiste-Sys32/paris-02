@@ -51262,9 +51262,9 @@ static void buildWheel(Mesh &o, float R_, float W, int st, int lod) {
     turn({{rr, h * .86f}, {rr * .88f, h * .62f}, {rr * .30f, h * .62f}, {.0005f, h * .70f}}, 14);
     if (sp) {
       m.st = dk;
-      int c = st == WS_SIX ? 6 : 5;
+      int c = st == WS_SIX ? 6 : st == WS_NINE ? 9 : 5;
       for (int i = 0; i < c; i++) {
-        float a = TAU * i / c, w = .42f;
+        float a = TAU * i / c, w = st == WS_NINE ? .20f : .42f;
         vec3 a0{cosf(a - w) * rr * .84f, sinf(a - w) * rr * .84f, h * .66f}, a1{cosf(a + w) * rr * .84f, sinf(a + w) * rr * .84f, h * .66f},
             b{cosf(a) * rr * .36f, sinf(a) * rr * .36f, h * .66f};
         vec3 nz{0, 0, 1};
