@@ -86,7 +86,7 @@ static CarShape countachShape() {
   c.cut.push_back({C::LAYER, C::FRONT, q.front({{476, 184, 0}, {668, 196, 0}, {700, 226, 0}, {490, 212, 0}}), 0, black, {}, {}, 0, 0, TUB});
   // the lamps for turning behind ribbed glass, and the lids over the big ones
   c.cut.push_back({C::LAYER, C::TOP, q.corner({{180, 0, 450, 0}, {174, 0, 784, 0}, {330, 0, 806, 0}, {340, 0, 452, 0}}), 0, gloss, {}, {}, 1, 0, HOOD | TUB});
-  c.cut.push_back({C::LAMP, C::TOP, q.corner({{188, 0, 462, 0}, {184, 0, 771, 0}, {319, 0, 793, 0}, {330, 0, 463, 0}}), .030f, clear, bowl, S(0xc9ced1, M_PLAIN, .3f), 1, 0, HOOD | TUB});
+  c.cut.push_back({C::LAMP, C::TOP, q.corner({{188, 0, 462, 0}, {184, 0, 771, 0}, {319, 0, 793, 0}, {330, 0, 463, 0}}), .028f, clear, bowl, S(0xc9ced1, M_PLAIN, .3f), 1, 0, HOOD | TUB});
   c.cut.push_back({C::SEAM, C::TOP, q.corner({{368, 0, 458, 0}, {362, 0, 802, 0}, {505, 0, 818, 0}, {512, 0, 452, 0}}), 0, {}, {}, {}, 0, 0, HOOD | TUB});
   c.cut.push_back({C::LAYER, C::SIDE, q.side({{431, 414, 0}, {464, 414, 0}, {464, 443, 0}, {431, 443, 0}}), .012f, orange, {}, {}, 1, 0, TUB});
   // ---- the glass ----
@@ -124,7 +124,7 @@ static CarShape countachShape() {
   c.glow.push_back({LT_BRAKE, C::BACK, q.front({{542, 638, 0}, {642, 638, 0}, {642, 713, 0}, {542, 713, 0}}), 0xff2214, .30f});
   c.glow.push_back({LT_IND_R, C::BACK, q.front({{666, 636, 0}, {766, 636, 0}, {766, 713, 0}, {666, 713, 0}}), 0xff9a1e, .30f});
   c.glow.push_back({LT_REV, C::BACK, q.front({{424, 638, 0}, {516, 638, 0}, {516, 676, 0}, {424, 676, 0}}), 0xf4f8ff, .25f});
-  c.glow.push_back({LT_IND_R, C::FRONT, q.front({{590, 430, 0}, {715, 430, 0}, {715, 486, 0}, {590, 490, 0}}), 0xff9a1e, .30f});
+  c.glow.push_back({LT_IND_R, C::FRONT, q.front({{600, 432, 0}, {725, 432, 0}, {741, 484, 0}, {608, 484, 0}}), 0xff9a1e, .30f});
   c.glow.push_back({LT_HEAD_R, C::FRONT, q.front({{260, 240, 0}, {388, 240, 0}, {388, 296, 0}, {260, 296, 0}}), 0xf4f2e8, .35f});
   c.headAt = {X(60), .268f, .324f}, c.tailAt = {X(4125), .675f, .60f};
   // ---- fitted to it ----
@@ -163,6 +163,13 @@ static CarShape countachShape() {
   // The wings behind the cab stand up on both sides of the engine: from the side a slope over the wheels, inwards a wall down to its lid. And on them the big air scoops.
   c.more = [](CarKit &k0, CarModel &o, int lod, Mesh *all) {
     if (!lod && !all) countachInside(k0, o);
+    if (!lod && !all) {  // the tail lamps' patch also met the step at the foot of the windscreen, a red spot by night
+      auto &t = o.lit[LT_TAIL];
+      std::vector<uint32_t> keep;
+      for (size_t i = 0; i + 2 < t.i.size(); i += 3)
+        if (t.v[t.i[i]].p.x < 0) keep.insert(keep.end(), t.i.begin() + i, t.i.begin() + i + 3);
+      t.i.assign(keep.begin(), keep.end());
+    }
     for (auto &v : o.guts.v)  // the boot in front is no higher than the wedge over it
       if (vec3 p, n; v.p.x > .9f && k0.find(C::TOP, v.p.x, std::min(fabsf(v.p.z), .34f), p, n)) v.p.y = std::min(v.p.y, p.y - .03f);
     auto X = [](float a) { return C::Mm{4120}.x(a); };
@@ -214,7 +221,14 @@ static CarShape countachShape() {
         // the netting in the inner wall
         auto I = [&](float x, float t) { const Slice s = slice(x); const vec2 r = mix(s.i, s.b, t); return P(x, {r.x - .004f, r.y}); };
         m.st = black;
-        for (int i = 0; i < 9; i++) quad(I(2760 + i * 80, .16f), I(2760 + i * 80, .86f), I(2840 + i * 80, .86f), I(2840 + i * 80, .16f + .01f * i));
+        for (int i = 0; i < 9; i++) quad(I(2760 + i * 80, .16f + .01f * i), I(2760 + i * 80, .86f), I(2840 + i * 80, .86f), I(2840 + i * 80, .17f + .01f * i));  // one line above, or it looks like a saw
+      }
+      if (lod < 2) {  // the lamp for turning, amber under the clear glass beside the bright one
+        MB a(all ? all : &o.body);
+        a.st = S(0xd07018, M_PLAIN, .25f, .04f);
+        auto A = [&](float x, float z) { vec3 p, n; k0.find(C::TOP, X(x), z, p, n); return vec3{p.x, p.y + (lod ? .006f : -.008f), z * side}; };
+        const vec3 q[] = {A(204, .600f), A(204, .725f), A(306, .742f), A(306, .608f)};
+        side > 0 ? a.quad(q[0], q[1], q[2], q[3]) : a.quad(q[3], q[2], q[1], q[0]);
       }
       // the scoop: a box that leans outwards with its mouth in front, running out behind
       const vec3 it0 = P(2833, {.521f, 1.030f}), ot0 = P(2816, {.848f, .950f}), ob0 = P(2822, {.868f, .846f}), ib0 = P(2838, {.512f, 1.004f}), it1 = P(3205, {.530f, .978f}), ot1 = P(3195, {.812f, .936f}), ob1 = P(3215, {.838f, .860f}), ib1 = P(3205, {.512f, .962f}),
@@ -240,7 +254,7 @@ static CarShape countachShape() {
     }
     if (lod == 1) {
       MB m(&o.body);
-      m.st = S(0x64676a, M_METAL, .42f, 0, .6f);
+      m.st = S(0x45474a, M_METAL, .42f, 0, .5f);
       for (float z : {-.340f, -.252f, .252f, .340f}) m.cyl({X(3860), .345f, z}, {X(4110), .385f, z}, .038f, .038f, 6, true);
     }
     if (!lod) {
@@ -252,12 +266,12 @@ static CarShape countachShape() {
         m.quad(a - vec3{0, 0, z}, a + vec3{0, 0, z}, b + vec3{0, 0, z}, b - vec3{0, 0, z});
         m.quad(a - vec3{0, .014f, z}, a + vec3{0, -.014f, z}, a + vec3{0, 0, z}, a - vec3{0, 0, z});
       }
-      m.st = S(0x64676a, M_METAL, .42f, 0, .6f);  // four pipes in two pairs under the lamps
+      m.st = S(0x45474a, M_METAL, .42f, 0, .5f);  // four pipes in two pairs under the lamps
       for (float s : {-1.f, 1.f})
         for (float z : {.252f, .340f}) {
           Pen k(&o.body);
           k.hy = 0;
-          k.m.st = S(0x64676a, M_METAL, .42f, 0, .6f);
+          k.m.st = S(0x45474a, M_METAL, .42f, 0, .5f);
           k.turn({X(4040), .372f, z * s}, norm(vec3{-1, .18f, 0}), {{.040f, -.18f}, {.040f, .07f}, {.034f, .072f}, {.034f, -.02f}}, 14);
           k.m.st = S(0x050505, M_PLAIN, 1);
           k.turn({X(4040), .372f, z * s}, norm(vec3{-1, .18f, 0}), {{.034f, -.01f}, {.001f, -.01f}}, 14);
