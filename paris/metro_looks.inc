@@ -1346,11 +1346,16 @@ struct HallDress {
   // The tiled bench that runs along the whole wall, but for what stands on the floor there.
   void bench(float g) const {
     std::vector<vec2> gap;
-    for (auto &q : set.side[g < 0])
-      if (const bool sat = strchr("sDAN", q.what); strchr(k.has, 'S')) {  // pieces of it only, as long as the seats on them
-        const float X = sat ? (k.row - 1) * hallPitch(k) * .5f + .42f : 0;
-        gap.push_back({q.u - q.len, q.u - X}), gap.push_back({q.u + X, q.u + q.len});
-      }
+    if (strchr(k.has, 'S')) {  // pieces of it only, as long as the seats on them: everything between two rows of seats is a gap
+      std::vector<float> row;
+      for (auto &q : set.side[g < 0])
+        if (strchr("sDAN", q.what)) row.push_back(q.u);
+      std::sort(row.begin(), row.end());
+      const float X = (k.row - 1) * hallPitch(k) * .5f + .42f;
+      float end = -1e9f;
+      for (float u : row) gap.push_back({end, u - X}), end = u + X;
+      gap.push_back({end, 1e9f});
+    }
     for (auto &q : set.side[g < 0])
       if (strchr("vbBLigtSCKZE3248", q.what)) gap.push_back({q.u - q.len * .5f - .02f, q.u + q.len * .5f + .02f});
     for (auto &d : hallDoors(stn))
