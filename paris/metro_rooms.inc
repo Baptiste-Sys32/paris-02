@@ -336,7 +336,8 @@ struct RoomBuild : RoomPieces {
   // A board that says where ways lead. c: its middle, n: the way it faces; hung: with a back and two rods to the ceiling. Rows as high as `tall`.
   // door: it hangs before an opening, and whoever comes through sees its back.
   // vault: c lies on the floor of a way so wide from its middle to the walls; there it hangs as low as heads allow and is as big as fits under the vault.
-  float board(vec3 c, vec2 n_, std::vector<Row> rows, float most, bool hung, float tall = .26f, float vault = 0, bool door = false) {
+  // twin: another one hangs back to back with it, so nothing stands on its own back.
+  float board(vec3 c, vec2 n_, std::vector<Row> rows, float most, bool hung, float tall = .26f, float vault = 0, bool door = false, bool twin = false) {
     struct Line {
       int arrow;
       std::vector<std::pair<vec4, float>> pic;  // and how wide it is for its height
@@ -396,7 +397,7 @@ struct RoomBuild : RoomPieces {
     d.block({-.03f, -H * .5f - .03f, -W * .5f - .04f}, {hung ? .03f : .012f, H * .5f + .03f, W * .5f + .04f}, S(0x2c2f33, M_METAL, .4f, 0, .4f));
     if (hung)
       for (float s : {-1.f, 1.f}) d.block({-.012f, H * .5f, s * W * .4f - .012f}, {.012f, H * .5f + .6f, s * W * .4f + .012f}, S(0x2c2f33, M_METAL, .4f, 0, .4f), 12);
-    if (hung || (door && !led())) {  // its back tells those who come the other way where they are; where led() is true another board hangs right before it
+    if ((hung && !twin) || (door && !led())) {  // its back tells those who come the other way where they are; where led() is true another board hangs right before it
       const float h = std::min(H, W * .15f) * .5f, w = h * 2 * 400 / 60;
       const vec3 b = c - n * .034f, L = r * (W * .5f), U{0, H * .5f, 0};
       m.st = S(0xffffff, M_SIGN, .45f, .04f);
@@ -1326,11 +1327,12 @@ struct RoomBuild : RoomPieces {
     const RoomWayRow &q = ROOM_WAY[i];
     const auto &d = G.run[i];
     const RoomNode end[2] = {RoomNode::of(q.a), RoomNode::of(q.b)};
-    auto hang = [&](float s, float to, std::vector<Row> rows) {  // over the way at s, to be read by who comes along it in the direction `to`
+    auto hang = [&](float s, float to, std::vector<Row> rows, bool twin = false) {  // over the way at s, to be read by who comes along it in the direction `to`
       vec2 u;
       const vec3 p = G.onWay(i, clampf(s, .25f, d.back() - .25f), &u);
-      board(p, u * -to, rows, 2.5f, true, .24f, RoomGraph::inside(q.hw));
+      board(p, u * -to, rows, 2.5f, true, .24f, RoomGraph::inside(q.hw), false, twin);
     };
+    auto fork = [&](const RoomGraph::Join &j, float to) { return j.s - to * (G.cell[j.way][j.end ? G.run[j.way].size() - 2 : 0].w + .75f); };  // where the board before it hangs
     for (auto &j : G.join[i]) {  // where another way leaves
       const int at = spotOn(i, j.s);
       vec2 u;
@@ -1342,7 +1344,11 @@ struct RoomBuild : RoomPieces {
       const auto &net = G.net[group];
       for (float to : {1.f, -1.f}) {
         const auto on = beyond(at, [&](const RoomGraph::Step &s) { return s.way == i && (net.spot[s.to].s - j.s) * to > .01f; });
-        hang(j.s - to * (c.w + .75f), to, {{2, on}, {(to > 0) == rt ? 0 : 1, there}});
+        float s = fork(j, to);
+        bool twin = false;
+        for (auto &o : G.join[i])  // the back of one that is read the other way must not hang before this one, nor show round its edges: then both share a place half-way
+          if (const float t = fork(o, -to), e = (t - s) * to; &o != &j && !twin && e > -3.5f && e < .6f) twin = true, s = (s + t) * .5f - to * .04f;
+        hang(s, to, {{2, on}, {(to > 0) == rt ? 0 : 1, there}}, twin);
       }
       // and for who comes out of it, on the wall across
       const auto a = beyond(at, [&](const RoomGraph::Step &s) { return s.way == i && net.spot[s.to].s > j.s + .01f; }), b = beyond(at, [&](const RoomGraph::Step &s) { return s.way == i && net.spot[s.to].s < j.s - .01f; });
