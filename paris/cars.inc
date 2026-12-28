@@ -1384,7 +1384,12 @@ struct CarKit {
     b.st = dim(C.dashF, .8f);
     b.bbox({C.dash[4].x, C.dash.back().y, -.66f}, {C.dash[0].x, C.dash[1].y - .01f, .66f});
     if (C.shelf > 0) b.bbox({C.shelfX1, C.shelf - .03f, -.52f}, {C.shelfX0, C.shelf, .52f});
-    if (C.wall != 0) b.bbox({C.wall - .03f, C.floor, -.8f}, {C.wall, s.cy + s.half.y - .15f, .8f});
+    if (C.wall != 0) {  // not wider than the van is at its head: it stood out of sides that lean inwards
+      const float y1 = s.cy + s.half.y - .15f;
+      vec3 p{0, 0, .83f}, n;
+      find(CarShape::SIDE, C.wall, y1 - .03f, p, n);
+      b.bbox({C.wall - .03f, C.floor, -std::min(.8f, p.z - .03f)}, {C.wall, y1, std::min(.8f, p.z - .03f)});
+    }
   }
   // The inner walls of the wheel houses and the underside
   void houses(Mesh &m, int lod) {
