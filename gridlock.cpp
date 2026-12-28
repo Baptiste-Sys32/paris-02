@@ -61685,6 +61685,18 @@ struct Hull {
     tuck = !car ? .5f : tall ? .97f : .84f;
     low = s.cy - h.y + (car ? .05f : 0);
     for (int i = 0; i < LX; i++) top[i] = T[rowOf(kind)][i];
+    if (kitCar(kind) && !shapeOf(kind).deck.empty()) {  // the outline of its own; the older one may be a hatchback
+      const CarShape &c = shapeOf(kind);
+      for (int i = 0; i < LX; i++) {
+        const float x = clampf(lerp(-h.x, h.x, (float)i / (LX - 1)), c.deck.back().x, c.bonnet[0].x);
+        float y = 0;
+        for (auto *l : {&c.bonnet, &c.crest, &c.deck})
+          for (size_t k = 0; k + 1 < l->size(); k++)
+            if (const vec2 a = (*l)[k], b = (*l)[k + 1]; x <= a.x && x >= b.x) y = lerp(a.y, b.y, (a.x - x) / std::max(1e-4f, a.x - b.x));
+        if (y <= 0) y = x > 0 ? lerp(c.crest[0].y, c.bonnet.back().y, sat((x - c.crest[0].x) / (c.bonnet.back().x - c.crest[0].x))) : lerp(c.crest.back().y, c.deck[0].y, sat((x - c.crest.back().x) / (c.deck[0].x - c.crest.back().x)));
+        top[i] = clampf((y - s.cy + h.y) / (2 * h.y), .4f, 1);
+      }
+    }
     for (int i = 0; i < LX; i++)
       for (int j = 0; j < LY; j++)
         for (int k = 0; k < LZ; k++) {
