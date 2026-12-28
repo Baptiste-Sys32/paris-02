@@ -7247,6 +7247,11 @@ struct MetroLine {
       if (stop[o[i]].pair < 0 && (stop[o[i]].nth == o[i]) != (stop[j].nth == j)) return o[i];
     return -1;
   }
+  int only(int station) const {  // the direction whose trains alone stop at a station, or 2 where those of both do
+    for (int j = 0; j < (int)stop.size(); j++)
+      if (stop[j].station == station && stop[j].pair < 0) return stop[j].nth != j;
+    return 2;
+  }
   bool loops(int j) const { return !NEW_YORK && trains && !stop[j].left && stop[j].pair < 0; }  // the end of the line, but its trains back do not stop there: they come round a loop to another station first, and whoever likes stays on
   bool ends(int station, int way) const { const MetroStop &q = stop[end(way)]; return q.station == station && q.pair >= 0; }  // a platform where the trains of that direction end: nobody gets in there
   float bore() const { return wide() ? 3.6f : 3.0f; }                                     // the running tunnel: half its width, and above the platforms

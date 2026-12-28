@@ -346,7 +346,8 @@ struct RoomBuild : RoomPieces {
     std::vector<Line> v;
     for (auto &r : rows) {
       std::vector<Item> l, x;
-      for (auto &q : r.item) {
+      for (auto q : r.item) {
+        if (q.line >= 0 && q.dir == 2 && q.stn >= 0) q.dir = gMetro.line[q.line].only(q.stn);  // at the two stations of the loop of line 10 trains go one way only
         if (q.line < 0 && !x.empty() && ROOM_MOUTH[q.mouth].no == ROOM_MOUTH[x.back().mouth].no && !strcmp(ROOM_MOUTH[q.mouth].name, ROOM_MOUTH[x.back().mouth].name)) continue;  // two openings of one exit
         (q.line >= 0 ? l : x).push_back(q);
       }
