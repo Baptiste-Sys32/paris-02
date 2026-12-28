@@ -41,6 +41,9 @@ static CarShape policeXsaraShape() {
   c.paints = {0xf1f2f0};
   c.mirrorF = S(0x1b1c1e, M_PLAIN, .55f);
   c.rims = {c.rims[0]};
+  // the plain model that the police bought: the raised bands of both bumpers and the strips on the doors are black, not painted
+  for (auto &t : c.cut)
+    if (t.what == C::LAYER && (t.a == .007f || t.a == .013f)) t.f = S(0x1e1f21, M_PLAIN, .50f);
   c.more = [q](CarKit &k, CarModel &o, int lod, Mesh *all) {
     const Finish blue = S(0x2b4fa3, M_PLAIN, .32f), rouge = S(0xc4202f, M_PLAIN, .32f), word = S(0xffffff, M_SIGN, .4f);
     Mesh &body = all ? *all : o.body, &hood = all ? *all : o.part[VP_HOOD], &hatch = all ? *all : o.part[VP_TRUNK];
@@ -84,13 +87,18 @@ static CarShape policeXsaraShape() {
         const float l = e > 0 ? b : a, r = e > 0 ? a : b;  // left and right for the reader
         auto u = [&](float x) { return lerp(w.x, w.z, e > 0 ? (2860 - x) / 1020 : (x - 1840) / 1020); };
         onSkin(k, piece((a + b) * .5f, 700, e < 0), word, C::SIDE, {{q.x(l), foot(l) * .001f}, {q.x(r), foot(r) * .001f}, {q.x(r), head(r) * .001f}, {q.x(l), head(l) * .001f}}, lod > 1 ? 1 : lod ? 2 : 5, lod ? 1 : 3, off + .001f, {u(l), w.y, u(r), w.w}, (float)e);
+        if (i || all || lod > 1) continue;
+        // the handle of the front door stands out of the skin, so the part of the word that crosses it is painted on it once more
+        const float hl = e > 0 ? 2246 : 2066, hr = e > 0 ? 2066 : 2246, lo = 732, hi = 772;
+        auto v = [&](float x, float h) { return lerp(w.y, w.w, (h - foot(x)) / (head(x) - foot(x))); };
+        onSkin(k, o.part[e < 0 ? VP_DOOR_FL : VP_DOOR_FR], word, C::SIDE, {{q.x(hl), lo * .001f}, {q.x(hr), lo * .001f}, {q.x(hr), hi * .001f}, {q.x(hl), hi * .001f}}, 2, 1, .0145f, {u(hl), v(2156, lo), u(hr), v(2156, hi)}, (float)e);
       }
     // the tail
     if (lod < 2) {
       for (float s : {1.f, -1.f}) {
         const int n = lod ? 1 : 2;
         onSkin(k, hatch, blue, C::BACK, {{.355f * s, .845f}, {.545f * s, .845f}, {.545f * s, .861f}, {.355f * s, .861f}}, n, 1, off);
-        onSkin(k, hatch, rouge, C::BACK, {{.325f * s, .719f}, {.475f * s, .719f}, {.505f * s, .775f}, {.350f * s, .775f}}, n, 1, off);
+        onSkin(k, hatch, rouge, C::BACK, {{.325f * s, .719f}, {.475f * s, .719f}, {.505f * s, .775f}, {.350f * s, .775f}}, n * 2, 1, off);
         if (!lod) onSkin(k, body, blue, C::BACK, {{.490f * s, .634f}, {.690f * s, .634f}, {.690f * s, .650f}, {.490f * s, .650f}}, 3, 1, off);
       }
       onSkin(k, hatch, blue, C::BACK, {{-.455f, .636f}, {.455f, .636f}, {.455f, .652f}, {-.455f, .652f}}, lod ? 2 : 6, 1, off);
