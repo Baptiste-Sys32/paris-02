@@ -2458,9 +2458,10 @@ struct RoomPieces {
     d.block({u - .02f, 1.0f, -W}, {u + .02f, 1.055f, W}, f), d.block({u - .015f, .28f, -W}, {u + .015f, .32f, W}, f, 4);
     for (int j = 1; j < 18; j++) d.block({u - .02f, .20f, lerp(-W, W, j / 18.f) - .006f}, {u + .02f, 1.0f, lerp(-W, W, j / 18.f) + .006f}, f, 12);
   }
-  void lyre(Dig &d, Finish f, float r) {  // where the railing ends at the stairs it is bent outwards
+  void lyre(Dig &d, Finish f, float r, const RoomMouthRow &q) {  // where the railing ends at the stairs it is bent outwards, but not out over a road
     d.m.st = f;
     for (float s : {-1.f, 1.f}) {
+      if (const vec2 g = RoomGraph::world(q, A + .05f, s * (W + T * .5f + .40f)); paris().zone(g.x, g.y) == Paris::ROAD) continue;
       const float o = W + T * .5f;
       auto P = [&](float u, float y, float v) { return vec3{A + u, y, s * (o + v)}; };
       rod(d.m, {P(.0f, .10f, 0), P(.03f, .55f, .02f), P(.08f, .88f, .08f), P(.10f, 1.10f, .20f), P(.07f, 1.20f, .32f), P(.03f, 1.12f, .38f), P(.03f, 1.02f, .33f)}, r * 1.3f, r * .8f, 6);
@@ -3251,7 +3252,7 @@ struct RoomPieces {
         const Finish iron = S(0x3c5f49, M_METAL, .5f, 0, .2f);
         kerb(d, low, .13f, S(0xb3aca0, M_STONE, .8f, 0, .3f)), keep(d, low);
         bars(d, iron, {{.21f, .014f}, {.89f, .014f}, {1.01f, .020f}}, .12f, 1.0f, .105f, .011f, .024f, 1.47f, 0, .66f);
-        lyre(d, iron, .022f);
+        lyre(d, iron, .022f, q);
         if (!bare) mapCase(d, 0x23332b, {});
         if (l.more & MF_MAST) redMast(d, mast, on);
         if (l.more & MF_MAST && two) redMast(d, other, on);
@@ -3272,7 +3273,7 @@ struct RoomPieces {
           }
           d.m.st = iron, rod(d.m, {a + vec3{0, .98f, 0}, b + vec3{0, .98f, 0}}, .026f, .026f, 6);
         });
-        lyre(d, iron, .024f), mapCase(d, 0x2c4a3a, {});
+        lyre(d, iron, .024f, q), mapCase(d, 0x2c4a3a, {});
         break;
       }
       case MS_NORDSUD: northSouth(d, low); break;
