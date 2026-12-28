@@ -9176,7 +9176,7 @@ struct LiftSigns {
 // Plates, liveries, badges, dials and cracked glass, painted once into the shared atlas before the meshes are built.
 struct CarSigns {
   static const int NUMBERS = 20, MOVIE = NEW_YORK ? 16 : NUMBERS * 2, PLATES = MOVIE + 1;  // in Paris so many different numbers, each in white and in yellow; the last one is the number everybody knows
-  inline static vec4 plate[PLATES], cabDoor, cabRoof[2], cabMedal, cabAd[3], copDoor, copRear, copRoof, truck[4], truckRear, van[4], ambulance, post, parcel, busAd[4], busDest[3],
+  inline static vec4 plate[PLATES], cabDoor, cabRoof[2], cabMedal, cabAd[3], copDoor, copRear, copRoof, truck[4], truckRear, van[4], ambulance, post, police, medics, doctor, slanted[2], parcel, busAd[4], busDest[3],
       busNum, dials, radio, crack, shard, badge[8];
   static std::string serial(Rng &r, const char *f) {
     std::string s;
@@ -9263,6 +9263,16 @@ struct CarSigns {
       p.text("AMBULANCE", F_HELV, 62, 300, 122, 0x1c56b4, 370);
       p.fill(0x1c56b4, 44, 84, 24, 78), p.fill(0x1c56b4, 17, 111, 78, 24);
     });
+    if (!NEW_YORK) {  // words for vans, each filling its picture, and red and white slanted bands lying and standing
+      police = A.add(480, 100, [&](Paint &p) { p.text("POLICE", F_HELV, 122, 240, 50, 0x2b4fa3, 476); });
+      medics = A.add(800, 100, [&](Paint &p) { p.text("AMBULANCE", F_HELV, 122, 400, 50, 0x2f55a8, 794); });
+      doctor = A.add(700, 56, [&](Paint &p) { p.text("EMERGENCY DOCTOR", F_HELV, 66, 350, 28, 0x2f55a8, 694); });
+      for (int i = 0; i < 2; i++)
+        slanted[i] = A.add(i ? 32 : 384, i ? 384 : 32, [&](Paint &p) {
+          p.all(0xf0f1ef);
+          for (int k = -1; k < 8; k++) i ? p.poly(0xc4202f, {{0, k * 48.f}, {32, k * 48.f + 32}, {32, k * 48.f + 56}, {0, k * 48.f + 24}}) : p.poly(0xc4202f, {{k * 48.f, 0}, {k * 48.f + 24, 0}, {k * 48.f + 56, 32}, {k * 48.f + 32, 32}});
+        });
+    }
     if (!NEW_YORK)
       post = A.add(500, 196, [&](Paint &p) {  // no emblem: the word, slanted, over an arrow
         for (int i = 0; i < 4; i++) p.text(std::string("POST").substr(i, 1).c_str(), F_FUTURA, 128, 112 + i * 92.f, 126, 0x20306e, 100, 0, 0, 0, -.05f);
@@ -44809,6 +44819,13 @@ static int newer(int k, uint32_t n) {
       if ((f -= (q.like == k ? q.ofOld : 0) + (k == VK_COMPACT || k == VK_SEDAN || k == VK_CIVIC || k == VK_PRIUS ? q.street * .01f : 0)) < 0) return q.kind;
   return k;
 }
+// A certain one of the kit by its title, for places where chance must not choose; in New York, or where its file is not there, the older one
+static int kitWith(const char *title, int old) {
+  if (!NEW_YORK)
+    for (auto &q : KIT_CARS)
+      if (!strcmp(q.title, title)) return q.kind;
+  return old;
+}
 static bool electric(int k) {  // no gears, no exhaust, a hum instead of an engine
   k = oldKind(k);
   return (k >= VK_TESLA3 && k <= VK_TESLAX) || k == VK_EDV || k == VK_R1T || k == VK_SEAL || k == VK_DOLPHIN;
@@ -44823,7 +44840,8 @@ static bool gull(int k) { return oldKind(k) == VK_DELOREAN || oldKind(k) == VK_T
 static bool scissor(int k) { return oldKind(k) == VK_COUNTACH; }                                         // doors that swing up round a hinge in front
 static bool truckLike(int k) { return k == VK_TRUCK || k == VK_TANKER || k == VK_STAIRS; }
 static const vec3 AMBULANCE = rgb(0xf3f4ef);  // a van in this white is one, see CarArt::draw
-static bool vanLike(int k) { return oldKind(k) == VK_VAN || oldKind(k) == VK_EDV; }
+static bool policeCar(int k) { return oldKind(k) == VK_POLICE; }  // a car or the van
+static bool vanLike(int k) { return oldKind(k) == VK_VAN || oldKind(k) == VK_EDV || (policeCar(k) && kitCar(k) && kitOf(k).doors < 3); }  // the van of the police too: it has their duties, but the body of a van
 static bool openBed(int k) { return oldKind(k) == VK_R1T; }  // a pick-up: its tailgate falls open downwards
 static bool hatchback(int k) { return kitCar(k) ? kitOf(k).gate : k == VK_COMPACT || k == VK_SUV || k == VK_TESLAY || k == VK_TESLAX || k == VK_CIVIC || k == VK_PRIUS || k == VK_DOLPHIN; }  // the rear window belongs to the lid
 // Saves number the vehicles in the order they were added to the game, so that an old save still finds the bike it was talking about.
@@ -61409,7 +61427,7 @@ struct Ears {
             o.firePan = pan(c.p);
           }
         }
-        if (c.kind == VK_POLICE && c.burn < .3f && t.d < 26 && (cop < 0 || t.d < tr[cop].d)) cop = i;
+        if (policeCar(c.kind) && c.burn < .3f && t.d < 26 && (cop < 0 || t.d < tr[cop].d)) cop = i;
       }
     if (cop >= 0 && cold > 0 && (copT -= dt) < 0) {
       const bool mine = own && cop == s.veh;
@@ -65823,7 +65841,7 @@ inline void Garage::draw(const Snap &s, const View &vw) {
     const bool ahead = dot(o.p - vw.eye, look) > -sp.half.x - 1;
     // colour: sun-faded, dusty or freshly washed, and black once it has burned
     float dirt = (id & 255) / 255.f;
-    dirt *= dirt * (oldKind(k) == VK_LIMO || k == VK_SPORT || k == VK_POLICE || oldKind(k) == VK_DB5 || oldKind(k) == VK_COUNTACH || k == VK_MUSTANG || oldKind(k) == VK_2CV ? .06f : .20f);
+    dirt *= dirt * (oldKind(k) == VK_LIMO || k == VK_SPORT || policeCar(k) || oldKind(k) == VK_DB5 || oldKind(k) == VK_COUNTACH || k == VK_MUSTANG || oldKind(k) == VK_2CV ? .06f : .20f);
     float char_ = sat(o.burn * 1.4f);
     vec3 c = lerp(lerp(o.col, vec3{.36f, .33f, .28f}, dirt), vec3{.030f, .026f, .024f}, char_ * .94f);
     vec4 tint{c.x, c.y, c.z, 1};
@@ -65856,7 +65874,7 @@ inline void Garage::draw(const Snap &s, const View &vw) {
       lit(LT_BLUE, row);
       for (float q : {1.f, -1.f}) R.light(o.p + fwd * (sp.half.x * q) + up * .7f, vec3{.25f, .60f, 1} * (lerp(1.6f, 3.4f, night) * (.8f + .2f * osc(s.t * 1.6f))), 12);
     }
-    if (L & VL_SIREN && k == VK_POLICE && flashes < 5) {
+    if (L & VL_SIREN && policeCar(k) && flashes < 5) {
       flashes++;
       if (strobe)
         R.light(o.p + up * (sp.cy * 2 + .35f) + rt * (fl < .5f ? -.35f : .35f), (NEW_YORK && fl < .5f ? vec3{1, .08f, .06f} : vec3{.10f, .22f, 1}) * lerp(1.2f, 5.f, night),
@@ -66021,7 +66039,7 @@ inline void Garage::draw(const Snap &s, const View &vw) {
         drawPerson(cm, driverSkel(o), CarArt::crewLook(o.gen, o.driver), me || Z < 7 ? 0 : 1);
       } else
         R.inst(&A.sitter[0][o.driver == DR_COP ? CarArt::CREW - 1 : id % (CarArt::CREW - 1)], in({sp.seat.x, std::min(sp.seat.y, f.roofY - .71f), sp.seat.z}));
-      if (k == VK_POLICE && id >> 5 & 1) R.inst(&A.sitter[1][CarArt::CREW - 1], in({sp.seat.x, sp.seat.y, -sp.seat.z}));
+      if (policeCar(k) && id >> 5 & 1) R.inst(&A.sitter[1][CarArt::CREW - 1], in({sp.seat.x, sp.seat.y, -sp.seat.z}));
       if (k == VK_CAB && !me && !(L & VL_TAXI)) R.inst(&A.sitter[1][(id >> 3) % (CarArt::CREW - 1)], in({-.84f, .60f, id >> 6 & 1 ? .40f : -.40f}));
       if (k == VK_BUS)
         for (int q = 0; q < 14; q++)
@@ -69418,7 +69436,7 @@ struct Life {
   // What the owner has to say depends on what he has just lost.
   static const Lines &robbed(int car) {
     const int k = car >= 0 ? cars.v[car].kind : 0;
-    return k >= VK_SPORTBIKE ? L_JACKBIKE : k == VK_BUS ? L_JACKBUS : truckLike(k) || vanLike(k) ? L_JACKTRUCK : k == VK_POLICE ? L_JACKCOP : L_JACKED;
+    return k >= VK_SPORTBIKE ? L_JACKBIKE : k == VK_BUS ? L_JACKBUS : policeCar(k) ? L_JACKCOP : truckLike(k) || vanLike(k) ? L_JACKTRUCK : L_JACKED;
   }
   // Puts somebody on the ground here who was somewhere else until now: a driver pulled out of his car. from: his pose this instant; car: what he fell out of.
   int eject(vec3 p, float yaw, const Look &k, const Skel *from = nullptr, vec3 v = {0, 0, 0}, int car = -1) {
@@ -72603,7 +72621,7 @@ struct Skater {
     if (dot(yawDir(yaw), c.fwd()) < 0) fakie();
     pushT = -1;
     bare = 0;
-    trick(towName(c.kind), c.kind == VK_POLICE ? 400.f : c.kind == VK_BUS || c.kind == VK_LIMO ? 200.f : 150.f);
+    trick(towName(oldKind(c.kind)), policeCar(c.kind) ? 400.f : c.kind == VK_BUS || c.kind == VK_LIMO ? 200.f : 150.f);
     event(2);
     snd.play(SX_CLANK, .5f, 0, .8f);
   }
@@ -72678,18 +72696,18 @@ struct Skater {
     if (v > 2) {
       if (!cb.on) {
         beginRec();
-        trick(towName(c.kind), 100);
+        trick(towName(oldKind(c.kind)), 100);
         event(2);
       }
       cb.base += (30 + 9 * std::min(v, 16.f)) / (1 + towT * .07f) * DT;
       cb.timer = COMBO_T;
       tired = 0;
     }
-    if (towT >= 3 && towT - DT < 3 && (c.driver == DR_COP || c.kind == VK_POLICE)) {
+    if (towT >= 3 && towT - DT < 3 && (c.driver == DR_COP || policeCar(c.kind))) {
       police.crime(1, 1, pos, true);
       gDash.talk("RADIO", "Unit nine, you have a skateboarder. No, ON you.");
     }
-    if (const float nag = 9 + (towGen % 5); towT >= nag && towT - DT < nag && c.driver == DR_CIVIL && c.kind != VK_POLICE) {
+    if (const float nag = 9 + (towGen % 5); towT >= nag && towT - DT < nag && c.driver == DR_CIVIL && !policeCar(c.kind)) {
       static const char *say[] = {"Hey! HEY! This look like a ski lift to you?!",
                                   "There's a kid on my bumper. There's a KID on my BUMPER!",
                                   "I'm chargin' you for the ride, pal!",
@@ -74926,8 +74944,8 @@ struct Player {
     k.steer = axis(in, K_RIGHT, K_LEFT);
     k.hand |= in.down[K_OLLIE] || parked;
     k.jump = in.down[K_OLLIE];
-    k.horn = in.down[K_HORN] && c.kind != VK_POLICE;
-    if (in.hit[K_HORN] && c.kind == VK_POLICE) c.siren = !c.siren;
+    k.horn = in.down[K_HORN] && !policeCar(c.kind);
+    if (in.hit[K_HORN] && policeCar(c.kind)) c.siren = !c.siren;
     if (k.horn && in.hit[K_HORN]) gEvents.push(EV_HORN, c.p, 1, c.id, 0);
     if (!two) {
       if (in.hit[K_Q]) signal(VL_LEFT);
@@ -76267,7 +76285,7 @@ int Police::witness(vec3 p) {  // 0: nobody saw it, 1: passers-by, 2: the police
   for (auto &n : a)
     if (n.on && !n.out && n.role != AR_THUG && len(n.p - p) < 55 && W.clear(eye(n), p + vec3{0, 1.2f, 0})) return 2;
   for (auto &c : cars.v)
-    if (c.on && c.kind == VK_POLICE && c.driver > 0 && len(c.p - p) < 70 && W.clear(c.p + vec3{0, 1.3f, 0}, p + vec3{0, 1.2f, 0})) return 2;
+    if (c.on && policeCar(c.kind) && c.driver > 0 && len(c.p - p) < 70 && W.clear(c.p + vec3{0, 1.3f, 0}, p + vec3{0, 1.2f, 0})) return 2;
   return life.witness(p, 34) > 0;
 }
 void Police::crime(float stars, int least, vec3 p, bool certain) {
@@ -76352,8 +76370,8 @@ void Police::hear() {
       }
     } else if (e.type == EV_JACK && me) {
       crime(.9f, 1, e.p);
-      if (c && c->kind == VK_POLICE) crime(.5f, 2, e.p, true);
-    } else if (e.type == EV_ENTER && me && c && c->kind == VK_POLICE && !c->stolen)
+      if (c && policeCar(c->kind)) crime(.5f, 2, e.p, true);
+    } else if (e.type == EV_ENTER && me && c && policeCar(c->kind) && !c->stolen)
       crime(.5f, 2, e.p);
     else if (e.type == EV_CRASH && me && c && c->driver == DR_COP && c->id != hero.veh && e.mag > 3) {
       vec3 cv = c->v;
@@ -76456,7 +76474,8 @@ int Police::unit(int kind, vec3 p, float yaw, int crew, int task) {
   if (i == UNITS) return -1;
   if (kind == VK_VAN)
     while (((cars.gens + 1) * 2654435761u) >> 17 & 3) cars.gens++;  // a plain van without a plumber's name on it
-  int c = cars.spawn(kind, p, yaw, task == Squad::BLOCK ? VM_PARKED : VM_SIM, kind == VK_POLICE ? vec3{-1, 0, 0} : vec3{.016f, .018f, .024f});
+  if (kind == VK_POLICE && (task == Squad::BLOCK || task == Squad::PATROL || task == Squad::ANSWER)) kind = newer(kind, cars.gens * 2654435761u >> 9);  // now and then the van; in a chase only the faster cars
+  int c = cars.spawn(kind, p, yaw, task == Squad::BLOCK ? VM_PARKED : VM_SIM, policeCar(kind) ? vec3{-1, 0, 0} : vec3{.016f, .018f, .024f});
   if (c < 0) return -1;
   Vehicle &v = cars.v[c];
   v.driver = DR_COP;
@@ -76472,7 +76491,7 @@ int Police::unit(int kind, vec3 p, float yaw, int crew, int task) {
   n.crew = crew;
   n.task = task;
   n.fire = r.r(1, 3);
-  n.weapon = kind == VK_POLICE ? WP_PISTOL : WP_SMG;
+  n.weapon = policeCar(kind) ? WP_PISTOL : WP_SMG;
   u[i] = n;
   return i;
 }
@@ -76574,7 +76593,7 @@ bool Police::spot(float r0, float r1, int side, vec3 &p, float &yaw) {
 }
 bool Police::adopt() {  // a cruiser on its rounds joins in
   for (auto &c : cars.v)
-    if (c.on && c.kind == VK_POLICE && c.mode == VM_RAIL && !c.mission && len(c.p - (unseen < 1.2f ? hero.p : last)) < 130) {
+    if (c.on && policeCar(c.kind) && c.mode == VM_RAIL && !c.mission && len(c.p - (unseen < 1.2f ? hero.p : last)) < 130) {
       bool mine = false;
       for (auto &q : u) mine |= q.on && q.car == c.id;
       if (mine) continue;
@@ -76605,7 +76624,7 @@ void Police::getOut(int i) {
     if (k & 1) q.z = -q.z;
     if (k > 1) q.x = -c.s().half.x - .7f, q.z = k == 2 ? -.4f : .4f;
     q = c.at(q);
-    int n = person(m.law ? c.kind == VK_POLICE ? AR_COP : AR_SWAT : AR_THUG, q, c.yaw() + (k & 1 ? PI / 2 : -PI / 2), m.weapon, i);
+    int n = person(m.law ? policeCar(c.kind) ? AR_COP : AR_SWAT : AR_THUG, q, c.yaw() + (k & 1 ? PI / 2 : -PI / 2), m.weapon, i);
     if (n < 0) {
       left++;
       continue;
@@ -76721,7 +76740,7 @@ void Police::drive(int i, float dt) {
       }
     }
     c.in = m.pilot.drive(c, m.to, {0, 0, 0}, 14, false, dt);
-    if (c.kind == VK_POLICE && m.t > 2 && c.health > .8f && !insiders(i) && fmodf(m.t, 7) > 4.5f) {  // pulls into a lane and becomes one of many again
+    if (policeCar(c.kind) && m.t > 2 && c.health > .8f && !insiders(i) && fmodf(m.t, 7) > 4.5f) {  // pulls into a lane and becomes one of many again
       c.in = VehCtl();
       c.in.brk = .6f;
       c.siren = c.mission = false;
@@ -77410,7 +77429,7 @@ void Police::write(Snap &s) const {
   for (int i = 0; i < STRIPS; i++) l.strip[i] = strip[i];
   int n = 0;
   for (auto &m : u)
-    if (m.on && m.law && n < 6 && cars.v[m.car].on && cars.v[m.car].gen == m.gen && cars.v[m.car].kind != VK_POLICE) l.armour[n++] = (int16_t)m.car;
+    if (m.on && m.law && n < 6 && cars.v[m.car].on && cars.v[m.car].gen == m.gen && !policeCar(cars.v[m.car].kind)) l.armour[n++] = (int16_t)m.car;
 }
 static void chopperMesh(Mesh &o, Mesh &blades, Mesh &strip) {
   MB m(&o);
@@ -83491,7 +83510,7 @@ struct Moments {
     for (auto &e : gEvents.last) {
       if (e.type == EV_CRASH && e.who >= 0 && e.mag > 7) {
         Vehicle &c = cars.v[e.who];
-        bool mine = e.who == me, cop = !mine && c.kind == VK_POLICE && c.driver == DR_COP && (e.by == DR_PLAYER || c.blame == DR_PLAYER);
+        bool mine = e.who == me, cop = !mine && policeCar(c.kind) && c.driver == DR_COP && (e.by == DR_PLAYER || c.blame == DR_PLAYER);
         if (!mine && !cop) continue;
         if (mine && hitT > 1.2f) nhit = 0, roll = 0;
         int with = -1;
@@ -83557,9 +83576,9 @@ struct Moments {
       } else if (e.type == EV_EXPLODE && (e.by == DR_PLAYER || len(e.p - hero.p) < 45))
         beat({BT_BOOM, t, t, t + 170, 30, e.p, e.who, -1}, .85f + (e.by == DR_PLAYER ? .15f : 0),
              e.who == me                                     ? "BLOWN UP"
-             : e.who >= 0 && cars.v[e.who].kind == VK_POLICE ? "TAKEDOWN"
+             : e.who >= 0 && policeCar(cars.v[e.who].kind) ? "TAKEDOWN"
                                                              : "KABOOM");
-      else if (e.type == EV_WRECKED && e.who >= 0 && e.by == DR_PLAYER && cars.v[e.who].kind == VK_POLICE && !lastOf(BT_BOOM, t - 5))
+      else if (e.type == EV_WRECKED && e.who >= 0 && e.by == DR_PLAYER && policeCar(cars.v[e.who].kind) && !lastOf(BT_BOOM, t - 5))
         beat({BT_HIT, t, t, t + 150, 20, e.p, e.who, -1}, .8f, "TAKEDOWN");
       else if (e.type == EV_BAIL && e.by == DR_PLAYER)
         beat({BT_THROWN, t, t, t + 200, 12 + e.mag, e.p, -1, e.who}, .62f + .3f * sat(e.mag / 22), "THROWN OFF", "SLAM", true);
@@ -84468,7 +84487,8 @@ inline void Traffic::init() {
   }
   if (!NEW_YORK) clearKerbs();
   for (auto &o : spot)
-    if (o.kind >= 0) o.kind = (int16_t)newer(o.kind, (uint32_t)(int)floorf(o.p.x * 3) * 31u + (uint32_t)(int)floorf(o.p.z * 3));
+    if (o.medic) o.kind = (int16_t)kitWith("AN AMBULANCE", VK_VAN);
+    else if (o.kind >= 0) o.kind = (int16_t)newer(o.kind, (uint32_t)(int)floorf(o.p.x * 3) * 31u + (uint32_t)(int)floorf(o.p.z * 3));
   Rng keep = cars.r;
   cars.r = Rng(5150);
   for (auto &o : spot)
@@ -84602,7 +84622,7 @@ inline bool Traffic::put(int id, float s, bool open) {
   a.kind = (uint8_t)kind;
   a.gen = ++cars.gens;
   a.col = cars.paintFor(kind);
-  a.drv = kind == VK_POLICE ? DR_COP : DR_CIVIL;
+  a.drv = policeCar(kind) ? DR_COP : DR_CIVIL;
   a.at = tick;
   a.plan[0] = id;
   a.s = s;
@@ -86246,7 +86266,7 @@ inline void Traffic::gather(const Snap &s, const View &v) {
     o.kind = f.kind;
     o.gen = f.gen;
     o.lights = f.lights;
-    o.driver = f.kind == VK_POLICE ? DR_COP : DR_CIVIL;
+    o.driver = policeCar(f.kind) ? DR_COP : DR_CIVIL;
     o.spinF = o.spinR = fmodf((f.odo + f.v * dt) / VEH[f.kind].wheelR, TAU * 40);
     for (float &q : o.susp) q = VEH[f.kind].cls == VC_CAR ? SUSP_REST : BIKE_SAG;
     if (VEH[f.kind].cls != VC_CAR) o.ex[BX_KICK] = -sat(1.2f - f.v);
@@ -88118,6 +88138,7 @@ struct Missions {
     if (Vehicle *c = veh(k)) return c;
     if (car[k].i >= 0 || len2(flat(p - hero.p)) > 140 * 140 || !Driver::loaded(p)) return nullptr;
     p = onLand(p);
+    if (kind == VK_VAN) kind = kitWith("A MASTER", VK_VAN);
     for (auto &c : cars.v)
       if (c.on && c.id != hero.veh && !c.mission && len(c.p - p) < VEH[kind].half.x + c.s().half.x + .6f) cars.remove(c.id);
     int i = cars.spawn(kind, p, yaw, VM_PARKED, col);
@@ -90047,7 +90068,7 @@ void Missions::vigil(float dt) {
                               "An usher gone bad",
                               "The Umbrella Thief of Passy"};
   Vehicle *c = mine();
-  if (!c || c->kind != VK_POLICE || c->wrecked) {
+  if (!c || !policeCar(c->kind) || c->wrecked) {
     if ((num[7] += dt) > 12) {
       quit("BADGE RETURNED");
       return;
@@ -90278,7 +90299,7 @@ void Missions::yard() {
   if (hero.veh < 0 && near2(onLand(WANTED.p), hero.p, 3)) gDash.hint("Still wanted: " + l, .3f);
   Vehicle *c = mine();
   if (!c) return;
-  auto it = std::find(wanted.begin(), wanted.end(), c->kind);
+  auto it = std::find(wanted.begin(), wanted.end(), oldKind(c->kind));
   if (it == wanted.end()) return;
   beacons.add(onLand(NJ_YARD), 3, 0x4aa8ff);
   gDash.hint("Lorraine wants this one. Park it in the yellow bay", .3f);
@@ -90448,7 +90469,7 @@ void Missions::idle(float dt) {
       sideBegin(TRICKS, i);
       return;
     }
-  if (c && (c->kind == VK_CAB || c->kind == VK_POLICE) && !c->wrecked && restT <= 0) {
+  if (c && (c->kind == VK_CAB || policeCar(c->kind)) && !c->wrecked && restT <= 0) {
     giftT = giftT < 0 ? 0 : giftT + dt;
     if (giftT < 7) gDash.hint(c->kind == VK_CAB ? "E: start a taxi shift" : "E: answer police calls", .2f);
     if (gKeys.act) {
@@ -92859,7 +92880,7 @@ struct Hud {
             break;
           }
       if (g == GU_CAR && s.veh >= 0 && (cars.v[s.veh].lights & Player::BLINK) == Player::BLINK) row.insert(row.begin(), {"X", "Hazards off"});
-      if (g == GU_CAR && s.veh >= 0 && cars.v[s.veh].kind == VK_POLICE)
+      if (g == GU_CAR && s.veh >= 0 && policeCar(cars.v[s.veh].kind))
         for (auto &r : row)
           if (!strcmp(r.d, "Horn")) r.d = "Siren";
       strip((x0 + x1) * .5f, yb - 15 + 20 * (1 - stripA), x1 - x0, row);
