@@ -76811,7 +76811,7 @@ void Police::drive(int i, float dt) {
             : hv > 10 && m.law     ? 145
                                    : 215) ||
        !tileReady(c.p) ||
-       ((m.task == Squad::BLOCK ? m.t > 60 : m.crew == 0 || dead || m.task == Squad::LEAVE || (m.law && m.foe < 0 && !hero.stars())) && d > 70)) &&
+       ((m.task == Squad::BLOCK ? m.t > 60 : m.crew == 0 || dead || m.task == Squad::LEAVE || (m.law && m.foe < 0 && !hero.stars() && (NEW_YORK || m.task != Squad::ANSWER))) && d > 70)) &&  // who drives to a call starts from farther off than that
       ::unseen(c.p, 60)) {
     for (auto &n : a)
       if (n.on && n.unit == i) n.unit = -1;
