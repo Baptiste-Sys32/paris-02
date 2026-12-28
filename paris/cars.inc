@@ -2282,11 +2282,26 @@ struct CarKit {
     }
   }
   // ---- wheels ----
-  // The steel wheel of buses and lorries: a deep bowl round a dark hub, nuts on a ring, holes at its edge
-  static CarShape::Rim heavy(Finish f, float rim, int nuts = 10) {
+  // The steel wheel of buses and lorries: a bowl round a dark hub, nuts on a ring, holes at its edge. deep: the outer one of a pair, whose disc lies far in.
+  // A heavy car has two designs: the first is for the front wheels, the second for the rear ones (Garage::draw)
+  static CarShape::Rim heavy(Finish f, float rim, int nuts = 10, bool deep = false) {
     CarShape::Rim d;
-    d.n = 0, d.dome = 0, d.rim = rim, d.f = f;
-    d.face = [f, nuts](Mesh &o, float r, float h) {
+    d.n = 0, d.dome = deep ? -1.1f : 0, d.rim = rim, d.f = f;
+    if (deep) d.face = [f, nuts](Mesh &o, float r, float h) {
+      Pen k(&o);
+      k.hy = 0;
+      k.m.st = f;
+      k.turn({0, 0, 0}, {0, 0, 1}, {{r - .012f, h * .80f}, {r * .93f, h * .55f}, {r * .88f, -h * .25f}, {r * .78f, -h * .42f}, {r * .38f, -h * .42f}}, 28);
+      k.m.st = S(0x24262a, M_PLAIN, .6f);
+      k.turn({0, 0, 0}, {0, 0, 1}, {{r * .38f, -h * .44f}, {r * .34f, h * .30f}, {r * .27f, h * .48f}, {.001f, h * .50f}}, 18);
+      for (int i = 0; i < nuts * 2; i++) {  // nuts and holes by turns
+        const float a = TAU * i / (nuts * 2), q = i & 1 ? .68f : .52f;
+        const vec3 p{cosf(a) * r * q, sinf(a) * r * q, -h * .42f};
+        k.m.st = i & 1 ? S(0x101112, M_PLAIN, .8f) : S(0x7f8486, M_METAL, .4f, 0, .6f);
+        i & 1 ? k.m.cyl(p, p + vec3{0, 0, .005f}, .026f, .026f, 8) : k.m.cyl(p, p + vec3{0, 0, .030f}, .016f, .014f, 6);
+      }
+    };
+    else d.face = [f, nuts](Mesh &o, float r, float h) {
       Pen k(&o);
       k.hy = 0;
       k.m.st = f;

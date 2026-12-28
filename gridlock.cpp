@@ -66053,10 +66053,11 @@ inline void Garage::draw(const Snap &s, const View &vw) {
       }
     }
     // wheels: suspension, steering, spin, and pushed askew by a bent body
-    const int ws = id % A.wheels[k];
+    const bool pairs = kit && (truckLike(k) || busLike(k)) && A.wheels[k] > 1;  // the rear wheels stand two by two and lie deep
     const float spd = len(hg.v);
     for (int i = 0; i < 4; i++) {
       if (gone >> (VP_WHEEL_FL + i) & 1) continue;
+      const int ws = pairs ? i > 1 : id % A.wheels[k];
       vec3 h = CarArt::hub(k, i, o.susp[i]);
       float camber = 0, toe = i < 2 ? -o.steer : 0;
       if (dn) {
