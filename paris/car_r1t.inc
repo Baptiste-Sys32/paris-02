@@ -89,9 +89,9 @@ static CarShape r1tShape() {
   c.cut.push_back({C::PANE, C::SIDE, q.side({{1716, 1332, 15}, {2630, 1332, 20}, {2674, 1744, 20}, {2330, 1742, 30}, {2249, 1722, -1}, {1977, 1544, 0}}), -.004f, {}, {}, {}, 1, 0});
   c.cut.push_back({C::PANE, C::SIDE, q.side({{2745, 1332, 20}, {3229, 1334, -1}, {3370, 1354, -1}, {3470, 1416, -1}, {3529, 1506, -1}, {3541, 1620, -1}, {3529, 1724, 30}, {3229, 1742, -1}, {2791, 1748, 20}}), -.004f, {}, {}, {}, 1, 0});
   c.cut.push_back({C::LAYER, C::FRONT, q.front({{-50, 1280, 0}, {840, 1280, 0}, {672, 1820, 0}, {-50, 1820, 0}}), 0, gloss, {}, {}, 2, 0, UPPER});
-  c.cut.push_back({C::SCREEN, C::FRONT, q.front({{-50, 1332, 0}, {500, 1336, -1}, {745, 1344, 70}, {612, 1766, 50}, {400, 1774, -1}, {-50, 1776, 0}}), 0, {}, {}, {}, 1, 0, UPPER});
+  c.cut.push_back({C::SCREEN, C::FRONT, q.front({{-50, 1332, 0}, {500, 1336, -1}, {785, 1344, 70}, {643, 1784, 50}, {400, 1794, -1}, {-50, 1796, 0}}), 0, {}, {}, {}, 1, 0, UPPER});
   c.cut.push_back({C::LAYER, C::BACK, q.front({{-50, 1340, 0}, {815, 1340, 0}, {672, 1798, 10}, {600, 1824, -1}, {-50, 1836, 0}}), 0, gloss, {}, {}, 2, 0, UPPER});
-  c.cut.push_back({C::SCREEN, C::BACK, q.front({{-50, 1410, 0}, {752, 1410, 25}, {630, 1736, 45}, {-50, 1742, 0}}), 0, {}, {}, {}, 1, 0, UPPER});
+  c.cut.push_back({C::SCREEN, C::BACK, q.front({{-50, 1410, 0}, {752, 1410, 25}, {630, 1736, 45}, {-50, 1742, 0}}), 0, S(0x14181b, M_PANE, .05f, 0, .50f), {}, {}, 1, 0, UPPER});
   c.cut.push_back({C::LAYER, C::BACK, q.front({{28, 1800, 0}, {415, 1792, 0}, {415, 1806, 0}, {28, 1814, 0}}), .004f, ruby, {}, {}, 0, 0, UPPER | ROOF});
   // the hatch of the tunnel behind the cab
   c.cut.push_back({C::SEAM, C::SIDE, q.side({{3670, 1217, 0}, {3910, 1213, -1}, {3991, 1184, -1}, {4063, 1126, -1}, {4151, 1026, 0}, {4091, 967, 0}, {3996, 829, 0}, {3915, 632, 0}, {3880, 618, 0}, {3326, 612, 0}, {3591, 1070, 60}, {3668, 1210, 0}}), 0, {}, {}, {}, 0, 0, TUB});
@@ -186,6 +186,17 @@ static CarShape r1tShape() {
   };
   c.rims = {loop};
   c.more = [](CarKit &kit, CarModel &o, int lod, Mesh *) {
+    if (lod == 1) {  // the dark middle of the upright lamps; plain white ovals would change to rings when one comes nearer
+      MB m(&o.body);
+      m.st = S(0x15171a, M_PLAIN, .25f);
+      static const vec2 w[] = {{.022f, .842f}, {.050f, .880f}, {.050f, 1.044f}, {.022f, 1.082f}};
+      for (float s : {-1.f, 1.f})
+        for (int i = 0; i < 3; i++) {
+          auto P = [&](float z, float y) { vec3 p, n; kit.find(CarShape::FRONT, z, y, p, n); return vec3{p.x + .020f, y, z * s}; };
+          const vec3 a = P(.624f - w[i].x, w[i].y), b = P(.624f + w[i].x, w[i].y), c = P(.624f + w[i + 1].x, w[i + 1].y), d = P(.624f - w[i + 1].x, w[i + 1].y);
+          s < 0 ? m.quad(a, b, c, d) : m.quad(d, c, b, a);
+        }
+    }
     if (lod) return;
     MB fin(&o.body);  // the aerial: a small dark fin at the back of the roof
     fin.st = S(0x0e1012, M_PLAIN, .3f);
