@@ -92992,17 +92992,36 @@ struct Chart {
             const StairMouth m = MetroMap::mouthOf(q, e, w);
             fixed.push_back({{(m.x0 + m.x1) * .5f, q.land, (m.z0 + m.z1) * .5f}, gMetro.line[q.line].col, BI_METRO, false, q.name, gMetro.line[q.line].name, gMetro.line[q.line].ink});
           }
-    if (!NEW_YORK)  // the openings that are in use: the number of the line, an M where several meet
+    if (!NEW_YORK) {  // one sign for a whole station, at the opening in use that lies closest to the middle of them: the number of the line, an M where several meet
+      struct One {
+        vec2 mid{0, 0};
+        int n = 0, at = -1, line = -1;
+        bool many = false;
+      };
+      std::map<int, One> one;
       for (int i = 0; i < RoomGraph::NM; i++) {
         const RoomMouthRow &m = ROOM_MOUTH[i];
-        int l = -1;
-        bool many = false;
-        for (int s = 0; s < RoomGraph::NS && roomGraph().mouth[i]; s++)
-          if (metroRooms().group[s] == m.group && RoomGraph::runs(s)) many |= l >= 0 && l != gMetro.stn[s].line, l = gMetro.stn[s].line;
-        if (l < 0) continue;
-        many |= strlen(gMetro.line[l].name) > 2;
-        fixed.push_back({{m.x, m.y, m.z}, many ? 0x2457c5 : gMetro.line[l].col, BI_METRO, false, ROOM_GROUP[m.group].name, many ? "M" : gMetro.line[l].name, many ? 0xffffff : gMetro.line[l].ink});
+        if (!roomGraph().mouth[i]) continue;
+        One &o = one[m.group];
+        for (int s = 0; s < RoomGraph::NS; s++)
+          if (metroRooms().group[s] == m.group && RoomGraph::runs(s)) o.many |= o.line >= 0 && o.line != gMetro.stn[s].line, o.line = gMetro.stn[s].line;
+        o.mid = o.mid + vec2{m.x, m.z}, o.n++;
       }
+      for (auto &g : one) {
+        One &o = g.second;
+        if (o.line < 0) continue;
+        float d = 1e9f;
+        for (int i = 0; i < RoomGraph::NM; i++) {
+          const RoomMouthRow &m = ROOM_MOUTH[i];
+          if (m.group != g.first || !roomGraph().mouth[i]) continue;
+          if (const float e = len(vec2{m.x, m.z} - o.mid * (1.f / o.n)); e < d) d = e, o.at = i;
+        }
+        const MetroLine &l = gMetro.line[o.line];
+        const bool many = o.many || strlen(l.name) > 2;
+        const RoomMouthRow &m = ROOM_MOUTH[o.at];
+        fixed.push_back({{m.x, m.y, m.z}, many ? 0x2457c5 : l.col, BI_METRO, false, ROOM_GROUP[g.first].name, many ? "M" : l.name, many ? 0xffffff : l.ink});
+      }
+    }
     for (auto &q : gMetro.stn)
       if (q.look == LK_OPEN) {  // no stairs: one walks in from the square
         const vec2 p = MetroMap::place(q, 0, 10);
