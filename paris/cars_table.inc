@@ -140,3 +140,103 @@
 #include "car_dolphin.inc"
 #endif
 #undef KIT_PLACE
+#define KIT_PLACE 26
+#if __has_include("car_corsac.inc")
+#include "car_corsac.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 27
+#if __has_include("car_scenic1.inc")
+#include "car_scenic1.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 28
+#if __has_include("car_smart.inc")
+#include "car_smart.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 29
+#if __has_include("car_kangoo1.inc")
+#include "car_kangoo1.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 30
+#if __has_include("car_master2.inc")
+#include "car_master2.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 31
+#if __has_include("car_boxer1.inc")
+#include "car_boxer1.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 32
+#if __has_include("car_taxi607.inc")
+#include "car_taxi607.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 33
+#if __has_include("car_police_xsara.inc")
+#include "car_police_xsara.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 34
+#if __has_include("car_police_master.inc")
+#include "car_police_master.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 35
+#if __has_include("car_ambulance.inc")
+#include "car_ambulance.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 36
+#if __has_include("car_post_kangoo.inc")
+#include "car_post_kangoo.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 37
+#if __has_include("car_agora_s.inc")
+#include "car_agora_s.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 38
+#if __has_include("car_agora_l.inc")
+#include "car_agora_l.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 39
+#if __has_include("car_fire_engine.inc")
+#include "car_fire_engine.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 40
+#if __has_include("car_bin_lorry.inc")
+#include "car_bin_lorry.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 41
+#if __has_include("car_street_cleaner.inc")
+#include "car_street_cleaner.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 42
+#if __has_include("car_delivery_lorry.inc")
+#include "car_delivery_lorry.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 43
+#if __has_include("car_scooter_booster.inc")
+#include "car_scooter_booster.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 44
+#if __has_include("car_scooter_speedfight.inc")
+#include "car_scooter_speedfight.inc"
+#endif
+#undef KIT_PLACE
+#define KIT_PLACE 45
+#if __has_include("car_scooter_x9.inc")
+#include "car_scooter_x9.inc"
+#endif
+#undef KIT_PLACE
