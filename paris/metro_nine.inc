@@ -444,7 +444,11 @@ void HallDress::lowHall() const {
   w.curtain(w.cut(part(LOW9 - .02f)), 0, -X, X, {}, [&](float, float v) { return vec2{UP + Y + .30f, std::max(UP + Y + .30f, UP + h.top(v) + .01f)}; }, -1, tiles(TI_PLASTER, 0xb9b6ac, .8f));
   const HallSkin blue = hallSkin('s', 0x2f4292);
   for (float g : {-1.f, 1.f}) {
-    for (float u = LOW9 + 3.6f; u < half - 4; u += 8.2f) laid(w.m, blue.k, [&] { Hung(w, g, u, -2.7f, 2.7f, .16f, Y, .02f).sheet(.010f, blue.f); });
+    const auto &q = set.side[g < 0];
+    std::vector<float> to;  // blue and cream change only between two things on the wall, never behind one
+    for (size_t i = 0; i + 1 < q.size(); i++)
+      if (const float u = (q[i].u + q[i].len * .5f + q[i + 1].u - q[i + 1].len * .5f) * .5f; u > (to.empty() ? LOW9 + .1f : to.back() + 2.6f) && u < half - 1) to.push_back(u);
+    for (size_t i = 0; i + 1 < to.size(); i += 2) laid(w.m, blue.k, [&] { Hung(w, g, to[i], 0, to[i + 1] - to[i], .16f, Y, .02f).sheet(.010f, blue.f); });
     const float v = g * (E + PILLAR9);
     for (float u : pillars9(half)) {
       Dig q = here(u);
