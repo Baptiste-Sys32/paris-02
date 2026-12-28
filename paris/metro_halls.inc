@@ -20,7 +20,9 @@ enum HallTop : uint8_t {
   HT_RIBS,    // plain white with deep beams across it, under them pipes and a duct
   HT_LINES,   // smooth sheets crossed by lines of light: a dark one shines like water
   HT_BAYS,    // square bays between broad beams, a great round lamp in each
-  HT_BARREL   // one wide vault in tile over everything
+  HT_BARREL,  // one wide vault in tile over everything
+  HT_RINGS,   // dark sheets of metal with rings of light; Z: three great ones round the middle, a band of bronze with holes, rays on the floor below
+  HT_CROSS    // smooth shallow vaults that cross each other, a dark cone for a lamp in each
 };
 enum HallLamp : uint8_t { HL_NONE, HL_TUBES, HL_SAUCERS, HL_SHORT, HL_BOXES, HL_LONG, HL_PAIRS, HL_DISCS, HL_FIELDS, HL_RAILS };  // LONG: rows of tubes from one end to the other; PAIRS: two and two round ones on short cylinders;
 // DISCS: a few very broad flat ones; FIELDS: square panes with bars; RAILS: long dark rails that hang low, lit from below
@@ -37,7 +39,7 @@ struct RoomFace {
   // column, R columns that carry the domes, g glass walls beside the gates, v a glass case with blue light, r a blue call pillar, l a figure of coloured light, e lift doors, h lamps on
   // the walls, u posters all round, H beams twice as heavy, or a grid with panels of dark steel; a the band has a pattern, q fields of blue and speckled mosaic in its passages; b the arches between the beams are bare cream brick, not painted;
   // O round piers that open towards the ceiling, K the square ones are in upright beige tile, M a wall of lit plans, S a black shop front that is shut, U a machine for money, p purple ticket machines, I a pair of
-  // screens over the gates, X a red cross or a green arrow at every lane, A its passages are in silver tile, G they are glazed brown, T they have girders or ribs like the hall, D the band is a row of green diamonds; a on a brown skirting: the pattern is brown too;
+  // screens over the gates, X a red cross or a green arrow at every lane, W the columns R are drums of grey stone, lit blue from below, w walls of smooth pale stone, t of bare concrete, A its passages are in silver tile, G they are glazed brown, T they have girders or ribs like the hall, D the band is a row of green diamonds; a on a brown skirting: the pattern is brown too;
   // f the cream tiles of the floor go on from the gates to the walls, s they are slabs of grey stone, n there are none, but bands of grey stone, x only the black asphalt
   const char *has;
 };
@@ -51,7 +53,7 @@ static const RoomFace ROOM_FACE[] = {
     {"Villiers", nullptr, HT_GRID, HL_NONE, 0x6f777c, TC_GREY, TC_GREY, HF_BLACK, 0xdceaff, 3, "NCrPn"},
     {"Europe", nullptr, HT_SHEETS, HL_NONE, 0x1b1c1e, TC_GREY, TC_DUSK, HF_BLACK, 0xffffff, 1, "rx"},
     {"Saint-Lazare", "12", HT_DOMES, HL_NONE, 0xe9e2d0, TC_GREEN, TC_GREEN, HF_CREAM, 0xfff4e2, 5, "RNF"},
-    {"Saint-Lazare", "14", HT_GRID, HL_NONE, 0x8a9296, 0x6d7174, 0x6d7174, HF_STONE, 0xffffff, 5, "NCrP"},
+    {"Saint-Lazare", "14", HT_RINGS, HL_NONE, 0x4b4e52, 0x6d7174, 0x6d7174, HF_STONE, 0xfff6e8, 5, "ZxwNCrP"},
     {"Saint-Lazare", nullptr, HT_BEAMS, HL_TUBES, HF_IRON, TC_BLACK, TC_GREEN, HF_BLACK, 0xffffff, 5, "NCBrbf"},
     {"Havre - Caumartin", nullptr, HT_SLATS, HL_NONE, 0xe6e0d2, TC_BLACK, TC_NIGHT, HF_BLACK, 0xffffff, 4, "uqCNf"},
     {"Opera", "A", HT_GRID, HL_NONE, 0x4a4f55, TC_BLACK, 0x8a3f4a, HF_STONE, 0xffffff, 4, "NBC"},
@@ -142,11 +144,11 @@ static const RoomFace ROOM_FACE[] = {
     // line 14
     {"Madeleine", nullptr, HT_FLAT, HL_LONG, 0xeeeae0, TC_GREY, TC_GREY, HF_BLACK, 0xffffff, 4, "SNP"},
     {"Pyramides", nullptr, HT_FLAT, HL_TUBES, 0xe4dfd2, TC_GREY, TC_GREY, HF_SALMON, 0xfff6e8, 3, "gIN"},
-    {"Pont Cardinet", nullptr, HT_LINES, HL_NONE, 0x2c3034, TC_BLACK, TC_NIGHT, HF_CREAM, 0xffffff, 3, "gINU"},
-    {"Cour Saint-Emilion", nullptr, HT_RIBS, HL_TUBES, 0xd8d2c6, TC_BLACK, TC_GREY, HF_PINK, 0xffffff, 3, "ONB"},
-    {"Bibliotheque Francois Mitterrand", nullptr, HT_LINES, HL_NONE, 0xe9dfc6, TC_BLACK, TC_OCHRE, HF_PINK, 0xfff0d8, 5, "gINCP"},
-    {"Olympiades", nullptr, HT_SLATS, HL_NONE, 0xb5824f, TC_BLACK, TC_GREY, HF_STONE, 0xfff2dc, 3, "gpNP"},
-    {"Maison Blanche", nullptr, HT_SLATS, HL_NONE, 0x191a1c, TC_BLACK, TC_GREY, HF_CREAM, 0xffffff, 2, "gPM"},
+    {"Pont Cardinet", nullptr, HT_RINGS, HL_NONE, 0x3a3e43, TC_BLACK, TC_NIGHT, HF_CREAM, 0xffffff, 3, "wgINU"},
+    {"Cour Saint-Emilion", nullptr, HT_RIBS, HL_TUBES, 0xd8d2c6, TC_BLACK, TC_GREY, HF_PINK, 0xffffff, 3, "wONB"},
+    {"Bibliotheque Francois Mitterrand", nullptr, HT_CROSS, HL_NONE, 0xe6d9b8, TC_BLACK, TC_OCHRE, HF_PINK, 0xfff0d8, 5, "RWwgINCP"},
+    {"Olympiades", nullptr, HT_SLATS, HL_NONE, 0xb5824f, TC_BLACK, TC_GREY, HF_STONE, 0xfff2dc, 3, "tgpNP"},
+    {"Maison Blanche", nullptr, HT_SLATS, HL_NONE, 0x191a1c, TC_BLACK, TC_GREY, HF_CREAM, 0xffffff, 2, "wgPM"},
 };
 // What stands on the pavement round the stairs.
 enum MouthStyle : uint8_t {
@@ -503,7 +505,8 @@ struct RoomLook {  // the finishes of a station away from its platforms
     static const unsigned FLOOR[4] = {0xa9a59b, 0x9c9a94, 0xb0a896, 0x8f9296};
     if (const RoomFace *q = hall >= 0 ? roomLooks().hall[hall] : roomLooks().group[g]) {
       const bool silver = hall < 0 && strchr(q->has, 'A'), brown = hall < 0 && strchr(q->has, 'G');  // its passages only
-      RoomLook o{silver ? tiles(TI_BEVEL, 0xa9b0b5, .06f) : brown ? tiles(TI_BEVEL, 0x8d5a34, .08f) : tiles(TI_BEVEL, 0xebe8e0, .10f), tiles(TI_FLAT, q->band, .12f), tiles(TI_FLAT, q->band, .12f), hall < 0 || q->floor == HF_BLACK ? tiles(TI_BITUME, HF_BLACK, .22f) : tiles(TI_FLOOR, q->floor, .28f), HALL_STEP, tiles(TI_FLAT, q->skirt, .14f)};
+      const bool smooth = strchr(q->has, 'w'), bare = strchr(q->has, 't');  // no tiles on the walls, and in the passages the floor of the hall
+      RoomLook o{smooth ? S(0xd6cfc0, M_STONE, .6f, 0, .3f) : bare ? S(0xaba89f, M_STONE, .85f, 0, .1f) : silver ? tiles(TI_BEVEL, 0xa9b0b5, .06f) : brown ? tiles(TI_BEVEL, 0x8d5a34, .08f) : tiles(TI_BEVEL, 0xebe8e0, .10f), tiles(TI_FLAT, q->band, .12f), tiles(TI_FLAT, q->band, .12f), (hall < 0 && !smooth && !bare) || q->floor == HF_BLACK ? tiles(TI_BITUME, HF_BLACK, .22f) : tiles(TI_FLOOR, q->floor, .28f), HALL_STEP, tiles(TI_FLAT, q->skirt, .14f)};
       o.row = q, o.light = rgb(q->light);
       return o;
     }
@@ -1067,6 +1070,7 @@ template <class Place, class Stand> static void furnish(const RoomFace &q, uint3
         for (int a = 0; a < 3; a++)
           for (int b = 0; b < 2; b++) stand('O', 0, (a - 1) * U * .62f, (b * 2 - 1) * V * .52f, .34f, .55f, 0.f);
         break;
+      case 'Z': stand('O', 0, 0.f, 0.f, .34f, .45f, 0.f); break;
       case 'v': place('v', 0, 1.7f, 1, W{s1, s0, 1}) || place('v', 0, 1.7f, -1, W{s0, s1, 0}); break;
       case 'r': place('r', 0, .5f, 1, W{s0, s1, 1}) || place('r', 0, .5f, -1, W{s1, s0, 0}); break;
       case 'l': place('l', 0, 1.5f, -1, W{1, s0, s1, 0}); break;
@@ -1224,6 +1228,55 @@ struct RoomPieces {
       }
     }
   }
+  static void ringOf(MB &b, vec3 c, float r0, float r1, int seg, Finish f) {  // flat, seen from below
+    b.st = f;
+    uint32_t v = 0;
+    for (int i = 0; i <= seg; i++) {
+      const vec3 e{cosf(TAU * i / seg), 0, sinf(TAU * i / seg)};
+      const uint32_t x = b.vert(c + e * r0, {0, -1, 0}, {0, 0});
+      b.vert(c + e * r1, {0, -1, 0}, {0, 0});
+      if (!i) v = x;
+    }
+    for (int i = 0; i < seg; i++) b.tri(v + i * 2, v + i * 2 + 1, v + i * 2 + 3), b.tri(v + i * 2, v + i * 2 + 3, v + i * 2 + 2);
+  }
+  void crossed(Dig &d, float U, float V, Finish shell) {  // three by three, each made of two vaults that go through each other
+    const float low = 2.42f, high = 2.95f;
+    const int N = 6;
+    for (int a = 0; a < 3; a++)
+      for (int b = 0; b < 3; b++) {
+        const vec2 c{(a - 1) * U * 2 / 3, (b - 1) * V * 2 / 3}, h{U / 3, V / 3};
+        auto at = [&](int i, int j) {
+          const float s = i * 2.f / N - 1, t = j * 2.f / N - 1;
+          return vec3{c.x + s * h.x, low + (high - low) * (1 - std::min(s * s, t * t)), c.y + t * h.y};
+        };
+        for (int i = 0; i < N; i++)
+          for (int j = 0; j < N; j++) {
+            const bool along = abs(i * 2 + 1 - N) < abs(j * 2 + 1 - N);  // which of the two is the higher one here
+            auto no = [&](int i, int j) {
+              const float s = i * 2.f / N - 1, t = j * 2.f / N - 1;
+              return norm(along ? vec3{-2 * s * (high - low) / h.x, -1, 0} : vec3{0, -1, -2 * t * (high - low) / h.y});
+            };
+            const bool other = (i * 2 + 1 - N) * (j * 2 + 1 - N) < 0;  // the edge where they meet goes along the seam of the two triangles
+            const int I[4] = {i, i + 1, i + 1, i}, J[4] = {j, j, j + 1, j + 1}, o = other;
+            vec3 p[4], n[4];
+            vec2 uv[4];
+            for (int k_ = 0; k_ < 4; k_++) p[k_] = at(I[(k_ + o) & 3], J[(k_ + o) & 3]), n[k_] = no(I[(k_ + o) & 3], J[(k_ + o) & 3]), uv[k_] = {p[k_].x, p[k_].z};
+            d.m.st = shell;
+            skin(d.m, {p[0], p[1], p[2], p[3]}, {n[0], n[1], n[2], n[3]}, {uv[0], uv[1], uv[2], uv[3]});
+          }
+        for (int i = 0; i < N; i++)  // shut between the edge of the wall and the vault, for who stands in the hall and for who looks up from a passage
+          for (int e = 0; e < 4; e++) {
+            if (e == 0 ? a : e == 1 ? a < 2 : e == 2 ? b : b < 2) continue;
+            const vec3 p = e < 2 ? at(e * N, i) : at(i, (e - 2) * N), q = e < 2 ? at(e * N, i + 1) : at(i + 1, (e - 2) * N), to = e < 2 ? vec3{e ? 1.f : -1.f, 0, 0} : vec3{0, 0, e > 2 ? 1.f : -1.f};
+            if (std::max(p.y, q.y) > WALL) d.face({p.x, WALL, p.z}, {q.x, WALL, q.z}, {q.x, std::max(q.y, WALL), q.z}, {p.x, std::max(p.y, WALL), p.z}, to * -1.f, look.tile);
+            if (std::min(p.y, q.y) < DOOR) d.face(p, q, {q.x, std::max(q.y, WALL), q.z}, {p.x, std::max(p.y, WALL), p.z}, to, look.tile);
+          }
+        const vec3 l{c.x, 2.46f, c.y};  // the cone hangs with its point upwards
+        d.m.st = S(0x24262a, M_METAL, .4f, 0, .3f);
+        turned(d.m, l, {{.27f, 0}, {.28f, .02f}, {.05f, .26f}, {.012f, .30f}, {.012f, high - 2.46f}}, 12);
+        disc(d.m, l + vec3{0, .004f, 0}, .26f, 12, S(rgb(look.row->light), M_GLOW, .4f, .15f));
+      }
+  }
   void domes(Dig &d, float U, float V) {  // three by three, each hanging between four corners
     const float low = 2.44f, high = 2.95f;
     const int N = 6;
@@ -1295,6 +1348,36 @@ struct RoomPieces {
       case HT_SMALL: shells(d, U, V, false, 5, 2.48f, 2.93f, .16f, 2.46f, look.tile, look.frieze, false); break;
       case HT_DOMES: domes(d, U, V); break;
       case HT_BARREL: shells(d, U, V, false, 1, 2.46f, 2.95f, .20f, 2.44f, look.tile, look.frieze, false); break;
+      case HT_CROSS: crossed(d, U, V, S(q.beam, M_PLAIN, .55f)); break;
+      case HT_RINGS: {
+        d.deck(-U, U, -V, V, H, S(q.beam, M_METAL, .35f, 0, .55f), -1);
+        for (int j = 1; j < 9; j++) d.block({lerp(-U, U, j / 9.f) - .008f, H - .012f, -V}, {lerp(-U, U, j / 9.f) + .008f, H, V}, S(0x0f1012, M_PLAIN, .5f), 8 | 16 | 32);
+        for (float s : {-1.f, 1.f}) d.block({-U, H - .14f, s * V}, {U, H, s * (V - .06f)}, S(q.band, M_METAL, .35f, 0, .5f), 1 | 2);
+        if (!look.has('Z')) {
+          for (int j = 0; j < 4; j++)
+            for (int l = -1; l < 2; l++) {
+              const vec3 c{lerp(-U, U, (j + .5f) / 4), H - .07f, l * V * .64f};
+              d.m.st = S(0x8c9094, M_METAL, .4f, 0, .6f), turned(d.m, c, {{.92f, 0}, {.92f, .07f}}, 24);
+              ringOf(d.m, c, .76f, .92f, 24, glow);
+              d.m.st = S(0x8c9094, M_METAL, .4f, 0, .6f), turned(d.m, c, {{.76f, .07f}, {.76f, 0}}, 24);
+            }
+          break;
+        }
+        const float R = std::min(U, V) * .66f;
+        for (int j = 0; j < 3; j++) ringOf(d.m, {0, H - .02f - .008f * j, 0}, R * (.38f + j * .24f), R * (.38f + j * .24f) + .20f, 40, S(rgb(q.light), M_GLOW, .4f, .15f - j * .02f));
+        const int n = 36;
+        for (int j = 0; j < n; j++) {  // the band of bronze round them hangs from the ceiling
+          const vec3 a{cosf(TAU * j / n) * (R + .1f), H - .42f, sinf(TAU * j / n) * (R + .1f)}, b{cosf(TAU * (j + 1) / n) * (R + .1f), H - .42f, sinf(TAU * (j + 1) / n) * (R + .1f)};
+          d.m.st = S(0x9a7448, M_SIGN, .4f);
+          for (int s = 0; s < 2; s++) {
+            const vec3 p = s ? a : b, r = s ? b : a, o = norm(vec3{a.x, 0, a.z}) * (s ? .012f : -.012f);
+            vec4 uv = RoomArt::holes;
+            uv.z = lerp(uv.x, uv.z, .25f);
+            d.m.quadUV(p + o, r + o, r + o + vec3{0, .42f, 0}, p + o + vec3{0, .42f, 0}, uv);
+          }
+        }
+        break;
+      }
       case HT_RIBS: {
         const Finish rib = S(q.beam, M_PLAIN, .6f), pipe = S(0xb9bcba, M_METAL, .5f, 0, .3f);
         d.deck(-U, U, -V, V, H, white, -1);
@@ -1543,6 +1626,13 @@ struct RoomPieces {
   void field(Dig &d, float U, float V, float gate, const vec4 *pit, const HallPlan &plan) {
     const float w = V - .095f, u9 = U - .095f, y = .004f;  // it ends before the sills of the doors, which lie as high
     auto clear = [&](float a, float b, float v0, float v1) { return !pit || b < pit->x || a > pit->y || v1 < pit->z || v0 > pit->w; };
+    if (look.has('Z'))  // rays from the round pier in the middle
+      for (int j = 0; j < 14; j++) {
+        const float t = TAU * (j + .5f) / 14, R = std::min(U, V) * .92f;
+        const vec2 e{cosf(t), sinf(t)}, r{-e.y, e.x}, p = e * .55f, o = e * R;
+        if (!clear(std::min(p.x, o.x) - .2f, std::max(p.x, o.x) + .2f, std::min(p.y, o.y) - .2f, std::max(p.y, o.y) + .2f)) continue;
+        d.face({p.x - r.x * .05f, y, p.y - r.y * .05f}, {o.x - r.x * .17f, y, o.y - r.y * .17f}, {o.x + r.x * .17f, y, o.y + r.y * .17f}, {p.x + r.x * .05f, y, p.y + r.y * .05f}, {0, 1, 0}, S(0x5d6063, M_PLAIN, .35f));
+      }
     if (look.has('x')) return;
     if (look.has('n')) {
       const Finish stone = tiles(TI_FLOOR, 0x7d7b77, .34f);
@@ -1853,6 +1943,15 @@ struct RoomPieces {
       case 'R': {  // a thick round column in tile with a wide head under the corners of four domes
         const int F = 16;
         const float r = .42f;
+        if (look.has('W')) {  // a squat drum with raised bands, a white head that opens into the vaults, blue light at its neck
+          e.m.st = S(0x7b766f, M_STONE, .75f, 0, .15f);
+          turned(e.m, {0, 0, 0}, {{.47f, 0}, {.47f, .16f}, {.43f, .18f}, {.43f, .72f}, {.46f, .74f}, {.46f, .82f}, {.43f, .84f}, {.43f, 1.42f}, {.46f, 1.44f}, {.46f, 1.52f}, {.43f, 1.54f}, {.43f, 1.92f}}, F);
+          e.m.st = S(0x4a78ff, M_GLOW, .4f, .07f), turned(e.m, {0, 0, 0}, {{.44f, 1.92f}, {.46f, 1.97f}}, F);
+          e.m.st = S(look.row->beam, M_PLAIN, .5f);
+          turned(e.m, {0, 0, 0}, {{.45f, 1.97f}, {.50f, 2.10f}, {.66f, 2.24f}, {.92f, 2.35f}, {1.30f, 2.44f}}, F);
+          e.hard({-.42f, 0, -.42f}, {.42f, 2.4f, .42f}, SF_CONCRETE);
+          return true;
+        }
         e.m.st = S(0xffffff, M_SIGN, .45f);
         const vec4 q = RoomArt::diamonds;
         for (int j = 0; j < F; j++) {  // the pattern goes four times round
