@@ -44783,6 +44783,14 @@ static bool kitCar(int k) { return k > VK_TUG && k < VK_SPORTBIKE; }
 static const KitCar &kitOf(int k) { return KIT_CARS[k - VK_TUG - 1]; }
 static const int VK_ROWS = VK_N - (VK_SPORTBIKE - VK_TUG - 1);  // tables with one row for each kind have none for the cars of the kit: rowOf() says which one is theirs
 static int rowOf(int k) { return k <= VK_TUG ? k : k < VK_SPORTBIKE ? kitOf(k).like : k - (VK_N - VK_ROWS); }
+// Which car stands or drives where one of an older kind was meant to. n: any number that belongs to the place, so that it is always the same one.
+static int newer(int k, uint32_t n) {
+  float f = (n * 2654435761u >> 12) / 1048576.f;
+  if (!NEW_YORK)
+    for (auto &q : KIT_CARS)
+      if (q.like == k && (f -= q.share) < 0) return q.kind;
+  return k;
+}
 static bool electric(int k) { return (k >= VK_TESLA3 && k <= VK_TESLAX) || k == VK_EDV || k == VK_R1T || k == VK_SEAL || k == VK_DOLPHIN; }  // no gears, no exhaust, a hum instead of an engine
 static bool manual(int k) {  // a clutch and a stick: on a hill nothing holds it but the brakes. The others stay where they stop
   k = rowOf(k);
@@ -51888,6 +51896,8 @@ struct Garage {
     static const unsigned ev[] = {0xf1f2f0, 0xf1f2f0, 0xf1f2f0, 0x9a1219, 0x9a1219, 0x0d0e10, 0x1c3a78, 0x44484c}, db[] = {0xb9bdbb, 0xb9bdbb, 0xb9bdbb, 0x1d3a2a, 0x141a2e, 0x5a1016},
                           civ[] = {0xc3141b, 0x101216, 0xa6abaf, 0x1f3f86, 0x7d8489, 0xe8e9e6}, pri[] = {0xb9c4bd, 0xa9b9c4, 0xc9cbc9, 0xe8e9e6, 0x7a1f24, 0x3c4a5e};
     static const unsigned r1[] = {0x2c5578, 0x2a6e6c, 0x3d4c3e, 0xe6e7e4, 0x595d61, 0x121416, 0xc79a2e, 0x7c2b22};
+    static const unsigned kit[] = {0x9ea4a9, 0x9ea4a9, 0x9ea4a9, 0x14171b, 0x14171b, 0xe9eae7, 0xe9eae7, 0x1a2747, 0x1a2747, 0x9c1a20, 0x5e6469, 0x1f3a30};  // what was sold in France about 2000
+    if (kitCar(kind)) return rgb(kit[r.i(12)]);
     static const unsigned mus[] = {0x1f3b2b, 0x1f3b2b, 0x9a1a1c, 0xe9e6da, 0x1d4f7c, 0x121316, 0x7d7a3a}, cou[] = {0xc4120e, 0xc4120e, 0xf0b400, 0xeeeeea, 0x101114},
                           duck[] = {0xa9c1cc, 0xe4dcc0, 0x9fb79a, 0xd9b23a, 0xb5452f, 0x8d9294, 0x6a8f9c}, seal[] = {0x7fb0c4, 0x7fb0c4, 0xeef0f0, 0x5b6268, 0x101215, 0x2c4a78},
                           dol[] = {0xe58f86, 0x4f8fc9, 0xeef0f0, 0xd8cbb0, 0x7fc3b8, 0x6b7076};
@@ -84410,6 +84420,8 @@ inline void Traffic::init() {
     spot.push_back(o);
   }
   if (!NEW_YORK) clearKerbs();
+  for (auto &o : spot)
+    if (o.kind >= 0) o.kind = (int16_t)newer(o.kind, (uint32_t)(int)floorf(o.p.x * 3) * 31u + (uint32_t)(int)floorf(o.p.z * 3));
   Rng keep = cars.r;
   cars.r = Rng(5150);
   for (auto &o : spot)
@@ -84483,7 +84495,7 @@ inline int Traffic::kindFor(int id) {
   for (float x : w) sum += x;
   float f = r.f() * sum;
   for (int k = 0; k < VK_N; k++)
-    if ((f -= w[k]) < 0) return k == VK_DELOREAN && r.chance(.12f) ? (int)VK_TIMECAR : k;  // one in eight of an already rare car
+    if ((f -= w[k]) < 0) return k == VK_DELOREAN && r.chance(.12f) ? (int)VK_TIMECAR : newer(k, (uint32_t)(f * -1e4f));  // one in eight of an already rare car
   return VK_CAB;
 }
 // Could the player notice something appearing at p? Behind him, round a corner or beyond reach he could not.
