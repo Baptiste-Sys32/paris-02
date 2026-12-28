@@ -44889,12 +44889,21 @@ static int heir(int k) {
       }
   return all > .999f ? best : k;
 }
+static bool american(int k) { return k == VK_SEDAN || k == VK_MUSCLE || k == VK_SUV || k == VK_LIMO || k == VK_MUSTANG; }  // not to be seen in Paris, unless he owns one
 // Which car stands or drives where one of an older kind was meant to. n: any number that belongs to the place, so that it is always the same one.
 static int newer(int k, uint32_t n) {
   float f = (n * 2654435761u >> 12) / 1048576.f;
+  if (!NEW_YORK && american(k)) {  // all its places go to the cars of the street, by their shares
+    float all = 0;
+    for (auto &q : KIT_CARS) all += q.street;
+    for (auto &q : KIT_CARS)
+      if (q.street > 0 && (f -= q.street / all) < 1e-4f) return q.kind;
+    return VK_COMPACT;
+  }
+  if (!NEW_YORK && k == VK_CHOPPER) return VK_SCOOTER;
   if (!NEW_YORK)
     for (auto &q : KIT_CARS)
-      if ((f -= (q.like == k && q.ofOld < 1 ? q.ofOld : 0) + (k == VK_COMPACT || k == VK_SEDAN || k == VK_CIVIC || k == VK_PRIUS ? q.street * .01f : 0)) < 0) return q.kind;
+      if ((f -= (q.like == k && q.ofOld < 1 ? q.ofOld : 0) + (k == VK_COMPACT || k == VK_CIVIC || k == VK_PRIUS ? q.street * .01f : 0)) < 0) return q.kind;
   return heir(k);  // last, so that a new Civic leaves the cars of the street their share
 }
 // A certain one of the kit by its title, for places where chance must not choose; in New York, or where its file is not there, the older one
@@ -44904,6 +44913,8 @@ static int kitWith(const char *title, int old) {
       if (!strcmp(q.title, title)) return q.kind;
   return old;
 }
+// What comes when the police or a mission calls for an older kind. What he owns does not pass here: a Mustang in an old saved game stays his.
+static int asked(int k, uint32_t n) { return k == VK_VAN ? kitWith("A MASTER", k) : american(k) || k == VK_CHOPPER ? newer(k, n) : heir(k); }
 static bool electric(int k) {  // no gears, no exhaust, a hum instead of an engine
   k = oldKind(k);
   return (k >= VK_TESLA3 && k <= VK_TESLAX) || k == VK_EDV || k == VK_R1T || k == VK_SEAL || k == VK_DOLPHIN;
@@ -76593,6 +76604,7 @@ int Police::unit(int kind, vec3 p, float yaw, int crew, int task) {
   if (kind == VK_VAN)
     while (((cars.gens + 1) * 2654435761u) >> 17 & 3) cars.gens++;  // a plain van without a plumber's name on it
   if (kind == VK_POLICE && (task == Squad::BLOCK || task == Squad::PATROL || task == Squad::ANSWER)) kind = newer(kind, cars.gens * 2654435761u >> 9);  // now and then the van; in a chase only the faster cars
+  kind = asked(kind, cars.gens * 2654435761u >> 9);
   int c = cars.spawn(kind, p, yaw, task == Squad::BLOCK ? VM_PARKED : VM_SIM, policeCar(kind) ? vec3{-1, 0, 0} : vec3{.016f, .018f, .024f});
   if (c < 0) return -1;
   Vehicle &v = cars.v[c];
@@ -77237,13 +77249,13 @@ void Police::dispatch(float dt) {
   }
   if (st == 0) return;
   blockT -= dt * (unseen < 1.5f);
-  static const int cars_[] = {0, 1, 2, 3, 4, 7}, suvs[] = {0, 0, 0, 0, 1, 2}, vans[] = {0, 0, 0, 0, 0, 2};
+  static const int cars_[] = {0, 1, 2, 3, 4, 7}, suvs[] = {0, 0, 0, 0, NEW_YORK ? 1 : 0, NEW_YORK ? 2 : 0}, vans[] = {0, 0, 0, 0, NEW_YORK ? 0 : 1, NEW_YORK ? 2 : 4};  // Paris has dark vans for both
   int n = unseen > 5 ? std::max(0, cars_[st] - 3) : 0, big = 0, van = 0;
   for (auto &q : u)
     if (q.on && q.law && q.task == Squad::CHASE) {
       n += q.crew > 0 || insiders((int)(&q - u)) > 0;
       big += cars.v[q.car].kind == VK_SUV;
-      van += cars.v[q.car].kind == VK_VAN;
+      van += oldKind(cars.v[q.car].kind) == VK_VAN;
     }
   if (spawnT <= 0) {
     spawnT = .5f;
@@ -77257,7 +77269,7 @@ void Police::dispatch(float dt) {
         const int side = hv < 8 || unseen > 1.2f ? 0 : quick > 0 && r.chance(.5f) ? -1 : 1;
         if (!spot(side < 0 ? 44 : 75, side < 0 ? 95 : 145, side, p, yaw)) return;
         int k = van < vans[st] ? VK_VAN : big < suvs[st] ? VK_SUV : VK_POLICE;
-        int i = unit(k, p, yaw, k == VK_VAN ? 4 : 2, Squad::CHASE);
+        int i = unit(k, p, yaw, k == VK_VAN && st > 4 && van < 2 ? 4 : 2, Squad::CHASE);
         if (i >= 0 && side < 0) {
           Vehicle &c = cars.v[u[i].car];
           c.v = c.fwd() * std::min(hv + 3, 32.f);
@@ -77623,7 +77635,7 @@ void Police::draw(MB &b, const Snap &s, const View &v) {
       Mesh t;
       MB m(&t);
       m.st = S(0xffffff, M_SIGN, .45f);
-      const VehSpec &sp = VEH[van ? VK_VAN : VK_SUV];
+      const VehSpec &sp = VEH[van ? asked(VK_VAN, 0) : VK_SUV];
       const vec3 c{van ? -1.0f : -.15f, sp.cy + (van ? .22f : -.07f), sp.half.z + (van ? .05f : .02f)}, h{van ? 1.42f : .95f, van ? .345f : .23f, 0};
       const vec4 u = LawSigns::side;
       const int NX = 14, NY = 4;
@@ -77631,7 +77643,10 @@ void Police::draw(MB &b, const Snap &s, const View &v) {
         for (int i = 0; i < NX; i++)
           for (int j = 0; j < NY; j++) {
             const float a = (float)i / NX, b_ = (float)(i + 1) / NX, d = (float)j / NY, e = (float)(j + 1) / NY;
-            auto P = [&](float s_, float t_) { return vec3{c.x + (s_ * 2 - 1) * h.x * z, c.y + (t_ * 2 - .87f) * h.y, c.z * z}; };
+            auto P = [&](float s_, float t_) {
+              const float y = c.y + (t_ * 2 - .87f) * h.y;
+              return vec3{c.x + (s_ * 2 - 1) * h.x * (NEW_YORK ? 1 : .8f) * z, y, (NEW_YORK ? c.z : .972f - .105f * std::max(0.f, y - 1.3f)) * z};  // the walls of the French van lean in
+            };
             m.quadUV(P(a, d), P(b_, d), P(b_, e), P(a, e), {lerp(u.x, u.z, a), lerp(u.y, u.w, d), lerp(u.x, u.z, b_), lerp(u.y, u.w, e)});
           }
       side[van].upload(t);
@@ -77665,7 +77680,7 @@ void Police::draw(MB &b, const Snap &s, const View &v) {
       float D = len(o.p - v.eye);
       if (D > 220) continue;
       mat4 X = mTrans(o.p) * mQuat(o.q);
-      const bool van = o.kind == VK_VAN;
+      const bool van = oldKind(o.kind) == VK_VAN;
       const vec3 *dn = o.dent >= 0 ? gDents.d[o.dent].d : nullptr;
       R.inst(&side[van], X, {1, 1, 1, 0}, dn && D < 90 ? R.defRow(sp.half, sp.cy, dn) : -1);
       const float x = van ? .35f : .0f, top = sp.cy + sp.half.y - (van ? .07f : .05f);
@@ -84658,7 +84673,7 @@ inline void Traffic::init() {
             break;
           }
         if (!q.round && k == q.levels / 2 - 1 && b.row == 0 && b.n < 16) o.kind = (int8_t) std::array<int, 5>{VK_TESLA3, VK_TESLAY, VK_TESLAX, VK_DOLPHIN, VK_R1T}[ev];  // at the chargers
-        if (b.rare) o.kind = (int8_t) std::array<int, 6>{VK_DELOREAN, VK_COUNTACH, VK_DB5, VK_MUSTANG, VK_2CV, VK_SPORT}[b.n % 6], o.locked = false;
+        if (b.rare) o.kind = (int8_t) std::array<int, 6>{VK_DELOREAN, VK_COUNTACH, VK_DB5, NEW_YORK ? VK_MUSTANG : VK_2CV, VK_2CV, VK_SPORT}[b.n % 6], o.locked = false;
         // long ones look out into the lane rather than into the wall, broad ones keep clear of the column
         const float e = std::min(a, ParkMap::DEEP * .5f - .14f - VEH[o.kind].half.x), w1 = std::max(0.f, ParkMap::BAY * .5f - .42f - VEH[o.kind].half.z), h = clampf(c, q.round || b.n % 3 ? -.13f : -w1, q.round || b.n % 3 != 2 ? .13f : w1);
         o.p = b.p + vec3{b.back.x * e + b.back.y * h * (b.back.y > 0 ? 1 : -1) * (q.round ? 0 : 1), .01f, b.back.y * e};
@@ -88344,7 +88359,7 @@ struct Missions {
     if (Vehicle *c = veh(k)) return c;
     if (car[k].i >= 0 || len2(flat(p - hero.p)) > 140 * 140 || !Driver::loaded(p)) return nullptr;
     p = onLand(p);
-    if (kind == VK_VAN) kind = kitWith("A MASTER", VK_VAN);
+    kind = asked(kind, (uint32_t)(int)floorf(p.x) * 31u + (uint32_t)(int)floorf(p.z));
     if (kind == VK_BUS) kind = kitWith("A CITY BUS", VK_BUS);
     if (kind == VK_TRUCK) kind = kitWith("A DELIVERY LORRY", VK_TRUCK);
     for (auto &c : cars.v)
@@ -90497,7 +90512,7 @@ void Missions::tricks(float dt) {
 
 // Lorraine takes any car that is on her list, whenever it rolls into the yellow bay.
 void Missions::yard() {
-  if (len2(flat(hero.p - NJ_YARD)) > 100 * 100) return;
+  if (!NEW_YORK || len2(flat(hero.p - NJ_YARD)) > 100 * 100) return;  // half her list are cars that Paris does not have
   if (!(done >> 2 & 1)) return;
   if (wanted.empty())
     for (int i = 0; i < LIST_N; i++) wanted.push_back(LIST[i].kind);
@@ -90649,7 +90664,7 @@ void Missions::idle(float dt) {
         return;
       }
     }
-  if ((done & 2) && bought < STOCK_N) {
+  if (NEW_YORK && (done & 2) && bought < STOCK_N) {
     const auto &q = STOCK[bought];
     if (!pitched && !bought && hero.cash >= q.price && callT <= 0 && restT <= 0 && gDash.line.empty()) {
       pitched = true;
