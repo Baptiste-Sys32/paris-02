@@ -958,8 +958,12 @@ struct CarKit {
             const Finish own = pane ? black : f;
             if (top && top->what == CarShape::LAMP)
               well();  // in place of the dark wall, which would show through the cover as a thick black rim
-            else
-              wall(h, p[i], p[j], p[i] - n[i] * .017f, p[j] - n[j] * .017f, dim(own, .40f), dim(own, .04f), li, lj, true);
+            else {
+              // the turned-in edge is a dull dark flange: clear coat in a gap one pixel wide would sparkle in the sun
+              const bool paint = own.mat == M_CARPAINT;
+              const Finish rim = S(0x1a1b1c, M_PLAIN, .7f);
+              wall(h, p[i], p[j], p[i] - n[i] * .017f, p[j] - n[j] * .017f, paint ? rim : dim(own, .40f), paint ? dim(rim, .3f) : dim(own, .04f), li, lj, true);
+            }
             if (!inside) wall(h, p[i] - n[i] * .017f, p[j] - n[j] * .017f, p[i] - n[i] * .018f + li * .012f, p[j] - n[j] * .018f + lj * .012f, black, black, n[i], n[j], false);
           } else if (what == CarShape::ARCH) {
             if (inside) continue;
@@ -1344,7 +1348,7 @@ struct CarKit {
   // The inside of the shell: a coarser net with the same windows and doors cut into it, turned over and moved in.
   void lining(CarModel &o) {
     const auto &C = c.cabin;
-    CarKit in(c, s, .010f, .5f, .004f);
+    CarKit in(c, s, .010f, .22f, .004f);  // pieces this short bend with the metal: in longer ones the lining came through a badly dented door
     in.lay();
     std::vector<Piece> t;
     for (auto &q : in.skin) {
@@ -1496,7 +1500,10 @@ struct CarKit {
     // ---- floor, tunnel, lever, pedals
     const float xr = C.rear.x - .20f;
     m.st = C.carpet;
-    m.bbox({xr, C.floor - .02f, -.72f}, {s.axF - c.arch[0].r - .01f, C.floor, .72f});
+    for (int i = 0; i < 8; i++) {  // in eight pieces, so that a dent in the sill bends it too: in one piece it came out through the metal
+      const float x0 = xr, x1 = s.axF - c.arch[0].r - .01f;
+      m.bbox({lerp(x0, x1, i / 8.f), C.floor - .02f, -.70f}, {lerp(x0, x1, (i + 1) / 8.f), C.floor, .70f});
+    }
     m.bbox({s.axF - c.arch[0].r - .02f, C.floor - .02f, -.47f}, {C.firewall, C.floor, .47f});
     m.st = black;
     m.bbox({C.firewall - .01f, C.floor, -.62f}, {C.firewall, C.dash[0].y - .03f, .62f});
