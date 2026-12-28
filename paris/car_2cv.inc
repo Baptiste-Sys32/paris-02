@@ -446,7 +446,7 @@ static CarShape duckShape() {
   }
   // ---- inside ----
   auto &i = c.cabin;
-  i.helm = {.400f, .890f, -.29f}, i.helmR = .205f, i.helmTilt = .62f, i.spokes = 1;
+  i.helm = {.400f, .890f, -.29f}, i.helmR = .205f, i.helmTilt = .62f, i.spokes = 6;
   i.bare = true;
   i.floor = .395f, i.firewall = .60f;
   i.dash = {{.60f, 1.000f}, {.575f, 1.000f}, {.545f, .990f}, {.535f, .965f}, {.55f, .925f}, {.575f, .910f}, {.59f, .900f}};
