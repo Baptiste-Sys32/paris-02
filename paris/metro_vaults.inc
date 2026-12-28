@@ -376,10 +376,15 @@ struct HallMid {
   char kind = 0;                        // o: their lower corners are round too, b: and upright bars stand in them
   int bills = 1;                        // so many posters side by side
   bool named = false;                   // over every other opening the name
+  char back = 0;                        // no way through: g a plate of grey metal with holes behind them, and the name over every one, b darkness
 };
 static const HallMid HALL_MID[] = {
     {"4", "Les Halles", 13, 1, {0, 0}, 2.60f, -.62f, 2.62f, .55f, false},
     {"11", "Telegraphe", 11, 2, {-.95f, .95f}, .62f, -.62f, 1.78f, .62f, true},
+    {"8", "Grands Boulevards", 13, 2, {-1.15f, 1.15f}, .50f, -.62f, 1.72f, .50f, true},
+    {"8", "Bonne Nouvelle", 13, 1, {0, 0}, .46f, -.62f, 1.62f, .46f, true},
+    {"8", "Strasbourg - Saint-Denis", 11, 1, {0, 0}, .72f, -.50f, 1.62f, .72f, true, 0, 1, true, 'g'},
+    {"8", "Republique", 13, 2, {-1.15f, 1.15f}, .52f, -.62f, 1.92f, .52f, true, 0, 1, false, 'b'},
     {"9", "Grands Boulevards", 7, 1, {0, 0}, .48f, -.62f, 1.44f, .48f, true, 0, 4},
     {"9", "Strasbourg - Saint-Denis", 9, 1, {0, 0}, 1.05f, .12f, 1.32f, .60f, true, 'b', 2, true},
     {"9", "Bonne Nouvelle", 7, 1, {0, 0}, .46f, -.62f, 1.34f, .46f, true, 0, 2},
@@ -387,6 +392,10 @@ static const HallMid HALL_MID[] = {
 };
 void HallDress::divide(bool fine) {
   static constexpr float T = .09f;  // half as thick as that: trains pass close by on either side
+  const HallLook *own = &k;  // the frames on it may be others than over the platforms: then there is a row for it whose line begins with =
+  for (auto &r : HALL_LOOK)
+    if (r.line[0] == '=' && !strcmp(r.line + 1, k.line) && !strcmp(r.name, k.name)) own = &r;
+  const HallDress on(w, *own, h, stn);
   const HallMid *q = nullptr;
   for (auto &r : HALL_MID)
     if (!strcmp(r.line, k.line) && !strcmp(r.name, k.name)) q = &r;
@@ -435,9 +444,11 @@ void HallDress::divide(bool fine) {
         }
       }
     });
+    if (q->back)
+      for (int i = 0; i < q->n; i++) blind(d, q->at[i], q->hw - .002f, q->sill, q->top, q->round, q->back);
     if (!fine) continue;
-    if (q->named && !(j & 1))
-      for (float g : {-1.f, 1.f}) d.sign({0, q->top + .16f + k.ph * .5f, g * (T + .012f)}, k.pw, k.ph, {0, 0, g}, name, .05f);
+    if (q->named && (q->back || !(j & 1)))
+      for (float g : {-1.f, 1.f}) d.sign({0, q->top + (q->back ? .14f : .16f) + k.ph * .5f, g * (T + .012f)}, k.pw, k.ph, {0, 0, g}, name, .05f);
     if (gates)
       for (float g : {-1.f, 1.f}) d.along(-q->hw, q->hw, g * (T + .004f), -.98f, -.80f, g, S(0x17181a, M_PLAIN, .6f));  // a slit for the air
     d.hard({a, foot - .3f, -T}, {b, q->sill, T}, SF_BRICK), d.hard({a, q->top, -T}, {b, roof, T}, SF_BRICK);
@@ -448,7 +459,7 @@ void HallDress::divide(bool fine) {
     }
   }
   if (!fine) return;
-  const float r = k.frame == 'l' ? .10f : .055f, pitch = k.frame == 'l' ? 4.6f : 2.95f;
+  const float r = own->frame == 'l' ? .10f : .055f, pitch = own->frame == 'l' ? 4.6f : 2.95f;
   for (int j = 1; j < q->bays && q->ads; j++) {
     Dig d = here(-half + j * step);
     static constexpr float X = 1.42f, y0 = -.02f, y1 = 2.11f;
@@ -457,8 +468,8 @@ void HallDress::divide(bool fine) {
         const float z = g * (T + .004f), x = (b_ - (q->bills - 1) * .5f) * pitch;
         std::vector<Knot> e;
         for (vec2 c : {vec2{1, -1}, vec2{1, 1}, vec2{-1, 1}, vec2{-1, -1}}) e.push_back({{x + c.x * (X + r), c.y > 0 ? y1 + r : y0 - r, z}, {c.x, c.y, 0}, {0, 0, g}});
-        if (k.frame == 'l') leafy(d.m, e, r), palm(d.m, {x, y1 + 2 * r, z}, {1, 0, 0}, {0, 1, 0}, {0, 0, g}, X + r, true);
-        else bead(d.m, e, r, S(k.rim, M_PLAIN, .2f));
+        if (own->frame == 'l') on.leafy(d.m, e, r), on.palm(d.m, {x, y1 + 2 * r, z}, {1, 0, 0}, {0, 1, 0}, {0, 0, g}, X + r, true);
+        else if (own->frame != '-') bead(d.m, e, r, S(own->rim, M_PLAIN, .2f));
         d.sign({x, (y0 + y1) * .5f, z + g * .006f}, 2 * X, y1 - y0, {0, 0, g}, Posters::wideAt(stn, 40 + (j * q->bills + b_) * 2 + (g > 0)), .15f);
       }
   }

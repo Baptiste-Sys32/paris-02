@@ -8,7 +8,7 @@
 // ============================================================================
 static constexpr unsigned TILE_WHITE = 0xf3f1ea;
 struct HallLook {
-  const char *line, *name;
+  const char *line, *name;  // with a = before the line: a row that is only about the frames on the wall between the tracks, see HALL_MID
   char vault;            // in the open: G a roof of glass and boards on trusses, A folded roofs of metal on posts, see metro_sky.inc. Below ground: B tiles over everything, P tiles below and paint above, U tiles, upright to 3 m and high, I a flat ceiling of steel beams with little arches between them,
                          // L a liner of metal before the wall and tiles above it, C sheets of copper all round, with straps full of rivets, D a narrow vault over either track and its platform and a wall with openings between the two, W a wide one: behind the platform on the left, which is an island, lies a third track, T two vaults side by side, each over an island between two tracks, M a great hall of 1998 or later: a row of MODERN says what it is built of
   char tile;             // of the walls, see hallSkin
@@ -263,6 +263,11 @@ static const HallLook HALL_LOOK[] = {
     {"8", "Ecole Militaire", 'I', 'b', 0, 0, 0x787c80, 0xe8e4d8, 0x2b6046, '-', 'e', 2.10f, .42f, 2.11f, nullptr, 'm', 0xc4c8ca, 'a', 0xbdde24, 5, 'w', 0x9a9da0, 'j', 0x9a9da0, {"n J n J n b n H n J n J n v n J n", "n J n H n J n v n J n J n b n J n"}, 0, TILE_WHITE, "r"},
     {"10", "Avenue Emile Zola", 'I', 'b', 0, 0, 0x3d5375, 0xf0ede4, 0x2b6046, '-', 'e', 2.40f, .30f, 2.11f, nullptr, 'm', 0x9a9c9e, 'a', 0x5a7fc4, 5, 'w', 0x9a9da0, 't', 0x8f8d88, {"n s n p n s n Z n s n p n v s n", "n s n Z n s n p n s n s n v p n"}, 0, TILE_WHITE, "Or"},
     {"10", "Charles Michels", 'I', 'b', 0, 0, 0x9a9b9d, 0xdedcd2, 0x82402f, 'c', 'e', 2.50f, .35f, 2.11f, nullptr, 'm', 0xc4c8ca, 'a', 0xf0de1e, 5, 'w', 0x9a9da0, 'i', 0x9a9da0, {"n J n H J n Z n J n H n v n J n", "n J n J n v n J H n b n J n J n"}, 0, TILE_WHITE, "rK", 0, 0x3157bd},
+    {"8", "Grands Boulevards", 'D', 'b', 0, 0, 0, 0, 0, '-', 'e', 1.95f, .40f, 1.97f, nullptr, 'm', 0x3a3c3f, 'm', 0xff781d, 4, 't', 0xbd3924, 'a', 0xa8301f, {"n s n p n s n b n s n p n s n v n s n p n s n", "n p n s n s n v n s n p n s n b n s n s n p n"}, 0, TILE_WHITE, "r"},
+    {"8", "Bonne Nouvelle", 'D', 'b', .25f, 0, 0, 0, 0x6b3a28, '-', 'd', 2.36f, .54f, 1.97f, "BONNE NOUVELLE", 'l', 0xa8782c, 'm', 0xcecdca, 2, 'b', 0x1b1b1d, 'c', 0x17171a, {"n s n p n s n Z n s n p n b n s n v n s n p n s", "s n p n s n b n p n s n Z n s n p n s n v n s n"}, 0, TILE_WHITE, "r"},
+    {"8", "Strasbourg - Saint-Denis", 'D', 'b', .08f, 0, 0, 0, 0x4a4c4e, 'c', 'e', 1.40f, .52f, 1.95f, "Strasbourg|Saint-Denis", 'm', 0x2f3032, 'a', 0x8cc21f, 4, 'w', 0x9a9da0, 'a', 0xb9bda2, {"n s n p n s n B n s n p n s n v n s n b n s n", "n p n s n s n v n s n B n s n p n s n b n s n"}, 0, TILE_WHITE, "r"},
+    {"=8", "Strasbourg - Saint-Denis", 'D', 'b', 0, 0, 0, 0, 0, '-', '-', 1, 1, 1, nullptr, 'l', 0x8a6c40, '-', 0, 0, 'w', 0, 'a', 0, {"", ""}},
+    {"8", "Republique", 'D', 'b', 0, 0, 0, 0, 0, '-', 'e', 1.95f, .40f, 1.97f, nullptr, 'm', 0xdad7cc, 'm', 0xf4c51e, 5, 't', 0xe09a2c, 'a', 0xd9a22a, {"n s n s n p n B n s n s n v v n s n p n s n", "n p n s n s n v n s n p n s n B n s n s n p n"}, 0, TILE_WHITE, "red"},
 };
 static const HallLook *hallLook(int stn, bool left = false) {  // left: what its left side has of its own, mostly nothing
   static const std::vector<const HallLook *> all = [] {
@@ -565,7 +570,7 @@ struct LookArt {
   inline static std::vector<vec4> plate;  // by row of HALL_LOOK
   inline static vec4 map[2], ways, ren, wells, tube, gaps, channel, sickle, rivets, box, long_, letters[2], vend, door, red, papers, potato[2], plant, field, foil[2], fan, warn, alarm, spots, arch, stele, mural[3], garden[3], holes, light, scenes, blue[2], screen[2], memorial, disks, threes, sparks, rings, leaves[3];
   inline static vec4 wing, strips, tray, arm;  // see metro_vaults.inc
-  inline static vec4 oval, slatted, wheels[2];  // see metro_left.inc
+  inline static vec4 oval, slatted, wheels[2], mesh;  // see metro_left.inc
   inline static vec4 studs, port, scene[12], gear[2], points, script[3], bust, cloth, plates;
   inline static std::vector<vec4> under;  // by row of HALL_LOOK: the strip under the name
   inline static vec4 clay, crest, cabin[2];  // see metro_nine.inc
@@ -1693,6 +1698,7 @@ struct HallDress {
   void slabs() const;
   void lampLeft(float g, float v, float y, vec2 row) const;
   void stones() const;
+  void blind(Dig &d, float at, float hw, float sill, float top, float round, char back) const;
   void netting() const;
   void sheets9() const;
   void paler(float g) const;

@@ -60,6 +60,21 @@ bool LookArt::named(Paint &p, const HallLook &k, const char *say) {
       for (int i = 1; i < 17; i++) p.fill(0x0a1026, e + i * c - .7f, e, 1.4f, H, .45f);
     return true;
   }
+  if (k.plate == 'd') {  // as on line 9: every letter stands a little higher or lower than the last one, cut like those over a cinema
+    float s = h * .74f, all = 0, x = 0;
+    for (char c : a) all += printed(std::string(1, c).c_str(), F_COND, s);
+    const float fit = std::min(1.f, w * .84f / all);
+    s *= fit, all *= fit;
+    p.all(0x0c0c0e);
+    static const float up[] = {.02f, -.05f, .06f, -.02f, .05f, 0, -.05f, .05f, -.03f, .06f, -.05f, .03f, -.02f, .05f};
+    const float gap = (w * .93f - all) / std::max<size_t>(1, a.size() - 1);
+    x = w * .035f;
+    for (size_t i = 0; i < a.size(); i++) {
+      const std::string c(1, a[i]);
+      p.text(c.c_str(), F_COND, s, x, h * (.5f + up[i % 14]), 0xf4f2ea, 1e9f, -1), x += printed(c.c_str(), F_COND, s) + gap;
+    }
+    return true;
+  }
   if (k.plate != 'e' || (b.empty() && !k.wing)) return false;
   p.all(k.wing && k.vault == 'I' ? k.wing : 0x141f66);
   if (b.empty()) return p.text(a.c_str(), F_HELV, h * .66f, w * .5f, h * .5f, 0xefece4, w * .92f), true;
@@ -116,6 +131,15 @@ void LookArt::left(const std::function<void(vec4 &, int, int, const std::functio
       p.fill(0x2f6fb0, 0, 133, 1024, 2.4f);  // a line like that of a metro map joins them
       for (int j = 0; j < 14; j++) p.disc(0xffffff, j * 73.14f + 36, 134, 4.4f), p.ring(0x2f6fb0, j * 73.14f + 36, 134, 4.4f, 2);
     });
+  add(mesh, 160, 240, [](Paint &p) {  // grey metal full of holes, in three fields one above the other
+    p.all(0x707476);
+    for (int j = 0; j < 3; j++) {
+      p.fill(0x9da1a3, 0, j * 80.f, 160, 3), p.fill(0x54585a, 0, j * 80.f + 77, 160, 3);
+      for (int y = 0; y < 11; y++)
+        for (int x = 0; x < 23; x++) p.disc(0x34383a, 5 + x * 6.8f + (y & 1) * 3.4f, j * 80.f + 9 + y * 6.3f, 1.7f);
+    }
+    p.fill(0x9da1a3, 0, 0, 3, 240), p.fill(0x54585a, 157, 0, 3, 240);
+  });
 }
 
 // ---- things along the walls ----
@@ -253,6 +277,14 @@ void HallDress::stones() const {
       d.block({-.42f, y0 - .05f, g * 3.3f}, {.42f, y0 - .03f, g * 6.2f}, tray_);
     }
   }
+}
+// ---- the openings of a wall between two halls that lead nowhere ----
+void HallDress::blind(Dig &d, float at, float hw, float sill, float top, float, char back) const {
+  if (back == 'b') {
+    for (float g : {-1.f, 1.f}) d.along(at - hw, at + hw, g * .004f, sill, top, g, S(0x0a0a0b, M_PLAIN, .9f));
+  } else
+    for (float g : {-1.f, 1.f}) d.sign({at, (sill + top) * .5f, g * .012f}, 2 * hw, top - sill, {0, 0, g}, LookArt::mesh, .02f);
+  if (w.fine) d.hard({at - hw, sill, -.03f}, {at + hw, top, .03f}, SF_METAL);
 }
 
 // What a hall has besides, by the letters of HallLook::has that only this file knows.
