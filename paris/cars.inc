@@ -23,6 +23,7 @@ struct CarShape {
   std::vector<Rib> rib;
   std::vector<int> fold;  // points of the ribs at which the skin has an edge
   std::vector<int> foldFar;  // which of them the far version holds; empty: all
+  float slack = 1;        // how much farther than usual the net may lie off the surface: for big cars full of curves
   std::vector<int> spare;        // lines along the car which only the near version has to hold, for sides made of many of them
   struct Arch {
     float r, y, out, wide;  // of the wheel opening: radius, height of its middle, how far its lip stands out and over what width
@@ -204,6 +205,13 @@ struct CarShape {
     What on;            // the part it is fixed to
   };  // a spoiler
   std::vector<Lip> lip;
+  struct Wing {
+    Line back;              // {z, x}: its rear edge from the middle out; none if empty
+    Line top, deep;         // {z, height of that edge}, {z, from there to its front edge}, at the same places
+    float thick = .014f, foot = .5f;  // z of the two struts under it
+    Finish f, under, light; // light: a strip in its rear edge
+    float to = 0;           // how far out that goes
+  } wing;  // a blade that stands free over the rear window, on the tailgate
   vec3 exhaust{0, 0, 0};  // the end of the pipe; none if x is 0
   float pipe = .018f;     // its radius
   std::vector<vec3> pipes;  // more of them
@@ -241,6 +249,7 @@ struct CarShape {
     bool plain = false;         // an electric car of today: it does not rise, a pale band and a slot for the air run across it, a wide console stands between the seats
     float belt;                 // the lining is plastic below this height at the pillars, cloth above
     vec3 rear;                  // the hip of who sits on the bench
+    vec3 third{0, 0, 0};        // and on two seats behind that
     float bench = 0;            // half its width; 0: from wall to wall. For cars whose sides lean in over its back
     float shelf, shelfX0, shelfX1;  // parcel shelf: height, from, to
     float wall = 0;             // x of a wall behind the seats: vans. None if it is 0
@@ -271,7 +280,7 @@ struct CarKit {
   float tol, most, fine;  // how far the net may lie off the surface, its longest edge, how far an outline may be simplified
   std::vector<Piece> skin, whole;  // whole: before the knife, for finding places on it
   std::vector<vec3> lid[2];        // the edge of the bonnet as the net has it, from the middle of the nose to the middle of the cowl and beyond; the same of the boot lid
-  CarKit(const CarShape &shape, const VehSpec &spec, float tol_, float most_, float fine_) : c(shape), s(spec), tol(tol_), most(most_), fine(fine_) { surfaces(); }
+  CarKit(const CarShape &shape, const VehSpec &spec, float tol_, float most_, float fine_) : c(shape), s(spec), tol(tol_ * (tol_ < .01f ? shape.slack : lerp(1.f, shape.slack, .2f))), most(most_), fine(fine_) { surfaces(); }
 
   // ---- the surfaces ----
   static float herm(float a, float b, float ta, float tb, float u) {
@@ -1207,7 +1216,8 @@ struct CarKit {
   // A frame on the skin: x to the right of somebody who looks at it, z out
   mat4 place(CarShape::From f, float across, float up, float off = 0) const {
     vec3 p{0, 0, 0}, n{0, 0, 1};
-    mirrored(f, across, up, p, n);
+    // the half that is made may end a hair beside the middle
+    if (!mirrored(f, across, up, p, n) && mirrored(f, across + .002f, up, p, n) && across == 0) p.z = 0;
     const vec3 u = norm(projPlane({0, 1, 0}, n));
     return mTrans(p + n * off) * mQuat(qbasis(cross(u, n), u));
   }
@@ -1513,6 +1523,36 @@ struct CarKit {
         const vec3 a = p - n * .01f, b = m + vec3{.02f, -h.y * .35f, -w * h.z * .75f};
         Ring r[] = {{a, {.050f, 0, 0}, {0, .032f, 0}, f.col, f.mat, f.rough}, {lerp(a, b, .5f), {.036f, 0, 0}, {0, .026f, 0}, f.col, f.mat, f.rough}, {b, {.040f, 0, 0}, {0, .034f, 0}, f.col, f.mat, f.rough}};
         k.m.loft(r, 3, 12, false);
+      }
+    }
+    if (!c.wing.back.empty() && lod < 2) {
+      const auto &w = c.wing;
+      Pen k(&partOf(o, LID, 1));
+      const float e = w.back.back().x;
+      auto at = [&](float z, float v) {  // v: round its section, 0 the lower rear edge, 1 the upper one, 2 on top, 3 the front edge, 4 below
+        size_t i = 1;
+        while (i + 1 < w.back.size() && fabsf(z) > w.back[i].x) i++;
+        const float t = i - 1 + clampf((fabsf(z) - w.back[i - 1].x) / (w.back[i].x - w.back[i - 1].x), 0, 1), x = curve(w.back, t).y, y = curve(w.top, t).y, d = curve(w.deep, t).y;
+        return v < .5f || v > 4.5f ? vec3{x + .004f, y - w.thick, z} : v < 1.5f ? vec3{x, y, z} : v < 2.5f ? vec3{x + d * .5f, y + .010f, z} : v < 3.5f ? vec3{x + d, y + .002f, z} : vec3{x + d * .5f, y - w.thick * .7f, z};
+      };
+      const Cuts Z = lod ? Cuts{-e, -e * .8f, 0, e * .8f, e} : cuts(-e, e, .12f);
+      k.m.st = w.f;
+      k.hy = -9;
+      k.grid(Z, {1, 2, 3}, at);
+      k.m.st = w.under;
+      k.hy = 9;
+      k.grid(Z, {3, 4, 5}, at);
+      k.hy = 0;
+      k.grid(Z, {0, 1}, at);
+      if (w.to > 0) {
+        k.m.st = w.light;
+        k.grid(cuts(-w.to, w.to, .1f), {0, 1}, [&](float z, float v) { return at(z, v) + vec3{-.002f, v < .5f ? .003f : -.003f, 0}; });
+      }
+      k.m.st = S(0x0c0d0f, M_PLAIN, .4f);
+      for (float q : {-w.foot, w.foot}) {
+        vec3 p, n;
+        const vec3 a = at(q, 4);
+        if (find(CarShape::TOP, a.x, fabsf(q), p, n)) k.m.bbox({a.x - .030f, p.y - .01f, q - .008f}, {a.x + .026f, a.y + .004f, q + .008f});
       }
     }
     if (lod) return;
@@ -1984,6 +2024,12 @@ struct CarKit {
       m.st = S(0x1a1b1d, M_CLOTH, .95f);
       m.bbox({C.rear.x - .10f, C.floor, -w}, {C.rear.x + .32f, C.rear.y - .24f, w});
     }
+    if (C.third.y > 0)
+      for (float q : {-.27f, .27f}) {  // seen only from outside, through the glass: a back and a head rest
+        m.st = C.seat;
+        m.roundBox({C.third.x - .17f, C.third.y + .10f, q}, {.055f, .44f, .23f}, .05f);
+        m.roundBox({C.third.x - .23f, C.third.y + .64f, q}, {.045f, .075f, .125f}, .04f);
+      }
     if (C.shelf > 0) {
       m.st = S(0x25272a, M_CLOTH, .95f);
       k.grid(lin(-1, 1, 6), {C.shelfX0, C.shelfX1}, [&](float a, float x) { return vec3{x, C.shelf, a * (room(x, C.shelf) + .01f)}; });
