@@ -1673,7 +1673,7 @@ struct RoomPieces {
       if (!clear(std::min(e.x, f.x), std::max(e.x, f.x), std::min(e.y, f.y), std::max(e.y, f.y))) continue;
       const int N = 10;
       std::vector<vec2> s;
-      for (int i = 0; i <= N; i++) s.push_back(P(-L * cosf(PI * i / N), D * powf(sinf(PI * i / N), .7f)));
+      for (int i = 0; i <= N; i++) s.push_back(P(-L * cosf(PI * i / N), D * powf(std::max(0.f, sinf(PI * i / N)), .7f)));
       for (int i = 1; i < N; i++) d.face({s[0].x, y, s[0].y}, {s[i].x, y, s[i].y}, {s[i + 1].x, y, s[i + 1].y}, {s[i + 1].x, y, s[i + 1].y}, {0, 1, 0}, cream);
     }
   }
