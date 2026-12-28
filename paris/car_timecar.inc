@@ -53,7 +53,7 @@ static void timecarKit(CarKit &k, CarModel &o, int lod, Mesh *all) {
       Mesh &d = fr ? o.part[VP_BUMP_F] : o.body;
       const Way lo = fr ? front(-1) : rear(-1), up = fr ? front(1) : rear(1), mid = fr ? front(0) : rear(0);
       if (!hi) {
-        both(d, [&](MB &m) { m.st = frost, B::hose(m, mid, .040f, 3); });
+        both(d, [&](MB &m) { m.st = S(0x9a9fa4, M_METAL, .34f, 0, .75f), B::hose(m, mid, .040f, 3); });  // tubes, light and clamps in one: white it leapt out where the versions change
         continue;
       }
       both(d, [&](MB &m) {
@@ -72,6 +72,17 @@ static void timecarKit(CarKit &k, CarModel &o, int lod, Mesh *all) {
       });
       both(o.lit[LT_BLUE], [&](MB &m) { m.st = S(0x9fd4ff, M_GLOW, .5f, .85f), B::hose(m, mid, .0215f, 6); });
     }
+  if (lod == 1)
+    both(o.body, [&](MB &m) {  // of the small things the street sees the green in the window, the pipe under the sill and the wires over the wheel
+      m.st = S(0x4f6a16, M_PLAIN, .30f);
+      m.quad(flank(-1.24f, .845f, .012f), flank(-1.40f, .845f, .012f), flank(-1.18f, .990f, .012f), flank(-1.05f, .990f, .012f));
+      m.st = steel;
+      B::hose(m, {flank(.78f, .262f, .030f), flank(-.70f, .262f, .030f)}, .024f, 3);
+      Way c;  // the loom over the front wheel
+      for (float a : {.46f, 1.1f, 1.7f, 2.35f, 2.98f}) c.push_back(flank(k.s.axF + cosf(a) * (k.c.arch[0].r + .058f), k.c.arch[0].y + sinf(a) * (k.c.arch[0].r + .058f), .024f));
+      m.st = S(0x5a4038, M_PLAIN, .5f);
+      B::hose(m, c, .018f, 3);
+    });
   // ---- the vents: a grey box in front, then a funnel of blued steel that opens wide and tall towards the back, with a grid of slats deep in its mouth
   const float X0 = -2.085f, X1 = -2.165f, Y0 = .915f, Y1 = 1.270f, Z0 = .185f, Z1 = .655f, wall = .014f;  // x0 at the foot of the mouth, x1 at its top
   const auto ring = [](float x0, float x1, float y0, float y1, float z0, float z1, float in, vec3 *r) {
