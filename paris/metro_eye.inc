@@ -353,7 +353,7 @@ bool MetroEye::chair(Chair &o) const {
       return false;
     });
     const MetroStation &s = gMetro.stn[h.i];
-    if (const char *l = gMetro.line[s.line].name; !strcmp(l, "4") || !strcmp(l, "11"))  // these seats come in many shapes: one takes the places of those who wait. Lines 1, 3 and 6 have the same, and keep to the boxes so far
+    if (hallLook(h.i))  // these seats come in many shapes: one takes the places of those who wait
       for (auto &q : hallSet(h.i).seat) {
         const vec2 a = MetroMap::place(s, q.u, q.v + q.to * .09f), b = MetroMap::place(s, q.u, q.v + q.to);
         const vec3 p{a.x, s.y, a.y};
