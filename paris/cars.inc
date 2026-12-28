@@ -38,6 +38,7 @@ struct CarShape {
   Line bend;               // {share of the height, metres outside}: the common curve
   Line crest;              // {x, y}: the middle of the roof
   float round;             // how the roof falls to its edges: 2 like a barrel, more: flat with round edges
+  bool square = false;     // the roof goes straight across from side to side, for posts at very uneven steps: without it such a roof sags in the middle
   Line bonnet;             // {x, y}: its middle, from the nose to the cowl
   float corner, bonnetRound;  // x at which its front edge meets its side edge; as round
   Line cowl;                  // {z, x}: its rear edge, from the middle out
@@ -480,9 +481,19 @@ struct CarKit {
     }
     return q.back();
   }
+  // How far along the middle of the roof one has come where the side has come as far as q
+  float abreast(float q) const {
+    const float x0 = upper((float)c.side0, 1).x, x1 = upper((float)c.side1, 1).x, x = lerp(c.crest[0].x, c.crest.back().x, (upper(lerp((float)c.side0, (float)c.side1, q), 1).x - x0) / (x1 - x0));
+    float lo = 0, hi = 1;
+    for (int i = 0; i < 16; i++) {
+      const float t = (lo + hi) / 2;
+      (way(c.crest, t).x > x ? lo : hi) = t;
+    }
+    return (lo + hi) / 2;
+  }
   vec3 roof(float a, float b) const {
     const float w0 = (float)c.side0, w1 = (float)c.side1;
-    vec3 p = coons([&](float q) { return along(c.crest, q); }, [&](float q) { return upper(lerp(w0, w1, q), 1); }, [&](float q) { return upper(w0 * q, 1); }, [&](float q) { return upper(rear(q), 1); }, c.round, a, fabsf(b));
+    vec3 p = coons([&](float q) { return along(c.crest, c.square ? abreast(q) : q); }, [&](float q) { return upper(lerp(w0, w1, q), 1); }, [&](float q) { return upper(w0 * q, 1); }, [&](float q) { return upper(rear(q), 1); }, c.round, a, fabsf(b));
     p.z *= sgn(b);
     return p;
   }
