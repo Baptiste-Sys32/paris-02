@@ -221,10 +221,17 @@ static void gateLine(Kit &kit, int stn, int w, bool fine) {
   if (k.beam > 0) {  // the taller ones carry a beam with their light and the way the trains go
     const Finish f = S(k.pale, M_PLAIN, .3f);
     const float a = -s.half + (s.air ? 0 : .25f), b = -a;
-    const int m = std::max(1, (int)ceilf((b - a) / (s.bend == 0 ? 25.f : 5.f)));
-    for (int i = 0; i < m; i++) {
+    bool bent = s.bend != 0;
+    for (float e : r->give) bent |= fabsf(e - r->give[0]) > .001f;  // where the edge gives way to the cars, the barrier goes along with it
+    std::vector<float> cut{a};
+    if (bent && fine)  // a piece of its own over every door, or the plates there would sink into it
+      for (auto &q : r->door) cut.push_back(q.u - GateRow::HALF), cut.push_back(q.u + GateRow::HALF);
+    else
+      for (int i = 1, m = (int)ceilf((b - a) / (s.bend == 0 ? 25.f : 5.f)); i < m; i++) cut.push_back(lerp(a, b, (float)i / m));
+    cut.push_back(b);
+    for (size_t i = 0; i + 1 < cut.size(); i++) {
       float L;
-      Dig d = frame(lerp(a, b, (float)i / m), lerp(a, b, (i + 1.f) / m), L);
+      Dig d = frame(cut[i], cut[i + 1], L);
       const float X = L * .5f;
       d.m.st = f;
       d.m.bbox({-X, k.glass, -.10f}, {X, k.beam, .12f}, 1 | 2);
@@ -233,6 +240,6 @@ static void gateLine(Kit &kit, int stn, int w, bool fine) {
       if (k.strip) d.m.st = S(0xf6f8ff, M_GLOW, .4f, .16f), d.m.bbox({-X, k.glass - .02f, .125f}, {X, k.glass + .04f, .16f}, 1 | 2);
     }
     if (fine)
-      for (auto &q : r->door) Dig(kit, q.p, q.yaw).sign({0, (k.glass + k.beam) * .5f + .02f, .124f + fabsf(s.bend) * 3.3f}, 1.36f, .32f, {0, 0, 1}, whither(stn, r->w > 0 ? 0 : 1), .06f);
+      for (auto &q : r->door) Dig(kit, q.p, q.yaw).sign({0, (k.glass + k.beam) * .5f + .02f, .124f}, 1.36f, .32f, {0, 0, 1}, whither(stn, r->w > 0 ? 0 : 1), .06f);
   }
 }
