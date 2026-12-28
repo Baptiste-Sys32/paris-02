@@ -138,7 +138,7 @@ struct CarShape {
     vec3 at;  // the middle of its reflector on the skin
     vec2 r;   // half its width and height, seen from the corner
     float deep;
-    int bulb;  // 0 clear, 1 orange, 2 a pale one that hardly shows before it burns
+    int bulb;  // 0 clear, 1 orange, 2 a pale one that hardly shows before it burns, 3 the same behind red glass, where the whole bowl looks red
     vec2 tail;  // how far it is drawn out to a point: {to the outside, up}
   };  // reflectors, whose rims lie right behind the cover
   std::vector<Bulb> bulb;
@@ -1611,12 +1611,12 @@ struct CarKit {
         for (int i = 0; i < 12; i++) x = std::min(x, dot(rim(TAU * i / 12), D));
         const vec3 p = b.at + D * (x - b.deep * .5f - dot(b.at, D));
         Pen k(front ? &o.part[side > 0 ? VP_LAMP_R : VP_LAMP_L] : &o.body);
-        k.m.st = S(0xf2f4f6, M_METAL, front ? .12f : .34f, 0, .62f);
+        k.m.st = b.bulb == 3 ? S(0xc8323a, M_METAL, .34f, 0, .40f) : S(0xf2f4f6, M_METAL, front ? .12f : .34f, 0, .62f);
         k.grid(lin(0, TAU, 18), {.14f, .55f, .85f, 1}, [&](float a, float v) {
           const vec3 q = rim(a), w = lerp(p, q, v) - D * (dot(q - p, D) * (v - v * v));
           return vec3{w.x, w.y, w.z * side};
         });
-        k.m.st = b.bulb == 1 ? S(0xf08a20, M_PLAIN, .10f, .05f) : b.bulb ? S(0xd2c2a4, M_PLAIN, .2f) : S(0xf4f6f8, M_PLAIN, .06f);
+        k.m.st = b.bulb == 1 ? S(0xf08a20, M_PLAIN, .10f, .05f) : b.bulb == 3 ? S(0xb03a30, M_PLAIN, .2f) : b.bulb ? S(0xd2c2a4, M_PLAIN, .2f) : S(0xf4f6f8, M_PLAIN, .06f);
         k.m.ball(vec3{p.x + D.x * .008f, p.y, (p.z + D.z * .008f) * side}, {.014f, .012f, .014f}, 6, 4);
       }
     if (!c.bulb.empty()) o.head = c.bulb[0].at;
