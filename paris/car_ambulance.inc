@@ -12,12 +12,24 @@ struct AmbulanceBox {
   float front, back, wide = 1.057f, foot = .335f, edge = 2.600f;
   vec3 at(Face f, float a, float h, float off) const { return f == REAR ? vec3{back - off, h, a} : vec3{a, h, (wide + off) * (f == RIGHT ? 1 : -1)}; }
   static void face(MB &m, vec3 a, vec3 b, vec3 c, vec3 e, vec3 n) { dot(cross(b - a, e - a), n) > 0 ? m.quad(a, b, c, e) : m.quad(e, c, b, a); }
+  // The same in small pieces, near version only: a dent moves corners, and with few of them the words sank into the big flat walls
+  void fine(MB &m, vec3 a, vec3 b, vec3 c, vec3 e, vec3 n, vec4 uv = {0, 0, 0, 0}) const {
+    const bool turn = dot(cross(b - a, e - a), n) <= 0, sign = uv.x != uv.z;
+    const int nu = lod ? 1 : std::max(1, (int)ceilf(len(b - a) / .08f)), nv = lod ? 1 : std::max(1, (int)ceilf(len(e - a) / .08f));
+    auto at = [&](int i, int j) { return lerp(lerp(a, b, i / (float)nu), lerp(e, c, i / (float)nu), j / (float)nv); };
+    for (int j = 0; j < nv; j++)
+      for (int i = 0; i < nu; i++) {
+        const float u0 = lerp(uv.x, uv.z, i / (float)nu), u1 = lerp(uv.x, uv.z, (i + 1) / (float)nu), v0 = lerp(uv.y, uv.w, j / (float)nv), v1 = lerp(uv.y, uv.w, (j + 1) / (float)nv);
+        if (sign) m.quadUV(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), {u0, v0, u1, v1});
+        else turn ? m.quad(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)) : m.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+      }
+  }
   vec3 out(Face f) const { return f == REAR ? vec3{-1, 0, 0} : vec3{0, 0, f == RIGHT ? 1.f : -1.f}; }
   // a plate with round corners
   void plate(Mesh &on, Face f, vec2 lo, vec2 hi, float r, Finish s, float off) const {
     MB m(&on);
     m.st = s;
-    if (lod || r <= 0) return face(m, at(f, lo.x, lo.y, off), at(f, hi.x, lo.y, off), at(f, hi.x, hi.y, off), at(f, lo.x, hi.y, off), out(f));
+    if (lod || r <= 0) return fine(m, at(f, lo.x, lo.y, off), at(f, hi.x, lo.y, off), at(f, hi.x, hi.y, off), at(f, lo.x, hi.y, off), out(f));
     const int N = 5;
     std::vector<vec2> p;
     for (int c = 0; c < 4; c++)
@@ -27,7 +39,7 @@ struct AmbulanceBox {
       }
     for (int i = 0; i < 2 * N - 1; i++) {  // in strips from the right to the left half, from the top to the foot
       const int a = (N + 4 * N - i - 1) % (4 * N), b = (a + 4 * N - 1) % (4 * N), c = (N + i) % (4 * N), e = (c + 1) % (4 * N);
-      face(m, at(f, p[a].x, p[a].y, off), at(f, p[b].x, p[b].y, off), at(f, p[e].x, p[e].y, off), at(f, p[c].x, p[c].y, off), out(f));
+      fine(m, at(f, p[a].x, p[a].y, off), at(f, p[b].x, p[b].y, off), at(f, p[e].x, p[e].y, off), at(f, p[c].x, p[c].y, off), out(f));
     }
   }
   void word(Mesh &on, Face f, vec2 lo, vec2 hi, vec4 uv, float off) const {
@@ -35,7 +47,7 @@ struct AmbulanceBox {
     m.st = S(0xffffff, M_SIGN, .4f);
     const bool turn = f != LEFT;  // seen from the right the front lies to the right, seen from behind the right side does
     const float l = turn ? lo.x : hi.x, r = turn ? hi.x : lo.x;
-    m.quadUV(at(f, l, lo.y, off), at(f, r, lo.y, off), at(f, r, hi.y, off), at(f, l, hi.y, off), uv);
+    fine(m, at(f, l, lo.y, off), at(f, r, lo.y, off), at(f, r, hi.y, off), at(f, l, hi.y, off), out(f), uv);
   }
   // a strip of metal, standing out a little
   void strip(Face f, vec2 lo, vec2 hi, float t, Finish s) const {
@@ -47,18 +59,11 @@ struct AmbulanceBox {
   void walls(const CarShape::Line &arch) const {
     MB m(&d);
     m.st = S(0xffffff, M_CARPAINT, .36f);
-    const int nx = lod ? 1 : 5;
     const float over = .92f;
     for (float s : {1.f, -1.f}) {
       const Face f = s > 0 ? RIGHT : LEFT;
-      auto part = [&](float x0, float x1, float a0, float a1, float h) { face(m, at(f, x0, a0, 0), at(f, x1, a1, 0), at(f, x1, h, 0), at(f, x0, h, 0), out(f)); };
-      for (int i = 0; i < nx; i++) {
-        const float a = lerp(front, back, i / (float)nx), b = lerp(front, back, (i + 1) / (float)nx);
-        for (int j = 0; j < (lod ? 1 : 3); j++) {
-          const float h0 = lod ? over : lerp(over, edge, j / 3.f), h1 = lod ? edge : lerp(over, edge, (j + 1) / 3.f);
-          face(m, at(f, a, h0, 0), at(f, b, h0, 0), at(f, b, h1, 0), at(f, a, h1, 0), out(f));
-        }
-      }
+      auto part = [&](float x0, float x1, float a0, float a1, float h) { fine(m, at(f, x0, a0, 0), at(f, x1, a1, 0), at(f, x1, h, 0), at(f, x0, h, 0), out(f)); };
+      fine(m, at(f, front, over, 0), at(f, back, over, 0), at(f, back, edge, 0), at(f, front, edge, 0), out(f));
       part(front, arch[0].x, foot, foot, over), part(arch.back().x, back, foot, foot, over);
       for (size_t i = 0; i + 1 < arch.size(); i++) {
         part(arch[i].x, arch[i + 1].x, arch[i].y, arch[i + 1].y, over);
