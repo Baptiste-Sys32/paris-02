@@ -1016,7 +1016,7 @@ struct RoomGraph {
     Here o;
     const int a = (int)((p.x + 5152) / C), b = (int)((p.z + 4448) / C);
     if (a < 0 || b < 0 || a >= GX_ || b >= GZ_) return o;
-    float best = 2.6f;  // of two rooms one above the other the one whose floor is nearer below him
+    float best = 2.6f, off = 1e9f;  // of two rooms one above the other the one whose floor is nearer below him
     const vec2 q{p.x, p.z};
     auto take = [&](float floor_, int kind, int i, int c, float more = 0) {
       const float d = p.y - floor_;
@@ -1040,7 +1040,8 @@ struct RoomGraph {
         case RoomNode::PLATFORM: {
           const MetroStation &s = axis[i];
           const vec2 l = MetroMap::local(s, q.x, q.y);
-          if (fabsf(l.x) < s.half + .5f && fabsf(l.y) < 11 && p.y > s.y - 2 && p.y < s.y + 5.5f && o.kind < 0) o = {RoomNode::PLATFORM, i, -1};
+          const float e = std::max(0.f, fabsf(l.y) - 6.9f) + fabsf(p.y - s.y) * .5f;  // of two halls side by side, or one above the other, the one between whose walls he is
+          if (fabsf(l.x) < s.half + .5f && fabsf(l.y) < 11 && p.y > s.y - 2 && p.y < s.y + 5.5f && (o.kind < 0 || (o.kind == RoomNode::PLATFORM && e < off))) o = {RoomNode::PLATFORM, i, -1}, off = e;
           break;
         }
         default: {
