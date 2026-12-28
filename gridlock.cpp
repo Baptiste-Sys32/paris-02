@@ -88334,6 +88334,7 @@ struct Missions {
     p = onLand(p);
     if (kind == VK_VAN) kind = kitWith("A MASTER", VK_VAN);
     if (kind == VK_BUS) kind = kitWith("A CITY BUS", VK_BUS);
+    if (kind == VK_TRUCK) kind = kitWith("A DELIVERY LORRY", VK_TRUCK);
     for (auto &c : cars.v)
       if (c.on && c.id != hero.veh && !c.mission && len(c.p - p) < VEH[kind].half.x + c.s().half.x + .6f) cars.remove(c.id);
     int i = cars.spawn(kind, p, yaw, VM_PARKED, col);
