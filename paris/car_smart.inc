@@ -80,7 +80,7 @@ static CarShape smartShape() {
                                              {2430, 752, 0}, {2342, 752, -1}, {2154, 724, -1}, {2026, 690, -1}, {1929, 642, -1}, {1850, 551, -1}, {1801, 459, -1}, {1771, 388, 0}, {1764, 306, 0}, {1300, 270, 0}}), 0, cell, {}, {}, 2, 0, TUB});
   c.cut.push_back({C::LAYER, C::CORNER_B, q.corner({{2200, 1300, 690, 0}, {2200, 735, 690, 0}, {2342, 752, 655, 0}, {2396, 754, 605, 0}, {2425, 754, 545, 0}, {2438, 790, 515, -1}, {2442, 833, 506, -1}, {2436, 985, 506, -1}, {2418, 1049, 531, 0}, {2418, 1300, 531, 0}}), 0, cell, {}, {}, 2, 0, TUB});
   c.cut.push_back({C::LAYER, C::BACK, q.front({{-50, 668, 0}, {530, 668, 0}, {558, 690, 20}, {545, 746, -1}, {506, 833, -1}, {504, 985, -1}, {531, 1049, 0}, {531, 1300, 0}, {-50, 1300, 0}}), 0, paint, {}, {}, 2, 0, TUB});  // the hatch
-  for (float x : {0.f, 1.f}) c.cut.push_back({C::SEAM, C::SIDE, x == 0 ? q.side({{430, 934, -1}, {545, 948, -1}, {679, 973, 0}, {679, 990, 0}, {520, 1200, 0}, {262, 1200, 0}, {262, 938, 0}, {346, 930, -1}}) : q.side({{1771, 388, 0}, {1801, 459, -1}, {1850, 551, -1}, {1929, 642, -1}, {2026, 690, -1}, {2154, 724, -1}, {2342, 752, -1}, {2600, 752, 0}, {2600, 100, 0}, {1764, 100, 0}}), 0, {}, {}, {}, 0, 0, TUB});
+  for (float x : {0.f, 1.f}) c.cut.push_back({C::SEAM, C::SIDE, x == 0 ? q.side({{430, 934, -1}, {545, 948, -1}, {679, 973, 0}, {679, 990, 0}, {520, 1200, 0}, {262, 1200, 0}, {262, 938, 0}, {346, 930, -1}}) : q.side({{1771, 388, 0}, {1801, 459, -1}, {1850, 551, -1}, {1929, 642, -1}, {2026, 690, -1}, {2154, 724, -1}, {2342, 752, -1}, {2425, 752, 0}, {2425, 700, 0}, {2431, 666, 0}, {2440, 655, 0}, {2600, 645, 0}, {2600, 100, 0}, {1764, 100, 0}}), 0, {}, {}, {}, 0, 0, TUB});
   c.cut.push_back({C::LAYER, C::SIDE, q.side({{690, 100, 0}, {702, 258, 0}, {1300, 262, 0}, {1770, 304, 0}, {1790, 100, 0}}), -.004f, S(0x1e1f21, M_PLAIN, .7f), {}, {}, 1, 0, TUB});
   // ---- the windscreen ----
   c.cut.push_back({C::LAYER, C::FRONT, q.front({{-50, 990, 0}, {330, 998, -1}, {585, 1018, 30}, {573, 1100, -1}, {546, 1260, -1}, {510, 1458, 20}, {270, 1477, -1}, {-50, 1484, 0}}), 0, band, {}, {}, 2, 0, UPPER});
@@ -183,6 +183,9 @@ static CarShape smartShape() {
     if (lod) return;
     for (auto &v : o.body.v)  // the box of the exhaust would stick out of a tail as short as this
       if (fabsf(v.p.x + 1.249f) < .075f && fabsf(v.p.y - .332f) < .036f && fabsf(v.p.z - .26f) < .155f) v.p.x += .19f;
+    for (Mesh *d : {&o.body, &o.part[VP_TRUNK]})  // the lining is a coarse net: in a tail as steep as this it came through the hollow of the plate and the black strip below it
+      for (auto &v : d->v)
+        if (v.p.x < q.x(2360) && v.p.y > .56f && v.p.y < 1.0f && v.n.x > .3f) v.p.x += .034f;
     MB m(&o.body);
     m.st = S(0x2e3136, M_PLAIN, .8f);
     m.box({q.x(2404), .90f, 0}, {.006f, .105f, .42f});  // the card inside the hatch
@@ -213,9 +216,9 @@ static CarShape smartShape() {
       m.ball(P(845, 1066, z), {.050f, .046f, .046f}, 14, 10);
       m.cyl(a, b, .044f, .044f, 16);
       m.st = S(0xd6d8d4, M_PLAIN, .3f, .06f);
-      m.cyl(b, b + vec3{-.002f, 0, 0}, .038f, .038f, 16);
+      m.cyl(b, b + norm(b - a) * .003f, .038f, .038f, 16);  // square to the pod, or its rim cuts the face off
       m.st = S(0xc83a1c, M_PLAIN, .4f);
-      m.box(b + vec3{-.003f, .010f, .006f}, {.0006f, .014f, .0014f});
+      m.box(b + norm(b - a) * .004f + vec3{0, .010f, .006f}, {.0010f, .014f, .0014f});
     }
   };
   return c;
