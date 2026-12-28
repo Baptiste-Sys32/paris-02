@@ -174,11 +174,12 @@ static CarShape masterBody(MasterBody what) {
                    0, {}, {}, {}, high ? 0 : 1, 0, TUB | UPPER});
   c.cut.push_back({C::SEAM, C::BACK, q.front({{-50, 400, 0}, {58, 400, 0}, {60, 760, 0}, {108, 1000, 0}, {110, 1800, 0}, {112, 2500, 0}, {-50, 2500, 0}}), 0, {}, {}, {}, 0, 1, TUB | UPPER});
   const float top = high ? 2040 : 2112, side_ = high ? 2030 : 2072;
-  for (int f = 0; f < 2; f++)
-    for (int s : {1, -1})
+  // from far off one plain field: the fine outline caught a piece of the side there
+  if (!high) c.cut.push_back({C::LAYER, C::BACK, q.front({{-50, 1400, 0}, {740, 1400, 0}, {690, 2060, 0}, {-50, 2090, 0}}), .002f, dark, {}, {}, 2, 0, TUB | UPPER, 2});
+  for (int s : {1, -1})
       c.cut.push_back({C::LAYER, C::BACK, high ? s > 0 ? q.front({{-50, 1424, 0}, {174, 1424, 0}, {403, 1364, 60}, {782, 1332, 80}, {748, 2030, 80}, {-50, 2040, 0}}) : q.front({{-50, 1424, 0}, {680, 1420, 80}, {682, 2030, 80}, {-50, 2040, 0}}) : s > 0 ? q.front({{-50, 1428, 0}, {119, 1428, 0}, {200, 1424, -1}, {352, 1412, -1}, {500, 1375, -1}, {640, 1366, 0}, {798, 1367, 0}, {846, 1390, -1}, {854, 1442, -1}, {848, 1700, -1}, {820, top - 60, -1}, {780, top - 10, -1}, {600, top, 0}, {-50, top, 0}})
                                                 : q.front({{-50, 1428, 0}, {618, 1428, 0}, {678, 1444, -1}, {700, 1484, -1}, {718, 1560, -1}, {706, 1760, -1}, {689, side_ - 110, -1}, {660, side_ - 40, -1}, {600, side_, -1}, {300, top - 14, 0}, {-50, top, 0}}),
-                       .002f, dark, {}, {}, f && !high ? 2 : 1, s, TUB | UPPER, f ? 2 : 0});
+                       .002f, dark, {}, {}, 1, s, TUB | UPPER});
   c.cut.push_back({C::LAYER, C::BACK, q.front({{52, 1384, 0}, {-50, 1384, 0}, {-50, 1322, 0}, {52, 1322, 0}}), .010f, S(0xa01218, M_PLAIN, .12f), {}, {}, 0, 1, TUB | UPPER});  // the third brake lamp
   c.cut.push_back({C::LAYER, C::BACK, q.front({{82, 1384, 14}, {-50, 1384, 0}, {-50, 1322, 0}, {82, 1322, 14}}), .010f, S(0xa01218, M_PLAIN, .12f), {}, {}, 0, -1, TUB | UPPER});
   c.cut.push_back({C::LAYER, C::BACK, q.front({{641, 1186, 24}, {-50, 1188, 0}, {-50, 1106, 0}, {687, 1120, 24}}), .024f, S(0x2a2d30, M_PLAIN, .6f), {}, {}, 1, -1, TUB});  // the grip over the plate
@@ -246,6 +247,7 @@ static void masterParts(CarKit &k, CarModel &o, float x0, float top) {
     m.roundBox({p.x - .022f, 1.662f, .812f * s}, {.026f, .032f, .084f}, .014f);
   }
   vanWall(k, o, top, x0);
+  boxMirrors(k, o);
 }
 // A band on the paint along a line {x, height}, half as wide as w, on both sides, in pieces no longer than step. What lies between door0 and door1 goes with the front doors.
 // off: how far it stands off the skin, more where a coarse skin bulges between its corners.
@@ -277,7 +279,7 @@ static void highParts(CarKit &k, CarModel &o, int lod, Mesh *all, CarShape::Mm q
   const Finish dark = S(0x10161a, M_METAL, .07f, 0, .30f), rubber = S(0x1a1b1d, M_PLAIN, .55f);
   ribbon(k, o, all, C::SIDE, q.line({{2230, 1682}, {3315, 1684}}), .300f, dark, 9, 9, lod > 1 ? 9 : .7f, .030f);
   ribbon(k, o, all, C::SIDE, q.line({{3000 + by, 1684}, {4350 + by, 1684}}), .290f, dark, 9, 9, lod > 1 ? 9 : .7f, .030f);
-  if (lod > 1) ribbon(k, o, all, C::BACK, {{.01f, 1.705f}, {.73f, 1.705f}}, .325f, dark, 9, 9, .40f, .045f);
+  if (lod > 1) ribbon(k, o, all, C::BACK, {{.01f, 1.705f}, {.73f, 1.705f}}, .325f, dark, 9, 9, .80f, .045f);
   if (lod < 2) ribbon(k, o, all, C::SIDE, q.line({{1340, 2042}, {1470, 2220}, {1695, 2336}, {2050, 2364}, {4240 + by, 2351}}), .010f, rubber);
 }
 // A round blue lamp on a roof, and its light
@@ -303,7 +305,7 @@ static CarShape masterShape() {
   c.more = [](CarKit &k, CarModel &o, int lod, Mesh *) {
     if (lod) return;
     masterParts(k, o, 1.50f, 2.08f);
-    vanSigns(k, o, {-.90f, 1.45f}, {.20f, 1.88f}, -.006f, nullptr);
+    vanSigns(k, o, {-.74f, 1.45f}, {.26f, 1.84f}, -.006f, nullptr);  // inside the pressed field on both sides: over its edge the first letter was cut
   };
   return c;
 }

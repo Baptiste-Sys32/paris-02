@@ -3,6 +3,20 @@
 KIT_CAR(VK_KANGOO, "Kangoo", VK_COMPACT, "A KANGOO", 5, true, 3, 0, kangooShape,
         {1.9975f, .765f, .825f}, 1.015f, .290f, .170f, 1.289f, -1.319f, .7025f, 1070, 55, 41, .93f, .88f, .62f, .60f, 1, 5, {-.06f, .66f, -.37f}, {.22f, 0, -1.42f}, 8500)
 #else
+// The mirrors of big vans are upright boxes with round corners, the kit makes eggs. This squares the housing and the glass that it has made; near version only.
+static void boxMirrors(CarKit &k, CarModel &o) {
+  const vec3 c = k.c.mirror, h = k.c.mirrorHalf;
+  auto size = [](float a, float b, float e) { return powf(powf(fabsf(a), e) + powf(fabsf(b), e), 1 / e); };
+  for (int w : {1, -1})
+    for (auto &v : o.part[w > 0 ? VP_DOOR_FR : VP_DOOR_FL].v) {
+      const vec3 d{(v.p.x - c.x) / h.x, (v.p.y - c.y) / h.y, (v.p.z * w - c.z) / h.z};
+      const float g = size(d.y, d.z, 2.8f);
+      if (fabsf(d.x) > 1.03f || g > 1.02f || g < .01f) continue;
+      const float e = (1 - powf(1 - std::min(1.f, g), 1.7f)) / size(d.y, d.z, 7);
+      v.p.y = c.y + d.y * e * h.y, v.p.z = (c.z + d.z * e * h.z) * w;
+      if (v.n.x > -.5f && d.x > -.98f) v.n = norm(vec3{v.n.x * .8f, sgn(d.y) * powf(fabsf(d.y) / g, 4) * .9f, sgn(d.z) * powf(fabsf(d.z) / g, 4) * .9f * w});
+    }
+}
 // The wall behind the seats of a van is a plain box in the kit. This fills what is left open between it and sides that lean inwards, up to `top` under the roof, and
 // closes the inside of the sills, where the paint of the outside would show beside the carpet from x0 back to the wall.
 static void vanWall(CarKit &k, CarModel &o, float top, float x0) {
@@ -224,6 +238,12 @@ static CarShape kangooBody(bool van) {
     m.st = S(0x8d8f8c, M_PLAIN, .8f);
     m.box({q.x(1830), 1.545f, 0}, {.135f, .008f, .55f}), m.box({q.x(1962), 1.560f, 0}, {.006f, .022f, .55f});
     if (!van) {
+      for (Mesh *d : {&o.body, &o.part[VP_TRUNK]})  // the pale lining came out through the foot of the tailgate, which lies back in the bumper: further in, and dark
+        for (auto &v : d->v)
+          if (v.p.x < q.x(3650) && v.p.y < .76f && v.c[0] == 0x6d && v.c[1] == 0x70) {
+            if (v.n.x > 0 && v.p.y < .74f) v.p.x += .045f;
+            v.c[0] = 0x1b, v.c[1] = 0x1c, v.c[2] = 0x1e;
+          }
       m.st = S(0x1b1c1e, M_CLOTH, .95f);
       for (float s : {-1.f, 1.f}) m.box({q.x(2100), .350f, .762f * s}, {1.0f, .060f, .004f}), m.box({q.x(2050), .345f, .720f * s}, {1.05f, .008f, .060f});  // the inside of the sills beside the carpet
       return;
@@ -235,7 +255,7 @@ static CarShape kangooBody(bool van) {
     // the black grip over the plate and the latch at the edge of the left door
     m.st = S(0x17181a, M_PLAIN, .5f);
     if (k.find(CarShape::BACK, .27f, .955f, p, n)) m.roundBox({p.x - .010f, .955f, -.268f}, {.016f, .014f, .168f}, .010f);
-    if (k.find(CarShape::BACK, .084f, .878f, p, n)) m.roundBox({p.x - .006f, .878f, -.084f}, {.014f, .093f, .054f}, .010f);
+    if (k.find(CarShape::BACK, .084f, .878f, p, n)) m.roundBox({p.x - .006f, .878f, .084f}, {.014f, .093f, .054f}, .010f);
     for (float h : {1.290f, .740f})  // steel hinges
       for (float s : {-1.f, 1.f})
         if (k.find(CarShape::BACK, .690f, h, p, n)) m.st = S(0x9a9ea2, M_METAL, .4f, 0, .6f), m.box({p.x - .006f, p.y, p.z * s}, {.016f, .026f, .016f});
