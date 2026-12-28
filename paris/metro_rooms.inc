@@ -1452,7 +1452,7 @@ struct RoomBuild : RoomPieces {
       // and for who comes out of it, on the wall across
       const auto a = beyond(at, [&](const RoomGraph::Step &s) { return s.way == i && net.spot[s.to].s > j.s + .01f; }), b = beyond(at, [&](const RoomGraph::Step &s) { return s.way == i && net.spot[s.to].s < j.s - .01f; });
       const vec2 f = across(i, j), n = RoomGraph::right(u) * (rt ? 1.f : -1.f);
-      std::vector<Row> rows{{rt ? 1 : 0, a}, {rt ? 0 : 1, b}};
+      std::vector<Row> rows{{rt ? 0 : 1, a}, {rt ? 1 : 0, b}};  // who faces the wall on the left of the way u has u on his right
       if (const RoomNode from = RoomNode::of(j.end ? ROOM_WAY[j.way].a : ROOM_WAY[j.way].b); from.kind == RoomNode::PLATFORM && G.join[j.way].empty())
         for (auto &r : rows) without(r.item, RAIL_STN[from.i].line);
       order(rows);
