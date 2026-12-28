@@ -22,11 +22,13 @@ static const std::vector<QuayBox> &quayBoxes(int stn) {
     }
   const HallLook *k = hallLook(stn);
   const bool twin = k && k->vault == 'T';
+  if (const ModernHall *q = modernHall(stn); q && k)
+    for (vec4 b : HallModern::blocks(*q, s.half)) o.push_back({b.x, b.y, b.z, b.w});
   if (!s.island && !twin) return o;
   const float L = k ? (k->row - 1) * hallPitch(*k) * .5f + .32f : 1.2f, P = std::max((twin ? 2.94f : k ? k->pw : 0) * .5f + .12f, 1.42f) + .06f;
   const auto rows = hallSet(stn).row;
   for (float g : twin ? std::vector<float>{5.62f, -5.62f} : std::vector<float>{0}) {
-    for (float u : rows) o.push_back({u - L, u + L, g - .3f, g + .3f});
+    for (float u : rows) o.push_back({u - L, u + L, g - (k && k->seat == 'b' ? .55f : .3f), g + (k && k->seat == 'b' ? .55f : .3f)});  // long benches stand back to back
     if (k)
       for (float u : {-1.f, 0.f, 1.f}) {
         const float x = u * (twin ? 16.8f : 15.5f);

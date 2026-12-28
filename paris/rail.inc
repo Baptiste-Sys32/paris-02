@@ -38,6 +38,7 @@ struct RailLineRow {  // every: seconds from one train to the next
   int every, gates, bit0, bit1, lev0, lev1, stop0, stop1, part0, part1;
 };
 #include "metro.inc"
+#include "metro_modern.inc"
 
 #ifdef METRO_ALL  // for tests: every line runs
 static bool gRailAll = true;
@@ -79,7 +80,7 @@ static int railRow(const RailLineRow &l, const RailPath &t, float s) {
 static constexpr float RAIL_LOW = -.36f;  // the bed under the rail heads
 static bool railAir(int row) { return row >= 0 && (RAIL_PART[row].kind == 6 || RAIL_PART[row].kind == 9 || (RAIL_PART[row].kind == 0 && RAIL_STN[RAIL_PART[row].flags].air)); }  // does it lie in the open?
 static float railRoom(const RailPartRow &q, float g, bool wide) {  // from the middle to the outer side of all that belongs to a piece
-  return q.kind == 0 ? (wide ? 9.9f : !strcmp(RAIL_STN[q.flags].name, "Porte de Champerret") ? 10.9f : 7.5f) : q.kind == 6 ? g * .5f + 3.2f : g * .5f + (wide ? 2.6f : 2.f) + (q.kind == 9 ? .6f : 0);
+  return q.kind == 0 ? (wide ? 9.9f : !strcmp(RAIL_STN[q.flags].name, "Porte de Champerret") ? 10.9f : std::max(7.5f, modernReach(q.flags) + .6f)) : q.kind == 6 ? g * .5f + 3.2f : g * .5f + (wide ? 2.6f : 2.f) + (q.kind == 9 ? .6f : 0);
 }
 
 static void roomPits(MetroMap &m);  // see paris/rooms_load.inc

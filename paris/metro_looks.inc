@@ -10,7 +10,7 @@ static constexpr unsigned TILE_WHITE = 0xf3f1ea;
 struct HallLook {
   const char *line, *name;
   char vault;            // in the open: G a roof of glass and boards on trusses, A folded roofs of metal on posts, see metro_sky.inc. Below ground: B tiles over everything, P tiles below and paint above, U tiles, upright to 3 m and high, I a flat ceiling of steel beams with little arches between them,
-                         // L a liner of metal before the wall and tiles above it, T two vaults side by side, each over an island between two tracks
+                         // L a liner of metal before the wall and tiles above it, T two vaults side by side, each over an island between two tracks, M a great hall of 1998 or later: a row of MODERN says what it is built of
   char tile;             // of the walls, see hallSkin
   float worn;            // how much of the glaze or the paint is gone, 0 to 1
   float paint;           // P: painted from here up
@@ -19,17 +19,18 @@ struct HallLook {
   char floor;            // y a yellow line, c a strip of cream studs behind the edge, b both, g grey flagstones, - neither
   char plate;            // e white letters on blue enamel, t a name set in tiles, m yellow letters on maroon in a cream box, w enamel in a white frame; s the second line on a band of brown, q with the
                          // part of a large station it lies in, r bars with ways on under the name; g ivory letters that shine out of black, j the same on teal, v white on green, k black on champagne
+                         // z a band of blue light; there what stands before a # is the part of the station
   float pw, ph, low;     // its size, and its lower edge
   const char *text;      // what it says if that is not the name; | parts two lines
   char frame;            // of the posters: c white beads of glazed clay, k the same in the colour `rim`, h honey clay with a crest, m a thin strip of metal, o old brown mouldings, g rounded brass, - none
   unsigned rim;
-  char seat;             // m shells with a back, a round tilted bowls, w benches of slats, h hoops to lean on, s saddles with holes, - none
+  char seat;             // m shells with a back, a round tilted bowls, w benches of slats, h hoops to lean on, s saddles with holes, b a long bench of slats with arms of metal between the places, q slats to lean on, - none
   unsigned shell;
   int row;               // so many side by side
   char on;               // what they stand on: t a tiled bench along the whole wall, w brackets, b a beam, f a foot each
   unsigned base;         // its colour
   char lamp;             // r white strips with a curved reflector, a a deep trough with bright wells, o a double rail with sickle braces, t bare tubes on wires, c a channel with tubes and spots, b great bells of enamel, m masts with four tubes, u one row of tubes off the middle,
-                         // s spots under a cornice along the wall, d black drums with pinholes and a line of gold over the liner
+                         // s spots under a cornice along the wall, d black drums with pinholes and a line of gold over the liner; in the halls of M: l long tubes on rods, e a short one beside every door, q light from ledges and slits alone
   unsigned iron;         // its colour
   const char *side[2];   // along the right wall and the left one, from the near end to the far one, see hallLen
   char ends = 0;         // the tiles of the walls at its two ends, if they are others
@@ -44,7 +45,8 @@ static constexpr unsigned SK_BLACK = 0x232325, SK_GREEN = 0x4a654b, SK_BLUEGREY 
 // A seats before the bare wall, N the name over seats, S a statue in a lit arch, C two of them in one deep case, M people in procession on tiles, W garden plants on a tall panel, e an exhibit about a lighthouse, c two maps on round discs,
 // P a long picture with small drawings, K a black case with a screen, Q a wide picture in blue, i a white door, r a red board of small posters, j front pages of old newspapers, o a long lit panel, g a glass case, t a niche with a statue, f a wall of printed foil, F the same with seats,
 // a two broad arches of passages behind bars, and between them the name over its maps (halls with paint above their tiles only),
-// m the name over a wide panel in memory of somebody, between two uprights of iron
+// m the name over a wide panel in memory of somebody, between two uprights of iron.
+// In the halls of M every letter has a bay of 5 m from door to door for itself, and a dot leaves one bare. There T is two tall posters in lit frames, U one of them and a post to call for help, G a wide one that glows, on a field of grey
 static const HallLook HALL_LOOK[] = {
     {"1", "Nation", 'B', 'f', 0, 0, 0, 0, 0x3a3a3c, '-', 'e', 1.95f, .56f, 1.97f, nullptr, 'c', 0, '-', 0xc5c6c2, 0, 'w', 0x9a9da0, 'o', 0x552537, {"n p l d n p l p v b n p l d n p l p n D p", "v n p l d n b p l p n d l p n p l n d l p"}, 0, TILE_WHITE, "dr"},
     {"1", "Reuilly - Diderot", 'B', 'b', 0, 0, 0, 0, 0x18452e, '-', 'e', 2.90f, .62f, 1.97f, nullptr, 'm', 0x3a3c3e, 'a', 0xed7024, 5, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n D n s b n D n s v n s n p n D", "v n s n D b n s n D n s p n D"}, 0, TILE_WHITE, "dr"},
@@ -116,6 +118,17 @@ static const HallLook HALL_LOOK[] = {
     {"6", "Bel-Air", 'A', 'b', 0, 0, 0x8a8f90, 0xdcded8, 0x3c3e3f, '-', 'e', 1.30f, .39f, 1.97f, "BEL-AIR", 'm', 0xb4b7ba, 'm', 0xee791f, 4, 'b', 0xc8611a, 't', 0xd9d9d2, {"n s n p n s n p n s n p n s n", "n p n s n p n s n p n s n p n"}, 0, TILE_WHITE, "k"},
     {"6", "Picpus", 'P', 'b', .15f, 2.95f, 0, 0, 0x77797a, '-', 'e', 1.42f, .62f, 1.93f, "PICPUS|Courteline", 'm', 0xa8abae, 'a', 0x4973aa, 5, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n D n p n s b n D n p n s n", "v n p n s n D n p n b s n D n"}},
     {"6", "Nation", 'P', 'b', 0, 2.95f, 0, 0, SK_BLACK, 'y', 'e', 1.45f, .50f, 1.95f, "NATION", 'm', 0xb4b7ba, 'm', 0xf08a24, 4, 'b', 0x3a3c3e, 'c', 0xd0d0ca, {"n p n D n p n D n p n D n", "n D n p n D n p n D n p n"}, 0, 0xefe2c4},
+    {"14", "Pont Cardinet", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'z', 3.90f, 0.46f, 2.10f, nullptr, 'm', 0xb4b8ba, 'a', 0x96c5cd, 4, 'f', 0x9a9da0, 'e', 0x2a2c2f, {".nATUNTb.AnTNT.vTAnTUN.", "..AnTNTUAnT.bNTAnT.vATn."}, 0, TILE_WHITE, "r"},
+    {"14", "Saint-Lazare", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'z', 3.65f, 0.50f, 2.06f, nullptr, 'm', 0xb4b8ba, 'a', 0x5f6468, 5, 'w', 0x9a9da0, 'q', 0x1c1c1e, {".TnANTTUNbTnA.TNvTnANT..", "..nTNATnUTNbATn.TNATvTn."}, 0, TILE_WHITE, "r"},
+    {"14", "Madeleine", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'z', 3.35f, 0.50f, 2.06f, nullptr, 'm', 0xb4b8ba, 'b', 0x6e4630, 4, 'w', 0x9a9da0, 'q', 0x1a1b1d, {".bNTn.ATNUTnNTvATnNTA.T.", "..TNAn.TUNATnTNbTnNATvT."}, 0, TILE_WHITE, "r"},
+    {"14", "Pyramides", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'z', 2.80f, 0.56f, 2.02f, nullptr, 'm', 0xb4b8ba, 'q', 0x8c4a34, 6, 'w', 0x9a9da0, 'l', 0x2a2b2d, {".nTAnT.TNAUnTbNATnTvAnT.", "..ATnANT.UnTANTnbTAnTN.."}, 0, TILE_WHITE, "r"},
+    {"14", "Chatelet", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'z', 3.00f, 0.60f, 1.82f, "Rivoli#Ch\303\242telet", 'm', 0xb4b8ba, 'b', 0x8c4a34, 4, 'w', 0x9a9da0, 'q', 0x26282b, {".nGNGUnG.NGnGbNGnGvNGnG.", "..GnGNGU.nGNGbGnGNGnG.G."}, 0, TILE_WHITE, "r"},
+    {"14", "Gare de Lyon", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'z', 3.36f, 0.42f, 2.00f, nullptr, 'm', 0xb4b8ba, 'b', 0xa2714a, 4, 'w', 0x9a9da0, 'l', 0x17181a, {"", ""}},
+    {"14", "Bercy", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'z', 2.97f, 0.54f, 2.04f, nullptr, 'm', 0xb4b8ba, 'a', 0xb9bdc0, 5, 'w', 0x9a9da0, 'q', 0x2a2c2f, {".TnNT.UANTnTbNTnA.TNvTn.", "..nTANTUnNT.ATnbNTnTNA.."}, 0, TILE_WHITE, "r"},
+    {"14", "Cour Saint-Emilion", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'z', 3.00f, 0.58f, 2.00f, "Cour|Saint-\303\211milion", 'm', 0xb4b8ba, 'q', 0x7d4c34, 6, 'w', 0x9a9da0, 'q', 0x2a2c2f, {"..nATUnTAN.bTnATnTAvnT..", "..TnATN.TnUATnTbANTnAT.."}, 0, TILE_WHITE, "r"},
+    {"14", "Bibliotheque Francois Mitterrand", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'z', 3.56f, 0.66f, 1.74f, "Biblioth\303\250que|Fran\303\247ois Mitterrand", 'm', 0xb4b8ba, 'b', 0x945032, 4, 'w', 0x9a9da0, 'q', 0x3a3b3d, {".nAAnTTnAUnAATnbnAAnvTn.", ".AnTTnAAnbTnAAUnTAnAATn."}, 0, TILE_WHITE, "r"},
+    {"14", "Olympiades", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'z', 2.80f, 0.56f, 2.04f, nullptr, 'm', 0xb4b8ba, 'q', 0xbf7757, 6, 'w', 0x9a9da0, 'q', 0x8d8f8f, {".nTAnT.UTNAnTbTnATnvTAn.", ".TnAT.nTUATnNTnbATn.TnT."}, 0, TILE_WHITE, "r"},
+    {"14", "Maison Blanche", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'e', 3.17f, 0.52f, 2.04f, nullptr, 'm', 0xb4b8ba, 'a', 0xded9cc, 3, 'f', 0x9a9da0, 'q', 0x2b2c2f, {".TnNT.UANTnT.NTnATvNTnT.", ".nTNATnbNT.UTnANTnT.NTn."}, 0, TILE_WHITE, "r"},
 };
 static const HallLook *hallLook(int stn) {
   static const std::vector<const HallLook *> all = [] {
@@ -155,6 +168,8 @@ struct HallShape {
   bool flat, up, twin = false, air;       // up: the walls stand upright to where the vault begins; twin: C, W0 and W are those of either half
   static constexpr float TRACK2 = 8.38f;  // two islands: from the axis to the tracks behind them
   char sky = 0;  // in the open: the kind of its roof, G or A
+  const ModernHall *mod = nullptr;
+  static constexpr float BEND = 1.9f;  // where level concrete comes down to the walls in a curve: how wide
   static float kink(char sky) { return sky == 'G' ? 3.62f : 5.15f; }  // across, where that changes its slope
   static float roofAt(char sky, float v) {
     v = fabsf(v);
@@ -163,10 +178,14 @@ struct HallShape {
   float top(float v) const {
     if (sky) return roofAt(sky, v);
     if (air) return lerp(4.0f, 3.52f, sat((fabsf(v) - 3.05f) / (R - 2.55f)));  // the roof over a platform in the open
+    if (mod && modernLevel(*mod)) {
+      const float e = mod->roof == 'h' ? sat((BEND - (v > 0 ? R - v : v - L)) / BEND) : 0;
+      return CROWN - BEND * (1 - sqrtf(1 - e * e));
+    }
     const float x = twin ? fabsf(v) - C : v - C;
     return flat ? (fabsf(x) < W0 + .01f ? CROWN : 0) : SP + RISE * sqrtf(std::max(0.f, 1 - x * x / (W * W)));
   }
-  float out(float y) const { return flat || (up && y < SP) ? W0 : W * sqrtf(std::max(0.f, 1 - (y - SP) * (y - SP) / (RISE * RISE))); }  // from the middle to the wall at that height
+  float out(float y) const { return flat || (up && y < SP) || (mod && modernLevel(*mod)) ? W0 : W * sqrtf(std::max(0.f, 1 - (y - SP) * (y - SP) / (RISE * RISE))); }  // from the middle to the wall at that height
   float wall(float w, float y) const { return air ? (w > 0 ? R : L) : twin ? w * (C + out(y)) : C + w * out(y); }
   static HallShape of(const MetroStation &s, bool rer, const HallLook *k, bool flat) {
     HallShape h;
@@ -176,6 +195,11 @@ struct HallShape {
     if (h.air && k && strchr("GA", k->vault)) h.sky = k->vault;
     h.R = h.twin ? 10.28f : isle ? G + 1.9f : rer ? 9.4f : 6.92f, h.L = !one ? -h.R : s.form == 2 ? -G - 1.9f : G - 1.9f, h.C = (h.L + h.R) * .5f, h.W0 = (h.R - h.L) * .5f;
     if (h.twin) h.C = h.W0 = h.R * .5f, h.E2 = 7.10f;
+    if (h.mod = k && k->vault == 'M' ? modernHall((int)(&s - gMetro.stn.data())) : nullptr; h.mod) {
+      const ModernHall &q = *h.mod;
+      h.up = true, h.R = q.right, h.L = -q.left, h.C = (h.L + h.R) * .5f, h.W0 = h.W = (h.R - h.L) * .5f, h.SP = q.spring, h.CROWN = q.crown, h.RISE = h.CROWN - h.SP;
+      return h;
+    }
     h.SP = high ? 2.85f : rer ? 2.9f : 1.4f, h.CROWN = flat ? (rer ? 5.6f : 4.3f) : rer ? 7.1f : high ? 5.45f : isle ? 5.0f : s.form == 2 ? 4.8f : s.form == 3 ? 4.3f : 5.2f;
     h.RISE = h.CROWN - h.SP, h.W = h.up || flat ? h.W0 : h.W0 / sqrtf(1 - h.SP * h.SP / (h.RISE * h.RISE));
     return h;
@@ -228,6 +252,9 @@ static float hallLen(const HallLook &k, char c) {
     case 'K': return 1.1f;
     case 'a': return 2 * ARCH_WIDE + ARCH_PIER + .3f;
     case 'm': return 4.3f;
+    case 'T': return 3.5f;
+    case 'U': return 2.7f;
+    case 'G': return 4.4f;
   }
   return 1;
 }
@@ -266,7 +293,7 @@ static const HallSet &hallSet(int stn) {
       }
       const float pitch = hallPitch(*k), y = k->seat == 'a' ? .47f : .45f;
       auto sit = [&](float u, float v, float to) {  // the places of one row
-        if (k->seat == 'h' || k->seat == '-') return;
+        if (strchr("hq-", k->seat)) return;
         for (int j = 0; j < k->row; j++)
           for (int z = 0; z < (k->seat == 'w' ? 3 : 1); z++) q.seat.push_back({u + (j - (k->row - 1) * .5f) * pitch + (k->seat == 'w' ? (z - 1) * .6f : 0), v, y, to});
       };
@@ -274,12 +301,27 @@ static const HallSet &hallSet(int stn) {
         for (float u : h.twin ? std::vector<float>{-24.5f, -8.2f, 10} : std::vector<float>{-23, -8, 8, 23}) {
           if (shut(u - 2.5f, u + 2.5f, 1)) continue;
           q.row.push_back(u);
-          if (isle) sit(u, .05f, 1);
+          if (isle && k->seat == 'b')
+            for (float w : {1.f, -1.f}) sit(u, w * .28f, w);
+          else if (isle) sit(u, .05f, 1);
           else
             for (float w : {1.f, -1.f}) sit(u, w * 5.50f, -w);
         }
         if (isle) continue;
       }
+      for (int e = 0; e < 2 && h.mod; e++) {  // bay after bay
+        const float w = e ? -1.f : 1.f;
+        float u = -s.half + 2.5f;
+        for (const char *c = k->side[e]; *c; c++) {
+          if (*c == ' ') continue;
+          if (*c != '.' && u < s.half && !shut(u - 2.3f, u + 2.3f, w)) {
+            q.side[e].push_back({*c, u, hallLen(*k, *c)});
+            if (strchr("AN", *c)) sit(u, h.wall(w, .5f) - w * (k->seat == 'b' ? .34f : .33f), -w);
+          }
+          u += 5;
+        }
+      }
+      if (h.mod) continue;
       for (int e = 0; e < 2; e++) {
         const float w = e ? -1.f : 1.f;
         if (e && s.form >= 2) continue;
@@ -325,8 +367,8 @@ static const HallSet &hallSet(int stn) {
 // ---- what is printed ----
 struct LookArt {
   inline static std::vector<vec4> plate;  // by row of HALL_LOOK
-  inline static vec4 map[2], ways, ren, wells, tube, gaps, channel, sickle, rivets, box, long_, letters[2], vend, door, red, papers, potato[2], plant, field, foil[2], fan, warn, alarm, spots, arch, stele, mural[3], garden[3], holes, light, scenes, blue[2], screen[2], memorial;
-  static bool shines(const HallLook &k) { return k.plate == 'g' || k.plate == 'j'; }
+  inline static vec4 map[2], ways, ren, wells, tube, gaps, channel, sickle, rivets, box, long_, letters[2], vend, door, red, papers, potato[2], plant, field, foil[2], fan, warn, alarm, spots, arch, stele, mural[3], garden[3], holes, light, scenes, blue[2], screen[2], memorial, disks, threes, sparks, rings, leaves[3];
+  static bool shines(const HallLook &k) { return k.plate == 'g' || k.plate == 'j' || k.plate == 'z'; }
   static Finish rim(const HallLook &k) {  // the edges of the plate
     switch (k.plate) {
       case 't': return S(0xe9e5d8, M_PLAIN, .2f);
@@ -335,6 +377,7 @@ struct LookArt {
       case 'j': return S(0x0d3a40, M_PLAIN, .3f);
       case 'v': return S(0x2f6e3c, M_PLAIN, .3f);
       case 'k': return S(0xc9ae78, M_METAL, .3f, 0, .6f);
+      case 'z': return S(0xb4b8ba, M_METAL, .3f, 0, .8f);
     }
     return S(0x101a52, M_PLAIN, .2f);
   }
@@ -377,6 +420,7 @@ struct LookArt {
       return;
     }
     std::string a = k.text ? k.text : say, b;
+    if (k.plate == 'z') return band(p, a);
     if (const size_t i = a.find('|'); i != a.npos) b = a.substr(i + 1), a = a.substr(0, i);
     if (k.plate == 't') {  // square tiles of 15 cm with letters of ivory on them, in a moulding of white clay
       const float e = w * .105f / 2.9f, c = (w - 2 * e) / 18;
@@ -402,6 +446,18 @@ struct LookArt {
     if (same) return p.text(b.c_str(), F_HELV, h * .42f, w * .5f, h * .27f, 0xefece4, w * .92f);
     p.fill(0xefece4, w * .07f, h * .40f, w * .86f, h * .012f + 1);
     p.text(b.c_str(), F_MARK, h * .25f, w * .5f, h * .20f, 0xefece4, w * .86f);
+  }
+  static void band(Paint &p, std::string a) {  // glass with light behind it, a little brighter along its middle
+    const float w = p.w, h = p.h;
+    float x0 = 0;
+    for (int i = 0; i < 24; i++) p.fill(Kit::hex(lerp(vec3{.075f, .175f, .70f}, vec3{.095f, .235f, .82f}, sinf(PI * (i + .5f) / 24))), 0, h * i / 24, w, h / 24 + 1);
+    if (const size_t i = a.find('#'); i != a.npos) {
+      x0 = w * .25f, p.fill(0x0d1a6e, 0, 0, x0, h), p.fill(0xffffff, x0 - 1.5f, 0, 1.5f, h);
+      p.text("SECTOR", F_HELV, h * .15f, x0 * .5f, h * .74f, 0xc4ccf0, x0 * .8f), p.text(a.substr(0, i).c_str(), F_HELV, h * .28f, x0 * .5f, h * .40f, 0xffffff, x0 * .84f);
+      a = a.substr(i + 1);
+    }
+    if (const size_t i = a.find('|'); i != a.npos) return p.text(a.substr(0, i).c_str(), F_HELV, h * .42f, w * .5f, h * .72f, 0xffffff, w * .92f), p.text(a.substr(i + 1).c_str(), F_HELV, h * .42f, w * .5f, h * .28f, 0xffffff, w * .92f);
+    p.text(a.c_str(), F_HELV, h * .62f, (x0 + w) * .5f, h * .5f, 0xffffff, (w - x0) * .92f);
   }
   static void tuber(Paint &p, float x, float y, float r, unsigned c, float a = .3f, float flat_ = .62f) {
     std::vector<vec2> q, z;
@@ -623,10 +679,11 @@ struct LookArt {
           p.fill(Kit::hex(lerp(vec3{.72f, .78f, .93f}, vec3{.05f, .17f, .86f}, k_)), x * 4, y * 4, 4, 4);
         }
     });
-    more([&](vec4 &to, int w, int h, const std::function<void(Paint &)> &fn) { A.add(to, w, h, fn); });
+    for (auto &fn_ : {&more, &modern}) fn_([&](vec4 &to, int w, int h, const std::function<void(Paint &)> &fn) { A.add(to, w, h, fn); });
     A.print();
   }
   static void more(const std::function<void(vec4 &, int, int, const std::function<void(Paint &)> &)> &add);
+  static void modern(const std::function<void(vec4 &, int, int, const std::function<void(Paint &)> &)> &add);  // in metro_modern_kit.inc
 };
 
 struct HallKit {
@@ -647,6 +704,7 @@ struct HallKit {
       const HallSkin f = hallSkin('h', 0x625f59);
       o.floor = f.f, o.floor.rough = .30f, o.slab = f.k;
     }
+    if (const ModernHall *q = k.vault == 'M' ? modernLook(k.name) : nullptr) o.floor = S(q->stone, M_TILE, q->floor == 'o' ? .10f : .17f, 0, TI_FLOOR / 8.f), o.wall = S(q->cHigh, M_TILE, .25f, 0, 1), o.trim = S(0xd9d7d0, M_PLAIN, .35f);
     o.band = k.floor == 'c' || k.floor == 'b' ? hallSkin('s', 0xcbb9a8).f : hallSkin('s', 0x4c4b4e).f;
     return o;
   }
@@ -961,10 +1019,16 @@ struct HallDress {
   void seats(Dig &d, float x, float g) const {
     const float pitch = hallPitch(k), L = (k.row - 1) * pitch, to = -g;
     auto X = [&](int i) { return x + i * pitch - L * .5f; };
+    if (k.seat == 'b') return long_(d, x, V(g, .5f) - g * .10f, to);
+    if (k.seat == 'q') return lean(d, x, g);
     const float V_ = V(g, .5f) - (h.up || h.flat ? 0 : g * .02f) - (k.vault == 'L' ? g * .20f : 0);
     if (k.seat == 'a') {
       for (int i = 0; i < k.row; i++) bowl(d.m, {X(i), .61f, V_ - g * .37f}, to, i);
       d.m.st = steel;
+      if (h.mod && k.on == 'f') {  // each on a round foot
+        for (int i = 0; i < k.row; i++) d.m.cyl({X(i), .03f, V_ - g * .37f}, {X(i), .44f, V_ - g * .35f}, .035f, .035f, 6, false), d.m.cyl({X(i), 0, V_ - g * .37f}, {X(i), .03f, V_ - g * .37f}, .17f, .15f, 10);
+        return d.hard({x - L * .5f - .32f, 0, V_ - g * .60f}, {x + L * .5f + .32f, .46f, V_}, SF_METAL, true);
+      }
       for (float o : {.17f, .33f}) d.m.quad({x - L * .5f - .28f, .335f, V_ - g * o}, {x + L * .5f + .28f, .335f, V_ - g * o}, {x + L * .5f + .28f, .39f, V_ - g * o}, {x - L * .5f - .28f, .39f, V_ - g * o});
       for (float e : {-L * .36f, L * .36f}) Kit::strut(d.m, {x + e, .35f, V_ - g * .36f}, {x + e, .20f, V_ + g * .02f}, .06f, .06f);
     } else if (k.seat == 'm') {
@@ -1073,16 +1137,17 @@ struct HallDress {
   }
   static float lampV(const HallLook &k, const HallShape &h, float g) {
     if (k.lamp == 'u') return g > 0 ? -.55f : 1.0f;
+    if (h.mod) return g * (h.mod->right != h.mod->left ? 1.30f : strchr(h.mod->more, 'C') ? 4.9f : strchr(h.mod->more, 'B') ? 5.2f : 5.9f);
     if (h.twin) return g * 4.9f;
     return h.wall(g, 3.3f) - g * (k.lamp == 'a' ? 1.45f : k.lamp == 'm' ? 1.0f : 1.3f);
   }
-  static float lampY(const HallLook &k) { return k.lamp == 'b' ? 3.05f : k.lamp == 'a' ? 2.95f : k.lamp == 'o' ? 2.85f : k.lamp == 'c' ? (k.vault == 'T' ? 3.45f : 3.05f) : k.lamp == 't' ? 3.05f : k.lamp == 's' ? 3.02f : k.lamp == 'd' ? 3.0f : k.lamp == 'm' ? 3.1f : k.vault == 'U' ? 3.45f : 3.32f; }  // their lower edge
+  static float lampY(const HallLook &k) { return k.vault == 'M' ? 3.6f : k.lamp == 'b' ? 3.05f : k.lamp == 'a' ? 2.95f : k.lamp == 'o' ? 2.85f : k.lamp == 'c' ? (k.vault == 'T' ? 3.45f : 3.05f) : k.lamp == 't' ? 3.05f : k.lamp == 's' ? 3.02f : k.lamp == 'd' ? 3.0f : k.lamp == 'm' ? 3.1f : k.vault == 'U' ? 3.45f : 3.32f; }  // their lower edge
   float lampV(float g) const { return lampV(k, h, g); }
   float lampY() const { return lampY(k); }
   // Where the board with the minutes hangs on that side: across, how high its middle, and how much further up its rods go.
   static vec3 board(const HallLook &k, const MetroStation &s, float g) {
     const HallShape h = HallShape::of(s, false, &k, k.vault == 'I');
-    const float v = s.form == 1 ? sgn(g) * 1.75f : lampV(k, h, sgn(g)), y = std::min(2.62f, lampY(k) - .30f);
+    const float v = s.form == 1 && !h.mod ? sgn(g) * 1.75f : lampV(k, h, sgn(g)), y = std::min(2.62f, lampY(k) - .30f);
     return {v, y, (k.lamp == 'a' || k.lamp == 'c' ? lampY(k) + .02f : k.lamp == 'o' ? lampY(k) + .30f : h.top(fabsf(v) + .5f)) - y};
   }
   void lamps(float g) const {
@@ -1183,6 +1248,7 @@ struct HallDress {
         }
       }
     }
+    if (h.mod) modernLamps(g);
     // what really shines: no more of them than in the plain hall
     const int n = std::min(7, std::max(1, (int)roundf(2 * half / 11.5f)));  // in longer halls they reach further
     for (int i = 0; i < n; i++) {
@@ -1195,6 +1261,7 @@ struct HallDress {
         c = c * (k.iron == 0x1f5a46 || k.iron == 0x552537 ? many[(i + (g < 0 ? 2 : 0)) & 3] : blue[i & 1]);
       }
       if (k.vault == 'L') y_ = 2.6f, v_ = v - g * .5f;
+      if (h.mod) y_ = std::min(4.2f, h.CROWN - .75f), c = NEON * (h.CROWN > 6 ? 1.45f : 1.3f);  // high up, for the whole room
       if (k.lamp == 'd') c = vec3{1.10f, .90f, .62f} * 1.25f;
       if (k.lamp == 's') c = k.beam == 0x1b1b1d ? vec3{1.10f, .93f, .70f} * 1.1f : strchr(k.has, 'b') ? vec3{.92f, .97f, 1.06f} * 1.1f : NEON * 1.1f, y_ = 2.75f, v_ = v - g * .3f;
       if (strchr(k.has, 'b') && abs(2 * i + 1 - n) < 2 + (g > 0)) c = vec3{.52f, .60f, 1.25f} * 1.2f, y_ = 3.0f;  // mid-way it is blue
@@ -1206,7 +1273,7 @@ struct HallDress {
   }
   // What hangs over the platform: where the trains go, and the way out.
   void boards(float g, const vec4 &to, const bool *ways) const {
-    const float v = s.form == 1 ? g * 1.75f : lampV(g), H = std::min(2.47f, lampY() - .30f), roof = k.lamp == 'a' ? 2.96f : k.lamp == 'c' ? lampY() + .01f : h.top(v);
+    const float v = s.form == 1 && !h.mod ? g * 1.75f : lampV(g), H = std::min(2.47f, lampY() - .30f), roof = k.lamp == 'a' ? 2.96f : k.lamp == 'c' ? lampY() + .01f : h.top(v);
     for (float x0 : {-half * .52f, half * .52f}) {
       for (int e = 0; e < 2; e++) {
         const float x = x0 - (e ? sgn(x0) * 5.5f : 0), wide = e ? 1.3f : 1.7f, high = e ? .34f : .40f;
@@ -1230,7 +1297,7 @@ struct HallDress {
         if (strchr("bBLvtgSCMWQPe", side[i].what) || strchr("bBLvtgSCMWQPe", side[i + 1].what)) continue;  // nor inside a box
         else if (const float q = (side[i].u + side[i].len * .5f + side[i + 1].u - side[i + 1].len * .5f) * .5f; fabsf(q - x) < off) off = fabsf(q - x), to = q;
       Dig d = here(to);
-      const float v = s.form == 1 ? g * 1.75f : h.twin ? g * 5.6f : V(g, 2.4f) - g * .32f;
+      const float v = s.form == 1 ? (h.mod ? lampV(g) : g * 1.75f) : h.twin ? g * 5.6f : V(g, 2.4f) - g * .32f;
       d.block({-.05f, 2.27f, v - .28f}, {.05f, 2.46f, v + .28f}, S(0xf2c21a, M_PLAIN, .4f));
       for (float f : {-1.f, 1.f}) d.sign({f * .056f, 2.365f, v}, .55f, .175f, {f, 0, 0}, LookArt::alarm, .12f);
       if (s.form == 1 || h.twin) rod(d, 0, v, 2.46f, h.top(v), .014f, black);
@@ -1305,6 +1372,10 @@ struct HallDress {
     }
   }
   void wallThings(float g);
+  void modernLamps(float g) const;  // in metro_modern_kit.inc
+  void long_(Dig &d, float x, float v, float to) const;
+  void lean(Dig &d, float x, float g) const;
+  void modernThings(float g);
   void work(Dig &d, float u, char what, float g, float out, int nth) const;  // in metro_works.inc
   void arched(const Cuts &c, float g, const std::vector<vec2> &edge) const;
   void change(float g) const;
@@ -1316,8 +1387,10 @@ struct HallDress {
 };
 
 #include "metro_works.inc"
+#include "metro_modern_kit.inc"
 
 void HallDress::wallThings(float g) {
+  if (h.mod) return modernThings(g);
   const int e = g < 0;
   const bool liner = k.vault == 'L', net = k.plate == 'm', small = liner || net || k.lamp == 's';
   const Finish sheet = liner && k.beam ? S(k.beam, M_PLAIN, .22f) : S(0xf0efe9, M_PLAIN, .16f), lath = liner && k.beam ? S(rgb(k.beam) * .85f, M_PLAIN, .18f) : white;
@@ -1480,7 +1553,11 @@ void HallDress::islands() {
       for (int i = 0; i < k.row; i++) {
         const float x = i * pitch - L * .5f;
         if (k.seat == 'a') bowl(d.m, {x, .61f, v}, g), d.m.st = S(k.base, M_METAL, .4f, 0, .5f), Kit::strut(d.m, {x, 0, v - g * .06f}, {x, .40f, v - g * .06f}, .09f, .09f);
-        else shell(d.m, x, .44f, v + g * .12f, -g);
+        else if (k.seat != 'b') shell(d.m, x, .44f, v + g * .12f, -g);
+      }
+      if (k.seat == 'b') {
+        for (float e : {-1.f, 1.f}) long_(d, 0, v - e * .02f, e);
+        continue;
       }
       if (k.seat == 'm') d.block({-L * .5f - .28f, .20f, v - .20f}, {L * .5f + .28f, .38f, v + .20f}, S(k.base, M_PLAIN, .4f)), d.block({-L * .4f - .12f, 0, v - .12f}, {-L * .4f + .12f, .20f, v + .12f}, S(k.base, M_PLAIN, .4f)), d.block({L * .4f - .12f, 0, v - .12f}, {L * .4f + .12f, .20f, v + .12f}, S(k.base, M_PLAIN, .4f));
       d.hard({-L * .5f - .32f, 0, v - .30f}, {L * .5f + .32f, .46f, v + .30f}, SF_METAL, true);
@@ -1536,6 +1613,7 @@ void HallDress::middle(bool fine) {
 void HallDress::extras() {
   const auto is = [&](const char *n) { return !strcmp(k.name, n) && strcmp(k.line, "3bis"); };
   ornaments();
+  if (h.mod) return;
   if (k.vault == 'I' && strchr(k.has, 's')) {  // a slab, and broad beams below it
     const float y1 = h.CROWN, L = 2 * half - .54f;
     const Finish beam = S(k.beam, M_PLAIN, .45f);

@@ -1036,7 +1036,7 @@ struct RoomGraph {
     if (h.kind == RoomNode::MOUTH) return fabsf(local(ROOM_MOUTH[h.i], q).y) < 1.1f;  // between its walls, not on them
     if (h.kind == RoomNode::PLATFORM) {  // between the outer walls of the hall
       const MetroStation &s = axis[h.i];
-      return fabsf(MetroMap::local(s, p.x, p.z).y) < std::max(6.9f, s.gap * .5f + 2) && p.y < s.y + 1.6f;
+      return fabsf(MetroMap::local(s, p.x, p.z).y) < std::max({6.9f, s.gap * .5f + 2, modernReach(h.i)}) && p.y < s.y + 1.6f;
     }
     const float y = h.kind == RoomNode::HALL ? ROOM_HALL[h.i].y : h.kind == RoomNode::WAY ? cell[h.i][h.cell].floor(q) : 1e9f;
     return p.y > y - .6f && p.y < y + 1.5f;
