@@ -39,6 +39,7 @@ struct HallLook {
                          // y a broad tray, pairs of short tubes in its open bays
                          // x such pairs of tubes under a slim rail on many thin rods
                          // f none that hangs: tubes under the lip of a hall of steel
+                         // h none that hangs: they are hidden behind the edges of a canopy, see `f` in has
   unsigned iron;         // its colour
   const char *side[2];   // along the right wall and the left one, from the near end to the far one, see hallLen
   char ends = 0;         // the tiles of the walls at its two ends, if they are others
@@ -54,6 +55,7 @@ struct HallLook {
                          // v large sheets screwed over holes in the vault, see HALL_SHEET, m single upright bands of paler tiles
                          // j the far end lies under a low deck on pillars
                          // z a room of steel and brass instead of the liner of L
+                         // f a canopy of painted sheets over the tracks, and above the tiles slats of metal
   unsigned shell2 = 0;   // of every other shell, or of one bowl in a row
   unsigned wing = 0;     // V: the colour of the panel behind the seats
   const char *under = nullptr;  // a narrow strip of enamel under the name, and what it says
@@ -191,6 +193,7 @@ static const HallLook HALL_LOOK[] = {
     {"9", "Miromesnil", 'P', 'e', .55f, 3.05f, 0, 0xd2cdc0, 0x77797a, 'y', 'e', 1.75f, .38f, 1.99f, nullptr, 'm', 0x9a9c9c, 'm', 0x4f86d6, 4, 'b', 0x2b2d30, 'x', 0xa23c2e, {"n D n s n b D n s n p n v v K n D n s n D n", "n s n D n b s n D n p n v v n s n K D n s n D"}, 0, 0xddd6c8, "drj"},
     {"9", "Saint-Augustin", 'B', 'b', 0, 0, 0x16246e, 0, 0x6e3a28, 'c', 't', 2.70f, .66f, 1.95f, "STAUGUSTIN", 'l', 0xc79a34, 'm', 0xe8632a, 6, 'b', 0x2f3133, 'r', 0xe8e8e2, {"s n s n s n s n p n s n s n s", "n s n s n p n s n s n s n s n v"}, 0, TILE_WHITE, "rg"},
     {"9", "Havre - Caumartin", 'P', 'o', .75f, 3.05f, 0, 0x733a30, 0, 'y', 'e', 2.00f, .30f, 1.99f, nullptr, '-', 0, 'm', 0xf47a1c, 6, 't', 0xd8601e, 'y', 0xb9bbb8, {"n D n s b n p n D n s v n D n", "v n s n D n b s n p n D n s n p"}, 'f', 0xe2671f, "rvm", 0, 0, nullptr, 4, TILE_WHITE},
+    {"9", "Chaussee d'Antin - La Fayette", 'P', 'f', 0, 3.05f, 0, 0xdcdad2, 0, '-', 'e', 2.00f, .47f, 1.95f, "Chauss\303\251e d'Antin|La Fayette", 'm', 0xa8abae, 'm', 0x3f64a8, 3, 't', 0x9c4c2b, 'h', 0x8d9092, {"n s n D n b n s n D v n s n p n", "v n s n p n D n b s n D n s n p"}, 0, TILE_WHITE, "rpf"},
     {"9", "Richelieu - Drouot", 'B', 'b', 0, 0, 0x232c8c, 0, 0xe07029, '-', 't', 2.36f, .66f, 1.95f, "^RICHELIEU-DROUOT", 'l', 0xa0803a, 'm', 0xf07a1e, 4, 't', 0xe07029, 'a', 0xb8603a, {"s n p n s n Z n s n s n v p n s n s", "v n s n s n b n p n s n s n K s n s"}, 0, TILE_WHITE, "reR", 0, 0, nullptr, 9},
     {"9", "Oberkampf", 'B', 'b', 0, 0, 0x16205a, 0, 0x6e3a28, '-', 't', 2.60f, .66f, 1.95f, "OBERKAMPF", 'l', 0xb98f35, 'm', 0xf07a1e, 4, 'b', 0x2f3133, 'r', 0xe8e8e2, {"s n s n E E n s n p n s n s n p n s n v s", "v n s n p n s n b n s n s n p n s n s n s n"}, 0, TILE_WHITE, "rp", 0, 0, nullptr, 5},
     {"9", "Saint-Ambroise", 'B', 'b', 0, 0, 0x1d2556, 0, 0xefede5, 'c', 't', 2.50f, .66f, 1.95f, "^STAMBROISE", 'l', 0xcf9d33, 'a', 0xee6f1e, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"s n p n s n Z n s n s n p n s n v s n s n p", "v n s n s n p n s n b n s n s n p n s n s n"}, 0, TILE_WHITE, "rh", 0, 0, nullptr, 8},
@@ -507,6 +510,7 @@ struct LookArt {
   inline static vec4 clay, crest, cabin[2];  // see metro_nine.inc
   inline static vec4 pairs[2];
   inline static vec4 pane_, lockers;
+  inline static vec4 loose[5];
   static bool shines(const HallLook &k) { return k.plate == 'g' || k.plate == 'j' || k.plate == 'z'; }
   static Finish rim(const HallLook &k) {  // the edges of the plate
     switch (k.plate) {
@@ -1447,6 +1451,7 @@ struct HallDress {
       vec3 c = NEON * 1.15f;
       float r = 11 * std::max(1.f, 2 * half / n / 11.5f), x = -half + (i + .5f) * 2 * half / n, y_ = y - .22f, v_ = v;
       if (k.lamp == 'm') c = vec3{.86f, .94f, 1.12f} * 1.1f;
+      if (k.lamp == 'h') y_ = 4.12f, v_ = g * 3.55f, c = NEON * 1.35f;  // over the folded edges, so that the canopy itself stays dim
       if (k.lamp == 't' || k.lamp == 'p') c = NEON * 1.02f;
       if (k.lamp == 'g') c = vec3{1.10f, .99f, .82f} * 1.12f;
       if (k.lamp == 'o') {  // the coloured filters of the rail: every lamp a little of its own colour
@@ -1599,6 +1604,7 @@ struct HallDress {
   static std::vector<float> pillars9(float half);
   void lowHall() const;
   void steel9(float g) const;
+  void canopy() const;
   void ornaments();
   void islands();
   void middle(bool fine);

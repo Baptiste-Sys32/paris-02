@@ -129,6 +129,70 @@ void LookArt::nine(const std::function<void(vec4 &, int, int, const std::functio
         p.fill(0x55575a, x - 1.5f, y - 1.5f, 49, 53), p.fill((i + k) & 1 ? 0xa6a8aa : 0xb0b2b4, x, y, 46, 50), p.fill(0xd0d2d4, x, y + 48, 46, 2), p.disc(0x3a3c3e, x + 39, y + 25, 2.6f);
       }
   });
+  // ---- what is painted on the canopy: great loose pieces that lie on bare ground, none of them whole ----
+  auto turned = [](vec2 c, float a, std::vector<vec2> q) {
+    for (vec2 &e : q) e = c + vec2{e.x * cosf(a) - e.y * sinf(a), e.x * sinf(a) + e.y * cosf(a)};
+    return q;
+  };
+  auto egg = [turned](Paint &p, unsigned col, vec2 c, float a, vec2 at, float rx, float ry) {  // an ellipse beside c, all of it turned
+    std::vector<vec2> q;
+    for (int i = 0; i < 26; i++) q.push_back(at + vec2{rx * cosf(TAU * i / 26), ry * sinf(TAU * i / 26)});
+    p.poly(col, turned(c, a, q));
+  };
+  for (int i = 0; i < 2; i++)
+    add(loose[i], 480, 320, [=](Paint &p) {  // a face as large as a car; one is half wrapped in cloth, the other half hidden by its own shadow
+      const vec2 c{i ? 220.f : 250.f, 160};
+      const float a = i ? -1.1f : .45f;
+      egg(p, 0x3a3630, c, a, {4, -6}, 118, 156), egg(p, 0xa9a69c, c, a, {0, 0}, 112, 150), egg(p, 0xc6c3b8, c, a, {-18, 8}, 86, 132), egg(p, 0xd9d6cb, c, a, {-34, 34}, 46, 74);
+      for (float e : {-1.f, 1.f}) egg(p, 0x5c5850, c, a, {e * 42 - 8, 34}, 27, 15), egg(p, 0x25221e, c, a, {e * 42 - 6, 31}, 13, 8), p.poly(0x4a463e, turned(c, a, {{e * 42 - 38, 56}, {e * 42 + 22, 60}, {e * 42 + 20, 68}, {e * 42 - 36, 66}}));
+      p.poly(0x8a867c, turned(c, a, {{-10, 34}, {6, 34}, {20, -22}, {-20, -24}})), p.poly(0x5c5850, turned(c, a, {{-20, -24}, {20, -22}, {8, -31}, {-12, -31}}));
+      p.poly(0x6a4038, turned(c, a, {{-40, -62}, {-6, -54}, {30, -62}, {-4, -74}}));
+      if (!i)
+        for (int k = 0; k < 5; k++) p.poly(k & 1 ? 0xe6e3d8 : 0xb4b0a4, turned(c, a, {{-132, -20 - k * 26.f}, {126, -52 - k * 26.f}, {130, -80 - k * 26.f}, {-126, -48 - k * 26.f}}));
+      else p.poly(0x1c1a18, turned(c, a, {{10, 170}, {128, 150}, {126, -120}, {52, -150}, {66, 20}}));
+    });
+  add(loose[2], 480, 320, [=](Paint &p) {  // a soldier's hat with two corners and his black coat, lying down
+    const vec2 c{230, 160};
+    const float a = 1.32f;
+    p.poly(0x1a1918, turned(c, a, {{-118, -170}, {110, -176}, {72, 20}, {40, 44}, {-44, 44}, {-80, 16}}));
+    for (float e : {-1.f, 1.f}) p.poly(0xd8d2be, turned(c, a, {{e * 74, -160}, {e * 52, -160}, {-e * 34, 26}, {-e * 14, 36}}));
+    for (int k = 0; k < 6; k++) egg(p, 0xc79a3e, c, a, {-2, 14 - k * 26.f}, 6, 6);
+    p.poly(0x8a2c20, turned(c, a, {{-46, 40}, {44, 40}, {30, 62}, {-34, 62}})), egg(p, 0xc9c4b4, c, a, {0, 86}, 36, 42), egg(p, 0x4a453c, c, a, {-13, 88}, 7, 5), egg(p, 0x4a453c, c, a, {15, 88}, 7, 5);
+    p.poly(0x141312, turned(c, a, {{-122, 104}, {-60, 98}, {0, 116}, {60, 98}, {124, 108}, {66, 160}, {4, 178}, {-64, 158}})), p.poly(0xb89a48, turned(c, a, {{-110, 107}, {-60, 103}, {0, 121}, {60, 103}, {112, 111}, {60, 110}, {0, 128}, {-60, 110}})), egg(p, 0xa83626, c, a, {52, 134}, 13, 13);
+  });
+  add(loose[3], 480, 320, [=](Paint &p) {  // a slab of old newspaper, and three dark boards with the names of streets beyond the ocean
+    const vec2 c{170, 170};
+    const float a = -.28f;
+    p.poly(0x4a4438, turned(c, a, {{-126, -134}, {134, -128}, {130, 128}, {-130, 122}})), p.poly(0xcfcab8, turned(c, a, {{-132, -128}, {128, -122}, {124, 134}, {-136, 128}}));
+    p.text("LIBERTY", F_ROCK, 50, c.x + 26, c.y + 92, 0x2a2620, 230, 0, 0, 0, a), p.poly(0x6a655a, turned(c, a, {{-122, 62}, {116, 68}, {116, 71}, {-122, 65}})), p.poly(0x8d8778, turned(c, a, {{-40, -40}, {44, -38}, {42, 52}, {-42, 50}}));
+    Rng r(1777);
+    for (int k = 0; k < 4; k++)
+      for (float y = -112; y < (k == 1 || k == 2 ? -48 : 50); y += 9) p.poly(0x77705f, turned(c, a, {{-120 + k * 61.f, y}, {-120 + k * 61.f + r.r(38, 52), y + 1}, {-120 + k * 61.f + 44, y + 4}, {-120 + k * 61.f, y + 3}}));
+    const char *const say[] = {"BROAD ST", "PEARL ST", "WATER ST"};
+    for (int k = 0; k < 3; k++) {
+      const vec2 o{352, 78 + k * 84.f};
+      const float b = k == 1 ? -.16f : .12f + k * .10f;
+      p.poly(0xb9b4a4, turned(o, b, {{-108, -28}, {108, -28}, {108, 28}, {-108, 28}})), p.poly(0x23282a, turned(o, b, {{-103, -23}, {103, -23}, {103, 23}, {-103, 23}})), p.text(say[k], F_HELV, 32, o.x, o.y, 0xd9d6c8, 184, 0, 0, 0, b);
+    }
+  });
+  add(loose[4], 480, 320, [=](Paint &p) {  // a torn piece of a red flag, something scrawled over it in yellow
+    const vec2 c{240, 160};
+    std::vector<vec2> q;
+    Rng r(1781);
+    for (int i = 0; i <= 14; i++) q.push_back({-206 + i * 29.f, 104 + 18 * sinf(i * .9f)});
+    for (int i = 0; i <= 8; i++) q.push_back({200 + (i & 1 ? -24.f : 12.f), 84 - i * 25.f});
+    for (int i = 14; i >= 0; i--) q.push_back({-206 + i * 29.f, -120 + 18 * sinf(i * .9f + .4f) + (i % 3 ? 0 : 14)});
+    p.poly(0x5a1c14, turned(c + vec2{5, -7}, .14f, q)), p.poly(0x9c3324, turned(c, .14f, q));
+    for (int k = 0; k < 4; k++) p.poly(k & 1 ? 0x84281c : 0xae4230, turned(c, .14f, {{-190 + k * 100.f, 100}, {-150 + k * 100.f, 100}, {-120 + k * 96.f, -104}, {-172 + k * 96.f, -100}}), .7f);
+    for (int k = 0; k < 2; k++) {
+      vec2 last;
+      for (int i = 0; i <= 40; i++) {
+        const vec2 e = turned(c, .14f, {{-150 + i * 7.6f + 10 * sinf(i * 1.9f), 34 - k * 74.f + 26 * sinf(i * .95f + k) * cosf(i * .31f)}})[0];
+        if (i) p.line(0xd8b43c, last.x, last.y, e.x, e.y, 5 + 2 * sinf(i * .7f));
+        last = e;
+      }
+    }
+  });
 }
 
 // ---- frame l: a moulding of clay with leaves ----
@@ -391,6 +455,73 @@ void HallDress::lowHall() const {
   }
 }
 
+// ---- f: over the tracks hangs a wide shallow canopy of painted sheets, pieces of two widths by turns, whose edges are folded up; behind them lamps shine on the sides of the vault ----
+void HallDress::canopy() const {
+  static constexpr float LOW = 3.92f, MID = 4.40f, WIDE = 2.95f;
+  static constexpr int K = 6;
+  static constexpr float STEP = 2 * WIDE / K;
+  auto Y = [&](float v) {  // it is folded along the same lines everywhere, so that what is painted on it lies flat on it
+    const float a = floorf((v + WIDE) / STEP) * STEP - WIDE, b = a + STEP;
+    auto y = [&](float q) { return MID - (MID - LOW) * (q / WIDE) * (q / WIDE); };
+    return lerp(y(a), y(b), (v - a) / STEP);
+  };
+  const Finish ground = S(0x8f8058, M_PLAIN, .8f, .012f), fold = S(0xe2c67c, M_PLAIN, .4f, .05f), seam = S(0x4c432c, M_PLAIN, .8f);
+  const int n = 2 * (int)roundf(half / 4.7f);
+  const float L = 2 * half - .54f;
+  auto wide = [](int i) { return WIDE + (i & 1 ? -.17f : i % 4 ? .10f : .02f); };
+  auto drape = [&](Dig &d, float x0, float x1, float a, float b, float off, const Finish &f, const vec4 *uv = nullptr, int turn = 0) {  // a piece that follows its bend, from a to b across
+    for (float v0 = a, v1; v0 < b - .001f; v0 = v1) {
+      v1 = std::min(b, (floorf((v0 + WIDE) / STEP + .001f) + 1) * STEP - WIDE);
+      const float t0 = (v0 - a) / (b - a), t1 = (v1 - a) / (b - a), y0 = Y(v0) - off, y1 = Y(v1) - off;
+      if (!uv) d.face({x0, y0, v0}, {x1, y0, v0}, {x1, y1, v1}, {x0, y1, v1}, {0, -1, 0}, f);
+      else {
+        d.m.st = f;
+        const float s0 = turn ? 1 - t0 : t0, s1 = turn ? 1 - t1 : t1;
+        const uint32_t i = d.m.vert({x0, y0, v0}, {0, -1, 0}, {turn ? uv->z : uv->x, lerp(uv->y, uv->w, s0)});
+        d.m.vert({x1, y0, v0}, {0, -1, 0}, {turn ? uv->x : uv->z, lerp(uv->y, uv->w, s0)}), d.m.vert({x1, y1, v1}, {0, -1, 0}, {turn ? uv->x : uv->z, lerp(uv->y, uv->w, s1)}), d.m.vert({x0, y1, v1}, {0, -1, 0}, {turn ? uv->z : uv->x, lerp(uv->y, uv->w, s1)});
+        d.m.tri(i, i + 1, i + 2), d.m.tri(i, i + 2, i + 3);
+      }
+    }
+  };
+  for (int i = 0; i < n; i++) {
+    Dig d = here(-half + .27f + L * (i + .5f) / n);
+    const float b = L / n * .5f, a = wide(i), next = i + 1 < n ? wide(i + 1) : 0;
+    drape(d, -b, b, -a, a, 0, ground);
+    for (float g : {-1.f, 1.f}) {
+      d.face({-b, Y(a), g * a}, {b, Y(a), g * a}, {b, Y(a) + .15f, g * (a + .03f)}, {-b, Y(a) + .15f, g * (a + .03f)}, {0, 0, g}, fold);
+      d.face({-b, Y(a), g * a}, {b, Y(a), g * a}, {b, Y(a) - .004f, g * (a - .06f)}, {-b, Y(a) - .004f, g * (a - .06f)}, {0, -1, 0}, fold);
+      if (next > 0) {  // where a wider one ends
+        const float v0 = std::min(a, next), v1 = std::max(a, next);
+        d.face({b, Y(v1), g * v0}, {b, Y(v1), g * v1}, {b, Y(v1) + .15f, g * v1}, {b, Y(v1) + .15f, g * v0}, {a > next ? 1.f : -1.f, 0, 0}, fold);
+      }
+    }
+    if (next > 0) drape(d, b - .008f, b + .008f, -std::min(a, next), std::min(a, next), .005f, seam);
+  }
+  for (float v : {-1.0f, 1.0f}) w.sheet(along(-half + .3f, half - .3f), {v - .007f, UP + Y(v - .007f) - .009f, 0}, {v + .007f, UP + Y(v + .007f) - .009f, 0}, false, seam);
+  w.sheet(along(-half + 9, half - 12), {.52f, UP + Y(.52f) - .012f, 0}, {.58f, UP + Y(.58f) - .012f, 0}, false, S(0x7a3a26, M_PLAIN, .7f, .01f));  // one thin line runs through it all
+  static const struct {
+    float u, v;
+    int what, turn;
+  } AT[] = {{-30.5f, .2f, 0, 0}, {-20.5f, -.4f, 3, 1}, {-9.5f, .35f, 2, 0}, {1.0f, -.2f, 4, 1}, {11.5f, .3f, 1, 1}, {21.5f, -.3f, 3, 0}, {31, .1f, 2, 1}};
+  for (auto &q : AT) {
+    Dig d = here(q.u);
+    const vec4 uv = Dig::inner(LookArt::loose[q.what]);
+    drape(d, -3.1f, 3.1f, q.v - 2.05f, q.v + 2.05f, .018f, print(.035f, .75f), &uv, q.turn);
+  }
+  for (float g : {-1.f, 1.f}) {
+    w.bar(along(-half + .3f, half - .3f), g * (WIDE - .42f), 0, UP + LOW + .30f, UP + LOW + .36f, .05f, S(0xfffdf4, M_GLOW, .4f, .20f));  // the lamps behind the folds, to be seen from the far platform only
+    const float y = 3.16f, v = V(g, y);
+    w.bar(along(-half + .3f, half - .3f), v - g * .05f, 0, UP + y, UP + y + .06f, .045f, S(0x8d9092, M_METAL, .4f, 0, .6f), true);
+    for (int i = 0, m = (int)roundf(2 * half / 3.6f); i < m; i++) {
+      Dig d = here(-half + (i + .5f) * 2 * half / m);
+      const vec3 a{0, y + .02f, v - g * .10f}, b{0, y - .05f, v - g * .25f};
+      d.m.st = S(0xd8dad8, M_METAL, .35f, 0, .5f), d.m.cyl(a, b, .035f, .055f, 6, false);
+      d.m.st = S(0xfff4d8, M_GLOW, .4f, .24f);
+      const vec3 t = norm(b - a), r = norm(cross(t, vec3{1, 0, 0})) * .05f, x{.05f, 0, 0};
+      Dig::face(d.m, b - x - r, b + x - r, b + x + r, b - x + r, t, d.m.st);
+    }
+  }
+}
 
 
 // What a hall has besides, by the letters of HallLook::has that only this file knows.
@@ -421,4 +552,5 @@ void HallDress::extras9() {
   if (has('n') && h.flat) netting();
   if (has('v')) sheets9();
   if (has('j')) lowHall();
+  if (has('f')) canopy();
 }
