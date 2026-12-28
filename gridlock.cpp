@@ -9176,7 +9176,7 @@ struct LiftSigns {
 // Plates, liveries, badges, dials and cracked glass, painted once into the shared atlas before the meshes are built.
 struct CarSigns {
   static const int NUMBERS = 20, MOVIE = NEW_YORK ? 16 : NUMBERS * 2, PLATES = MOVIE + 1;  // in Paris so many different numbers, each in white and in yellow; the last one is the number everybody knows
-  inline static vec4 plate[PLATES], cabDoor, cabRoof[2], cabMedal, cabAd[3], copDoor, copRear, copRoof, truck[4], truckRear, van[4], ambulance, parcel, busAd[4], busDest[3],
+  inline static vec4 plate[PLATES], cabDoor, cabRoof[2], cabMedal, cabAd[3], copDoor, copRear, copRoof, truck[4], truckRear, van[4], ambulance, post, parcel, busAd[4], busDest[3],
       busNum, dials, radio, crack, shard, badge[8];
   static std::string serial(Rng &r, const char *f) {
     std::string s;
@@ -9263,6 +9263,11 @@ struct CarSigns {
       p.text("AMBULANCE", F_HELV, 62, 300, 122, 0x1c56b4, 370);
       p.fill(0x1c56b4, 44, 84, 24, 78), p.fill(0x1c56b4, 17, 111, 78, 24);
     });
+    if (!NEW_YORK)
+      post = A.add(500, 196, [&](Paint &p) {  // no emblem: the word, slanted, over an arrow
+        for (int i = 0; i < 4; i++) p.text(std::string("POST").substr(i, 1).c_str(), F_FUTURA, 128, 112 + i * 92.f, 126, 0x20306e, 100, 0, 0, 0, -.05f);
+        p.poly(0x20306e, {{40, 26}, {420, 26}, {420, 10}, {478, 40}, {436, 72}, {430, 52}, {58, 52}});
+      });
     parcel = A.add(500, 196, [&](Paint &p) {  // a firm of our own: a paper plane and the trail it leaves
       const unsigned sky = 0x6fc3ea;
       p.text("pakko", F_FUTURA, 108, 190, 118, 0xf2f5f7, 330);
@@ -65890,7 +65895,8 @@ inline void Garage::draw(const Snap &s, const View &vw) {
     }
     const int lv = id >> 4 & 3;
     const bool medic = k == VK_VAN && len(o.col - AMBULANCE) < .004f;
-    const GpuMesh *sign = medic ? &A.livery[k][4] : k == VK_VAN && (id >> 9 & 3) == 0 ? nullptr : A.livery[k][lv].n ? &A.livery[k][lv] : nullptr;
+    const bool post = kitCar(k) && A.livery[k][4].n && len(o.col - rgb(shapeOf(k).paints[0])) < .004f;  // a van of the kit whose first paint is that of one owner, with his sign
+    const GpuMesh *sign = medic || post ? &A.livery[k][4] : oldKind(k) == VK_VAN && (id >> 9 & 3) == 0 ? nullptr : A.livery[k][lv].n ? &A.livery[k][lv] : nullptr;
     if (k == VK_MUSCLE && (gone | o.loose) >> VP_HOOD & 1) sign = nullptr;
     if (sign && Z < 260) {
       vec3 sc = k == VK_MUSCLE ? lerp(lv ? vec3{.05f, .05f, .055f} : vec3{.85f, .85f, .83f}, {.03f, .026f, .024f}, char_) : c;
