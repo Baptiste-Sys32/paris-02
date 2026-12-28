@@ -660,6 +660,18 @@ class Town:
             _, s, m, f = min(good, key=lambda q: q[0]); own = 50000 + len(t.mouths)
             for b in m.boxes(): G.add(b, own)
             k = t.dig(group, 'street', f, own, f['b'][4], gate=0); m.way = k['id']; m.own = own; m.ent = e; m.spot = s; m.group = group; m.kind = 0; t.mouths.append(m); t.log[group].append('entrance %d: a way down of %.0f m' % (no, length(f['pts'])))
+    def joined(t, group):
+        """Lines that one changes between only by way of the platforms of others, which may not run yet: passages from the rooms of the first to those of the second, by the rooms that lie between them if that is shorter."""
+        for name, a, b in (('Montparnasse - Bienvenüe', '6', '4'),):   # the two halves of the station, with the long passage with the walkways between them
+            if name != group: continue
+            w = t.w; mine = [h for h in t.halls if h['group'] == group]; first = {t.N.line[t.N.stn[h['stn']].line].name: h['own'] for h in mine}
+            ports = lambda S: [p for h in mine if h['own'] in S and not h.get('kind') for p in doors(h, 'change', TUBE)] + [p for p in w.joints(group, ('change',), TUBE) if p[4] in S]
+            while first[b] not in (A := t.together(group, {first[a]})):
+                rest = {h['own'] for h in mine} - A; parts = []
+                while rest: S = t.together(group, {min(rest)}); parts.append(S); rest -= S
+                legs = [f for f in (w.find(ports(A), ports(S), TUBE, most=4000000) for S in parts) if f]; f = min(legs, key=lambda f: f['cost']) if legs else None
+                if not f: t.log[group].append('lines %s and %s stay apart' % (a, b)); break
+                t.dig(group, 'change', f, f['a'][4], f['b'][4], line=set(), gate=0); t.log[group].append('between lines %s and %s: a passage of %.0f m' % (a, b, length(f['pts'])))
     def eased(t, group):
         """Ways from the street whose last stairs end so near another passage that the game has to squeeze them into what is left (`lay` in metro_graph.inc): they look for another place to join."""
         def steep(k):   # the steepest of its stairs, once the end in the middle of the other passage and half of every bend are taken off
@@ -986,7 +998,7 @@ def main(res, town, ground, out, what='', a='0', b='1', only=''):
         for m in t.mouths:
             if m.kind == 0:
                 for q in m.boxes(): t.G.add(q, m.own)
-        for n in only.split('+'): t.level(n); t.alone(n); t.shared(n); t.late(n); t.eased(n); print(n, *t.log.get(n, []), sep=' | ')
+        for n in only.split('+'): t.level(n); t.alone(n); t.shared(n); t.late(n); t.joined(n); t.eased(n); print(n, *t.log.get(n, []), sep=' | ')
         write(t, town, os.path.join(HERE, 'rooms.inc')); keep(t, J('all.pkl'), list(t.g))
     print('%s %d: %.0f s' % (what, a, time.time() - t0))
 if __name__ == '__main__': main(*sys.argv[1:])
