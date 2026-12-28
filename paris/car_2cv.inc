@@ -374,13 +374,13 @@ static CarShape duckShape() {
   c.side0 = 2, c.side1 = 11;
   // of the boot lid, which is rounder than the rear window over it
   c.bend = {{0, 0}, {.15f, .044f}, {.32f, .064f}, {.48f, .066f}, {.60f, .046f}, {.70f, .026f}, {.94f, .002f}, {1, 0}};
-  c.crest = q.line({{1520, 1400}, {1560, 1416}, {1696, 1458}, {1845, 1494}, {1964, 1523}, {2135, 1561}, {2310, 1582}, {2468, 1583}, {2606, 1571}, {2763, 1540}, {2901, 1501}, {3019, 1458}, {3080, 1436}});
-  c.round = 3.4f;
+  c.crest = q.line({{1520, 1400}, {1560, 1416}, {1696, 1465}, {1845, 1505}, {1964, 1533}, {2135, 1574}, {2310, 1596}, {2468, 1597}, {2606, 1585}, {2763, 1553}, {2901, 1511}, {3019, 1463}, {3080, 1436}});
+  c.round = 3.4f, c.square = true;
   c.bonnet = q.line({{155, 645}, {178, 690}, {228, 752}, {287, 808}, {331, 852}, {410, 898}, {528, 939}, {724, 976}, {920, 1000}, {1116, 1017}, {1224, 1023}});
   c.corner = q.x(222);
   c.bonnetRound = 2.6f;
   c.cowl = {{0, q.x(1224)}, {.30f, q.x(1226)}, {.45f, q.x(1229)}, {.53f, q.x(1234)}};
-  c.press = {{C::TOP, {{q.x(1210), .13f}, {q.x(900), .118f}, {q.x(600), .098f}, {q.x(400), .078f}, {q.x(290), .06f}}, .040f, .009f}, {C::TOP, {{q.x(1210), .33f}, {q.x(900), .300f}, {q.x(600), .245f}, {q.x(420), .200f}, {q.x(320), .165f}}, .040f, .009f},
+  c.press = {{C::TOP, {{q.x(1212), .070f}, {q.x(900), .064f}, {q.x(600), .054f}, {q.x(400), .044f}, {q.x(290), .036f}, {q.x(205), .030f}}, .024f, .006f}, {C::TOP, {{q.x(1212), .205f}, {q.x(900), .188f}, {q.x(600), .156f}, {q.x(400), .126f}, {q.x(290), .104f}, {q.x(205), .088f}}, .026f, .006f}, {C::TOP, {{q.x(1212), .345f}, {q.x(900), .314f}, {q.x(600), .258f}, {q.x(420), .212f}, {q.x(300), .172f}, {q.x(215), .146f}}, .026f, .006f},
              {C::BACK, {{.052f, 1.09f}, {.052f, .90f}, {.052f, .74f}}, .013f, .006f}};
   // ---- finishes ----
   const Finish paint = S(0xffffff, M_CARPAINT, .32f), jet = S(0x0b0c0e, M_PLAIN, .16f), black = S(0x0a0b0c, M_PLAIN, .9f), rubber = S(0x141517, M_PLAIN, .55f), cloth = S(0x17181a, M_PLAIN, .72f), bright = S(0xc3c8cc, M_METAL, .20f, 0, .9f);
@@ -432,7 +432,7 @@ static CarShape duckShape() {
   c.cylinders = 2;
   {
     C::Rim w;  // a red dish with a bright domed cap that has a small knob in the middle
-    w.rim = .70f, w.f = S(0x5a0f18, M_PLAIN, .25f), w.cap = bright, w.capR = .46f, w.n = 0, w.nuts = 0;
+    w.rim = .70f, w.f = S(0x4a0c14, M_PLAIN, .25f), w.cap = bright, w.capR = .46f, w.n = 0, w.nuts = 0;
     w.face = [w](Mesh &o, float rr, float h) {
       Pen k(&o);
       k.hy = 0;
@@ -449,7 +449,7 @@ static CarShape duckShape() {
   i.helm = {.400f, .890f, -.29f}, i.helmR = .205f, i.helmTilt = .62f, i.spokes = 1;
   i.bare = true;
   i.floor = .395f, i.firewall = .60f;
-  i.dash = {{.60f, 1.000f}, {.575f, 1.000f}, {.545f, .990f}, {.535f, .965f}, {.55f, .925f}, {.60f, .910f}, {.66f, .900f}};
+  i.dash = {{.60f, 1.000f}, {.575f, 1.000f}, {.545f, .990f}, {.535f, .965f}, {.55f, .925f}, {.575f, .910f}, {.59f, .900f}};
   i.brow = 2;
   i.belt = .985f;
   i.rear = {-.82f, .64f, 0};
