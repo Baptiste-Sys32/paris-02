@@ -530,15 +530,15 @@ class Town:
         under = t.crossing(i, u) if s.form == 0 else None
         return h, under
 
-    def crossing(t, i, near=None):
-        """A passage below the tracks of a station, with stairs on both platforms."""
+    def crossing(t, i, near=None, v=5.25, wide=STAIR):
+        """A passage below the tracks of a station, with stairs on both platforms. v: how far from the middle between the tracks they lie, wide: half their width."""
         N, G = t.N, t.G; s = N.stn[i]; p = s.part; l = N.line[s.line]; deep = s.y - 1.05 - .6 - GAP - HI - .05; r = (s.y - deep) / SLOPE; mid = (p[1] + p[2]) / 2
-        def g(d, v): x, z, a = map(float, xz(l, mid + d)); return x + math.sin(a) * (s.gap / 2 - v), z - math.cos(a) * (s.gap / 2 - v)
+        def g(d, w): x, z, a = map(float, xz(l, mid + d)); return x + math.sin(a) * (s.gap / 2 - w), z - math.cos(a) * (s.gap / 2 - w)
         for c in sorted(np.arange(-s.half + 2, s.half - 1.9, 2.), key=lambda c: abs(c) if near is None else abs(abs(c - near) - 18)):
             for q in (1, -1):
                 if abs(c + q * (r + 4)) > s.half - 1: continue
-                P = [g(c, 5.25) + (s.y,), g(c + q * r, 5.25) + (deep,), g(c + q * (r + 2), 5.25) + (deep,), g(c + q * (r + 2), -5.25) + (deep,), g(c + q * r, -5.25) + (deep,), g(c, -5.25) + (s.y,)]
-                if all(G.hit(b, (i,)) < 0 for b in strip(P, STAIR)): return P
+                P = [g(c, v) + (s.y,), g(c + q * r, v) + (deep,), g(c + q * (r + 2), v) + (deep,), g(c + q * (r + 2), -v) + (deep,), g(c + q * r, -v) + (deep,), g(c, -v) + (s.y,)]
+                if all(G.hit(b, (i,)) < 0 for b in strip(P, wide)): return P
         return None
     def below(t, i):
         """In a shallow cutting with no ground beside it: a hall below the tracks."""
@@ -672,6 +672,14 @@ class Town:
                 legs = [f for f in (w.find(ports(A), ports(S), TUBE, most=4000000) for S in parts) if f]; f = min(legs, key=lambda f: f['cost']) if legs else None
                 if not f: t.log[group].append('lines %s and %s stay apart' % (a, b)); break
                 t.dig(group, 'change', f, f['a'][4], f['b'][4], line=set(), gate=0); t.log[group].append('between lines %s and %s: a passage of %.0f m' % (a, b, length(f['pts'])))
+    def slim(t, group):
+        """Stairs that go down through a platform with doors along its edge: narrower and closer to the wall, or nobody gets by between the two."""
+        for k in t.w.way:
+            i = k.get('stn')
+            if k['group'] != group or not (isinstance(k['a'], tuple) and isinstance(k['b'], tuple)) or t.N.line[t.N.stn[i].line].name not in ('1', '4', '14') or k['r'] < STAIR: continue
+            t.G.w.w_drop(k['own']); P = t.crossing(i, v=5.55, wide=1.2)
+            if P: k.update(pts=P, r=1.2); t.log[group].append('the passage below the tracks of line %s: narrower stairs' % t.N.line[t.N.stn[i].line].name)
+            for q in strip(k['pts'], k['r']): t.G.add(q, k['own'])
     def eased(t, group):
         """Ways from the street whose last stairs end so near another passage that the game has to squeeze them into what is left (`lay` in metro_graph.inc): they look for another place to join."""
         def steep(k):   # the steepest of its stairs, once the end in the middle of the other passage and half of every bend are taken off
@@ -998,7 +1006,7 @@ def main(res, town, ground, out, what='', a='0', b='1', only=''):
         for m in t.mouths:
             if m.kind == 0:
                 for q in m.boxes(): t.G.add(q, m.own)
-        for n in only.split('+'): t.level(n); t.alone(n); t.shared(n); t.late(n); t.joined(n); t.eased(n); print(n, *t.log.get(n, []), sep=' | ')
+        for n in only.split('+'): t.level(n); t.alone(n); t.shared(n); t.late(n); t.joined(n); t.slim(n); t.eased(n); print(n, *t.log.get(n, []), sep=' | ')
         write(t, town, os.path.join(HERE, 'rooms.inc')); keep(t, J('all.pkl'), list(t.g))
     print('%s %d: %.0f s' % (what, a, time.time() - t0))
 if __name__ == '__main__': main(*sys.argv[1:])

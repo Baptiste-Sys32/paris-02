@@ -163,6 +163,7 @@ struct RoomGraph {
     return {1, 0};
   }
 
+  static float byPit(int stn) { return RAIL_LINE[RAIL_STN[stn].line].gates ? 3.72f : 3.4f; }  // across: the lane between stairs that go down through a platform and its edge, or the doors that stand there
   std::vector<vec2> beside(int stn, vec2 a, vec2 b) const {  // along the platform from somewhere at its ends to somewhere else there
     const RailLineRow &l = RAIL_LINE[RAIL_STN[stn].line];
     std::vector<vec2> o;
@@ -177,7 +178,7 @@ struct RoomGraph {
         for (float x = q.s0; x <= q.s1; x += .5f)
           if (const vec2 c = track(l, x, &u); len(p - c) < best) best = len(p - c), s[e] = x, v[e] = dot(p - c, right(u)) + q.gap0 * .5f;
       }
-      const float g = sgn(s[1] - s[0]), w = RAIL_STN[stn].form == 1 ? g * std::min(1.25f, q.gap0 * .25f - .65f) : sgn(v[0]) * (pit[stn] ? 3.4f : 5.1f);  // on an island beside its seats and boards, on the right
+      const float g = sgn(s[1] - s[0]), w = RAIL_STN[stn].form == 1 ? g * std::min(1.25f, q.gap0 * .25f - .65f) : sgn(v[0]) * (pit[stn] ? byPit(stn) : 5.1f);  // on an island beside its seats and boards, on the right
       for (float x = s[0] + g * 3; (s[1] - x) * g > 2; x += g * 6) {
         vec2 u;
         const vec2 c = track(l, x, &u);
@@ -195,8 +196,7 @@ struct RoomGraph {
     const vec2 q = vec2{p.x, p.z} + c.u * (e ? 1.1f : -1.1f), r = right(dirOf(RAIL_STN[stn].yaw));
     const float v = across(stn, q);
     std::vector<vec3> o{{q.x, p.y, q.y}};
-    if (RAIL_STN[stn].form != 1 && c.gap == Gap::PIT) o.push_back(vec3{q.x, p.y, q.y} + vec3{r.x, 0, r.y} * (sgn(v) * 3.4f - v));
-
+    if (RAIL_STN[stn].form != 1 && c.gap == Gap::PIT) o.push_back(vec3{q.x, p.y, q.y} + vec3{r.x, 0, r.y} * (sgn(v) * byPit(stn) - v));
     return o;
   }
   static float across(int stn, vec2 p) {  // how far a place lies from the middle of a platform hall, to the right; 1e9 for one at its ends

@@ -647,7 +647,7 @@ void WayKit::hall() {
       auto lay = [&](vec3 p, vec3 q_, vec2 x, vec2 y) {  // seen, and trodden on
         laid(m, kit.slab, [&] { sheet(c, p, q_, true, kit.floor); });
         const bool turn = w * in < 0;
-        const float thick = s.air == 6 ? THICK - UP : THICK;  // counted from the rails. On a viaduct stairs pass close below it
+        const float thick = s.air == 6 || !down.empty() ? THICK - UP : THICK;  // counted from the rails. On a viaduct stairs pass close below it, and where they go down through it heads would meet more than one sees
         (w > 0) != turn ? floor(r, x, y, UP, thick, SF_CONCRETE) : floor(r, y, x, UP, thick, SF_CONCRETE);
       };
       if (!h) lay({in * .42f, UP, w}, {F, UP, 0}, e, f);
