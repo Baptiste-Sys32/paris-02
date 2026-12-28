@@ -91,7 +91,7 @@ static CarShape db5Shape() {
   c.cut.push_back({C::LAYER, C::CORNER_F, q.corner({{60, 205, -50, 0}, {60, 240, 500, 0}, {60, 250, 820, 0}, {380, 250, 830, 0}, {380, 100, 830, 0}, {60, 100, -50, 0}}), 0, black, {}, {}, 1, 0, TUB});
   // ---- the lamps lie back in the wings under a cover drawn out into an egg ----
   c.cut.push_back({C::LAYER, C::CORNER_F, q.corner({{247.562, 802.462, 647.538, -1}, {210.162, 769.462, 717.938, -1}, {156.262, 705.663, 767.438, -1}, {122.162, 615.462, 742.138, -1}, {89.1625, 561.562, 660.737, -1}, {113.362, 604.462, 583.737, -1}, {166.162, 681.462, 535.337, -1}, {210.162, 758.462, 566.138, -1}}), .007f, chrome, {}, {}, 1, 0});
-  c.cut.push_back({C::LAMP, C::CORNER_F, q.corner({{240, 792, 648, -1}, {206, 762, 712, -1}, {157, 704, 757, -1}, {126, 622, 734, -1}, {96, 573, 660, -1}, {118, 612, 590, -1}, {166, 682, 546, -1}, {206, 752, 574, -1}}), .14f, clear, S(0x25272a, M_PLAIN, .6f), S(0xc9ced1, M_PLAIN, .2f), 1, 0});
+  c.cut.push_back({C::LAMP, C::CORNER_F, q.corner({{240, 792, 648, -1}, {206, 762, 712, -1}, {157, 704, 757, -1}, {126, 622, 734, -1}, {96, 573, 660, -1}, {118, 612, 590, -1}, {166, 682, 546, -1}, {206, 752, 574, -1}}), .14f, clear, S(0x9b9fa2, M_PLAIN, .45f), S(0xc9ced1, M_PLAIN, .2f), 1, 0});
   c.cut.push_back({C::LAYER, C::CORNER_F, q.corner({{240, 792, 648, 0}, {206, 762, 712, 0}, {157, 704, 757, 0}, {126, 622, 734, 0}, {96, 573, 660, 0}, {118, 612, 590, 0}, {166, 682, 546, 0}, {206, 752, 574, 0}}), 0, S(0xa8adb0, M_PLAIN, .3f), {}, {}, 2, 0, 255, 2});
   c.headAt = {X(200), .686f, .650f};  // its round lamp is in db5Chrome()
   // ---- the vent behind the front wheel, its bar is in db5Chrome() ----
@@ -124,7 +124,6 @@ static CarShape db5Shape() {
   c.plateF = {.375f, .060f}, c.plateR = {.628f, .014f}, c.plateOnR = VP_TRUNK;
   c.badgeF = {.735f, .002f}, c.badge = {.040f, .012f};
   c.aerial = {0, 0, 2};
-  c.wiper = {{C::FRONT, {-.255f, .940f}, {-.21f, .965f}, {.16f, .985f}}, {C::FRONT, {.255f, .940f}, {.30f, .955f}, {.56f, 1.03f}}};
   c.pipes = {};
   c.tuck = .008f;
   c.dish = {};
@@ -159,6 +158,8 @@ static CarShape db5Shape() {
   c.more = [](CarKit &kit, CarModel &o, int lod, Mesh *all) {
     db5Chrome(kit, o, lod, all);
     if (!lod && !all) db5Inside(kit, o);
+    for (auto &v : o.guts.v)  // the box under the bonnet is square, this nose is round: its corners stood out beside the grille
+      if (vec3 p, n; v.p.x > 1.5f && kit.find(C::FRONT, fabsf(v.p.z), v.p.y, p, n)) v.p.x = std::min(v.p.x, p.x - .06f);
   };
   c.paints = {0xb9bdbb, 0xb9bdbb, 0xb9bdbb, 0x1d3a2a, 0x141a2e, 0x5a1016, 0x8a917c, 0xe9dfa4};
   c.engine = C::AHEAD, c.cylinders = 6;
@@ -291,6 +292,22 @@ static void db5Chrome(CarKit &kit, CarModel &o, int lod, Mesh *all) {
       const vec3 a0{X(b), low(b, z0), z0}, a1{X(b), low(b, z1), z1};
       s.m.quad(a1, a0, a0 + vec3{0, up(b, z0) + .001f, 0}, a1 + vec3{0, up(b, z1) + .001f, 0});
       if (!lod) s.m.quad(vec3{X(364), low(364, z1) + .0012f, z1}, vec3{X(364), low(364, z0) + .0012f, z0}, a0 + vec3{0, .0012f, 0}, a1 + vec3{0, .0012f, 0});
+    }
+  }
+  if (!lod) {  // thin bright wipers that lie down at the foot of the glass, both the same way
+    const float arm[2][6] = {{-.300f, .938f, -.262f, .958f, .130f, .972f}, {.170f, .938f, .208f, .957f, .575f, .985f}};
+    for (auto &a : arm) {
+      const auto bl = kit.run(C::FRONT, {a[2], a[3]}, {a[4], a[5]}, 5, .012f), rb = kit.run(C::FRONT, {a[2], a[3]}, {a[4], a[5]}, 5, .004f);
+      vec3 p, n;
+      if (bl.size() < 3 || rb.size() != bl.size() || !kit.mirrored(C::FRONT, a[0], a[1], p, n)) continue;
+      Pen q(all ? all : &o.body);
+      for (size_t i = 0; i + 1 < bl.size(); i++) {
+        q.m.st = chrome, q.bar(bl[i], bl[i + 1], .0035f, .003f, n);
+        q.m.st = black, q.bar(rb[i], rb[i + 1], .002f, .005f, n);
+      }
+      q.m.st = chrome;
+      q.bar(p + n * .014f, bl[bl.size() / 2] + n * .006f, .006f, .004f, n);
+      q.m.cyl(p - n * .01f, p + n * .020f, .013f, .010f, 8);
     }
   }
   const int seg = lod ? 5 : 14;
