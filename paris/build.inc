@@ -363,6 +363,13 @@ struct CityKit {
     }
     return false;
   }
+  // Where a station of the metro lies over the canal, lower than the street, its hall is free of the quay wall. y: there the wall ends below the platforms and begins again on the roof
+  bool hollow(vec2 p, vec2 &y) const {
+    for (auto &s : gMetro.stn)
+      if (s.air == 9 && s.y + 4.1f < P.land(p.x, p.y))
+        if (const vec2 l = MetroMap::local(s, p.x, p.y); fabsf(l.x) < s.half + .3f && fabsf(l.y) < 7.4f) return y = {s.y - .45f, s.y + 4.05f - .11f * std::max(0.f, fabsf(l.y) - 3.2f)}, true;
+    return false;
+  }
   void quays(int t) {
     for (auto &e : C.wall[t]) {
       const vec2 mid = (e.a + e.b) * .5f, d = e.b - e.a;
@@ -383,17 +390,20 @@ struct CityKit {
         }
       if (nr)
         for (int i = 1, n = (int)ceilf(L / 6); i < n; i++) cut.push_back((float)i / n);
-      if (look != SHELL)
-        for (int i = 0, n = (int)ceilf(L); i < n; i++) {  // and just where a bridge begins
+      vec2 gone;
+      auto where = [&](auto over) {
+        for (int i = 0, n = (int)ceilf(L); i < n; i++) {
           float s0 = (float)i / n, s1 = (i + 1.f) / n;
-          const bool on0 = opened(e.a + d * s0);
-          if (on0 == opened(e.a + d * s1)) continue;
+          const bool on0 = over(e.a + d * s0);
+          if (on0 == over(e.a + d * s1)) continue;
           for (int j = 0; j < 6; j++) {
             const float s = (s0 + s1) * .5f;
-            (opened(e.a + d * s) == on0 ? s0 : s1) = s;
+            (over(e.a + d * s) == on0 ? s0 : s1) = s;
           }
           cut.push_back(s0);
         }
+      };
+      if (look != SHELL) where([&](vec2 p) { return opened(p); }), where([&](vec2 p) { return hollow(p, gone); });  // and just where a bridge or a hall begins
       std::sort(cut.begin(), cut.end());
       const int parts = (int)cut.size() - 1;
       for (int i = 0; i < parts; i++) {
@@ -403,11 +413,14 @@ struct CityKit {
         bool way = false;
         for (vec2 g : gap) way |= mid_ > g.x && mid_ < g.y;
         const float ya = P.land(a.x, a.y) + CURB, yb = P.land(b.x, b.y) + CURB;
-        const vec3 A{a.x, foot, a.y}, B{b.x, foot, b.y};
+        const bool hall = look != SHELL && hollow(c, gone);
+        const float from = hall ? gone.y : foot;
         m.st = lime(.86f);
+        if (hall) m.quadUV({a.x, foot, a.y}, {b.x, foot, b.y}, {b.x, gone.x, b.y}, {a.x, gone.x, a.y}, {L * cut[i], foot, L * cut[i + 1], gone.x});
+        const vec3 A{a.x, from, a.y}, B{b.x, from, b.y};
         const bool open = way || opened(c);
         const float sink = open && !way ? CURB + .16f : 0;  // under the road that leads over it
-        m.quadUV(A, B, {b.x, yb - sink, b.y}, {a.x, ya - sink, a.y}, {L * cut[i], foot, L * cut[i + 1], (ya + yb) * .5f});
+        m.quadUV(A, B, {b.x, yb - sink, b.y}, {a.x, ya - sink, a.y}, {L * cut[i], from, L * cut[i + 1], (ya + yb) * .5f});
         if (!nr) {  // hides the edge of the coarse ground
           m.st = S(0x808080, M_PLAN, .92f);
           const float r = look == FAR ? 5 : 9;
@@ -419,7 +432,7 @@ struct CityKit {
         }
         const float T = .42f, H = .92f, yaw = atan2f(u.y, u.x), hl = L * (cut[i + 1] - cut[i]) * .5f + (gap.empty() ? .1f : 0);
         const vec2 o = c + out * (T * .5f);
-        if (nr) k.solid(SOL_BOX, {o.x, 0, o.y}, {hl, 0, T * .5f}, yaw, foot, std::min(ya, yb) + (open ? -.02f - sink : H), std::min(ya, yb) + (open ? -.02f - sink : H), SF_CONCRETE, false);
+        if (nr) k.solid(SOL_BOX, {o.x, 0, o.y}, {hl, 0, T * .5f}, yaw, from, std::min(ya, yb) + (open ? -.02f - sink : H), std::min(ya, yb) + (open ? -.02f - sink : H), SF_CONCRETE, false);
         if (open) continue;
         m.st = lime(.98f);
         const vec3 up{0, H, 0}, a0{a.x, ya, a.y}, b0{b.x, yb, b.y}, a1{a.x + out.x * T, ya, a.y + out.y * T}, b1{b.x + out.x * T, yb, b.y + out.y * T};
