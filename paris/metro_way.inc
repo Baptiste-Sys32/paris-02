@@ -1223,7 +1223,8 @@ struct MetroSight {
       }
       const WayCut c = wayCut(t, q, u);
       const float y = e.y - c.p.y;
-      if (y < -1.2f || y > 8.5f || fabsf(dot(e - c.p, c.r)) > railRoom(q, c.g, gMetro.line[l].wide()) || fabsf(dot(e - c.p, c.ahead())) > 1.5f) continue;
+      const float niche = p.kind ? 0 : 1.f;  // the wall of a hall has arches one can step into
+      if (y < -1.2f || y > 8.5f || fabsf(dot(e - c.p, c.r)) > railRoom(q, c.g, gMetro.line[l].wide()) + niche || fabsf(dot(e - c.p, c.ahead())) > 1.5f) continue;
       on.push_back({l, c.s, other(q, c.s), ALONG});
       hall = true;
     }
