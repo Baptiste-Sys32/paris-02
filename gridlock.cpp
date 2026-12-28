@@ -9203,8 +9203,8 @@ struct CarSigns {
           p.all(0x14305c);
           p.poly(0xd8242a, {{0, 0}, {800, 0}, {800, 116}, {0, 72}});
           p.poly(0xffffff, {{0, 72}, {800, 116}, {800, 130}, {0, 86}});
-          p.text(NEW_YORK ? "EMPIRE STATE" : "DEMENAGEMENTS", F_IMPACT, 118, 400, 268, 0xffffff, 740);
-          p.text(NEW_YORK ? "MOVING & STORAGE" : "MOVING & STORAGE  LEROUX", F_IMPACT, 62, 400, 178, 0xf2c21c, 700);
+          p.text(NEW_YORK ? "EMPIRE STATE" : "LEROUX REMOVALS", F_IMPACT, 118, 400, 268, 0xffffff, 740);
+          p.text("MOVING & STORAGE", F_IMPACT, 62, 400, 178, 0xf2c21c, 700);
           p.text(NEW_YORK ? "5 BOROUGHS - 1 LOW RATE" : "20 DISTRICTS - 1 LOW PRICE", F_COND, 40, 250, 34, 0xffffff, 400);
           p.text(NEW_YORK ? "212-555-0170" : "01 99 00 01 70", F_COND, 62, 630, 52, 0xffffff, 300);
         } else if (i == 2) {
