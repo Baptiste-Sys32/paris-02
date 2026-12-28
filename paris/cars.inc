@@ -258,7 +258,8 @@ struct CarShape {
     float bench = 0;            // half its width; 0: from wall to wall. For cars whose sides lean in over its back
     float shelf, shelfX0, shelfX1;  // parcel shelf: height, from, to
     float wall = 0;             // x of a wall behind the seats: vans. None if it is 0
-    int spokes = 3;             // of the steering wheel: 2, 3 or 4; 5: flat below, a pad in the middle and a silver V under it; 1: a thin one of wood with three bare spokes, for old cars
+    int spokes = 3;             // of the steering wheel: 2, 3 or 4; 5: flat below, a pad in the middle and a silver V under it; 1: a thin one of wood with three bare spokes, for old cars; 6: a thin one with a single flat arm
+    bool bare = false;          // an old plain car: no head rests, nothing between the seats, no arm rests on the doors, mirrors on a stem of its own
     vec4 screen{0, 0, 0, 0};    // {x, height of its middle, half its width, half its height}: a big display that stands before the dashboard
     float screenZ = 0;
     bool dials = true, radio = true, vents = true;
@@ -1551,7 +1552,7 @@ struct CarKit {
       else
         k.turnFlat({g.x + .010f, m.y, m.z}, {0, 0, h.z * .93f}, {0, h.y * .92f, 0}, 20);
       vec3 p, n;
-      if (find(CarShape::SIDE, m.x + .03f, m.y - h.y * (c.mirrorFlat ? .9f : .55f), p, n)) {
+      if (!c.cabin.bare && find(CarShape::SIDE, m.x + .03f, m.y - h.y * (c.mirrorFlat ? .9f : .55f), p, n)) {
         p.z *= w, n.z *= w;
         const float t = c.mirrorArm;
         k.m.st = t < 1 ? trim : plastic;
@@ -2006,16 +2007,17 @@ struct CarKit {
     m.st = C.carpet;
     for (int i = 0; i < 8; i++) {  // in eight pieces, so that a dent in the sill bends it too: in one piece it came out through the metal
       const float x0 = xr, x1 = s.axF - c.arch[0].r - .01f;
-      m.bbox({lerp(x0, x1, i / 8.f), C.floor - .02f, -.70f}, {lerp(x0, x1, (i + 1) / 8.f), C.floor, .70f});
+      const float cw = C.bare ? .60f : .70f;
+      m.bbox({lerp(x0, x1, i / 8.f), C.floor - .02f, -cw}, {lerp(x0, x1, (i + 1) / 8.f), C.floor, cw});
     }
     m.bbox({s.axF - c.arch[0].r - .02f, C.floor - .02f, -.47f}, {C.firewall, C.floor, .47f});
     m.st = black;
-    m.bbox({C.firewall - .01f, C.floor, -.62f}, {C.firewall, C.dash[0].y - .03f, .62f});
+    const float wf = C.bare ? room(C.firewall, C.dash[0].y - .05f) + .02f : .62f;
+    m.bbox({C.firewall - .01f, C.floor, -wf}, {C.firewall, C.dash[0].y - .03f, wf});
     m.st = C.carpet;
     k.grid({xr + .1f, C.helm.x - .1f, C.firewall}, {-1, -.8f, -.35f, .35f, .8f, 1}, [&](float x, float a) { return vec3{x, C.floor + .13f * smooth(1, .7f, fabsf(a)), a * .13f}; });
     m.st = C.dashLow;
-    m.roundBox({C.helm.x + .02f, C.floor + .145f, 0}, {.24f, .045f, .085f}, .03f);
-    m.roundBox({s.seat.x - .02f, C.floor + .15f, 0}, {.17f, .040f, .060f}, .03f);
+    if (!C.bare) m.roundBox({C.helm.x + .02f, C.floor + .145f, 0}, {.24f, .045f, .085f}, .03f), m.roundBox({s.seat.x - .02f, C.floor + .15f, 0}, {.17f, .040f, .060f}, .03f);
     if (C.plain) {  // the console: a slope with a place for two telephones below the display, a lid with a bright edge, an arm rest
       const float x0 = s.seat.x - .30f, x1 = C.helm.x - .10f, x2 = C.dash[C.brow + 1].x + .02f, y0 = C.floor + .275f, y1 = C.dash.back().y + .02f;
       m.st = C.dashF;
@@ -2050,7 +2052,7 @@ struct CarKit {
         m.roundBox(g + vec3{-.020f, .115f, 0}, {.022f, .024f, .020f}, .012f);
     }
     m.st = dkp;
-    m.cyl({s.seat.x + .10f, C.floor + .19f, .012f}, {s.seat.x - .10f, C.floor + .215f, .012f}, .011f, .013f, 8);
+    if (!C.bare) m.cyl({s.seat.x + .10f, C.floor + .19f, .012f}, {s.seat.x - .10f, C.floor + .215f, .012f}, .011f, .013f, 8);
     for (int i = C.lever == CarShape::Cabin::STICK ? 0 : 1; i < 3; i++) m.box({C.firewall - .13f + .01f * (i == 2), C.floor + .11f, zs + (i - 1) * .095f + .02f}, {.010f, .038f, i == 2 ? .022f : .032f});
     // ---- column with its stalks
     const vec3 ax = norm(vec3{cosf(C.helmTilt), -sinf(C.helmTilt), 0});
@@ -2061,7 +2063,7 @@ struct CarKit {
     // ---- seats
     for (float q : {-1.f, 1.f}) {
       const vec3 h{s.seat.x, s.seat.y, zs * q};
-      chair(o.body, h, .245f, .34f, C.seat, C.seatMid, C.heads, .50f, .60f, C.whole);
+      chair(o.body, h, .245f, .34f, C.seat, C.seatMid, C.heads && !C.bare, .50f, .60f, C.whole);
       m.st = dkp;
       m.bbox({h.x - .14f, C.floor, h.z - .20f}, {h.x + .30f, h.y - .23f, h.z + .20f});
       m.bbox({h.x - .06f, C.floor + .02f, q * .078f - .013f}, {h.x - .02f, h.y + .015f, q * .078f + .013f});  // where the belt clicks in
@@ -2070,7 +2072,7 @@ struct CarKit {
     }
     if (C.rear.y > 0) {
       const float w = C.bench > 0 ? C.bench : room(C.rear.x, C.rear.y + .2f) - .03f;
-      for (float q : {-1.f, 1.f}) chair(o.body, {C.rear.x, C.rear.y, q * w * .5f}, w * .5f, .36f, C.seat, C.seatMid, true, .47f, .55f, C.whole);
+      for (float q : {-1.f, 1.f}) chair(o.body, {C.rear.x, C.rear.y, q * w * .5f}, w * .5f, .36f, C.seat, C.seatMid, !C.bare, .47f, .55f, C.whole);
       m.st = S(0x1a1b1d, M_CLOTH, .95f);
       m.bbox({C.rear.x - .10f, C.floor, -w}, {C.rear.x + .32f, C.rear.y - .24f, w});
     }
@@ -2119,7 +2121,7 @@ struct CarKit {
         const float x = e ? C.rear.x + .22f : s.seat.x + .22f, y = s.seat.y + .10f, w = (float)side;
         const vec3 p{x, y, (room(x, y) - .055f) * w};
         d.m.st = C.dashLow;
-        d.m.roundBox(p + vec3{0, 0, w * .012f}, {e ? .16f : .22f, .026f, .040f}, .022f);
+        if (!C.bare) d.m.roundBox(p + vec3{0, 0, w * .012f}, {e ? .16f : .22f, .026f, .040f}, .022f);
         d.m.st = dkp;
         d.m.roundBox(p + vec3{.05f, .028f, w * .010f}, {.065f, .006f, .022f}, .005f);
         d.m.st = silver;
@@ -2201,6 +2203,12 @@ struct CarKit {
       const vec3 e{0, cosf(a), sinf(a)};
       return e * (1 + cosf(t) * .078f) + vec3{sinf(t) * .085f, 0, 0};
     });
+    if (spokes == 6) {  // one flat arm that comes up from the column and spreads into the rim
+      m.st = S(0x3b3e41, M_PLAIN, .5f);
+      k.grid({0, .35f, .7f, 1}, {-1, 1}, [&](float r, float w) { return vec3{lerp(.10f, .0f, r), -.02f - r * .95f, w * lerp(.13f, .10f, r)}; });
+      k.turn({.12f, 0, 0}, {-1, 0, 0}, {{.16f, 0}, {.15f, .05f}, {.10f, .08f}, {.001f, .085f}}, 14);
+      return;
+    }
     // the pad in the middle, wider above, and three spokes that grow out of it
     auto pad_ = [&](float a, float v) {
       const float ca = cosf(a), sa = sinf(a), q = powf(powf(fabsf(ca), 3.2f) + powf(fabsf(sa), 3.2f), -1 / 3.2f), g = v < 1 ? 1.f : v < 2 ? .86f : 0;
