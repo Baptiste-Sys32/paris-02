@@ -4665,13 +4665,13 @@ struct UI {
     CGContextRef g = CGBitmapContextCreate(px.data(), N, M, 8, N, cs, kCGImageAlphaNone);
     CGColorSpaceRelease(cs);
     Paint p{g, (float)N, (float)M};
-    static const char *line[] = {"SUBWAY FARE STAYS AT $1.50 ... CITY PLANTS 10,000 TREES ... FERRIES ADD LATE BOATS ... CAB STRIKE CALLED OFF ... ",
-                                 "RAIN BY EVENING, CLEARING LATE ... PALISADE HEIGHTS BEATS THE NETS ... STREET FAIR ON W 47 ST ... ",
-                                 "HUDSON BRIDGE: 10 MIN DELAY ... 7 AV: SLOW ... 10 AV: CLEAR ... TUNNEL: DON'T ASK ... EXPECT HORNS ... ",
+    static const char *line[] = {"METRO TICKET STAYS AT 1.30 ... CITY PLANTS 10,000 TREES ... RIVER BOATS RUN LATE ... TAXI STRIKE CALLED OFF ... ",
+                                 "RAIN BY EVENING, CLEARING LATE ... PARIS WINS AT HOME ... STREET FAIR ON THE BUTTE ... ",
+                                 "RING ROAD: 10 MIN DELAY ... QUAYS: SLOW ... BOULEVARDS: CLEAR ... ETOILE: DON'T ASK ... EXPECT HORNS ... ",
                                  "ACME 41.20 +0.85   HUMM 18.02 +1.10   TELLO 7.41 -0.33   KROM 22.90 +0.05   ZAP 63.75 -1.40   MTRX 9.88 +0.21   "};
     for (int i = 0; i < 4; i++) p.text(line[i], F_HELV, 52, 2, M - 32 - i * 64.f, 0xffffff, 2044, -1);
     static const char *word[] = {"ZAP COLA",    "HUMM",       "STRYDE", "TELLO",     "CALL ME",      "CITY NEWS 9", "THIS FRIDAY",
-                                 "NIGHT TRAIN", "BANDIT 427", "NOIR",   "BIG BOB'S", "MIDTOWN LIVE", "GAMEBOX"},
+                                 "NIGHT TRAIN", "BANDIT 427", "NOIR",   "BIG BOB'S", "PARIS LIVE", "GAMEBOX"},
                       *face[] = {F_BRUSH, F_HELV, F_FUTURA, F_HELV, F_FUTURA, F_COND, F_COPPER, F_IMPACT, F_IMPACT, F_COPPER, F_ROCK, F_COND, F_COND};
     for (int i = 0; i < 13; i++) p.text(word[i], face[i], 96, 256 + (i % 4) * 512.f, M - 256 - 64 - (i / 4) * 128.f, 0xffffff, 460);
     CGContextRelease(g);
@@ -4803,9 +4803,6 @@ static inline float stZ(int n) { return (47 - n) * ST_P; }                      
 static inline float avHW(int i) { return i == A12 ? 13.f : i == APARK ? 11.f : 8.f; }  // half width of the roadway, kerb to centre
 static inline float stHW(int n) { return n == 34 || n == 42 || n == 57 || n == 59 ? 9.f : 6.f; }
 
-// Broadway: a straight cut from Columbus Circle to Herald Square, one way downtown.
-static const vec2 BWAY_A{264, -912}, BWAY_B{616, 988};
-static inline float bwayX(float z) { return BWAY_A.x + (BWAY_B.x - BWAY_A.x) * (z - BWAY_A.y) / (BWAY_B.y - BWAY_A.y); }
 
 // Central Park (its southern end) and its pond.
 static const float PARK_X0 = 277, PARK_X1 = 779, PARK_Z0 = -1420, PARK_Z1 = -926;
@@ -4886,7 +4883,6 @@ static const float NJ_ST[10] = {-1060, -900, BR_Z, -600, -440, -280, -120, 40, 2
 static const float NJ_HW = 6.5f, RIVER_RD = -1300;
 static const float YARD_X = -1150, YARD_Z0 = 470, YARD_Z1 = 700, PIT_X0 = -1812, PIT_X1 = -1580, PIT_Z0 = 452, PIT_Z1 = 760, PIT_Y = 26, EDR_X = 1895,
                    EDR_HW = 7.4f;               // the export terminal's landfill; the quarry; the drive along the East River
-static const vec3 NJ_YARD{-1212, NJ_LOW, 612};  // stolen cars are delivered here
 
 static float landNoise(float x, float z) {  // smooth value noise, one bump per unit, 0..1
   int i = (int)floorf(x), j = (int)floorf(z);
@@ -6100,8 +6096,6 @@ static inline float waterY(float x, float z) {
 
 // ---- blocks ----------------------------------------------------------------
 enum District { DS_HELLS, DS_THEATER, DS_GARMENT, DS_MIDTOWN, DS_EAST, DS_TURTLE, DS_UPPER, DS_PIERS, DS_PARK, DS_JERSEY, DS_BRIDGE, DS_RIVER };
-static const char *DS_NAME[] = {"HELL'S KITCHEN", "THEATER DISTRICT", "GARMENT DISTRICT",     "MIDTOWN",       "MIDTOWN EAST", "TURTLE BAY", "UPPER SIDE",
-                                "HUDSON PIERS",   "CENTRAL PARK",     "PALISADE HEIGHTS, NJ", "HUDSON BRIDGE", "HUDSON RIVER"};
 typedef std::vector<vec2> Poly;  // convex, counter-clockwise seen from above with x right and z down the page (interior on the left of each edge in x,-z)
 struct Block {
   int id, i, n;
@@ -8503,16 +8497,15 @@ struct CarSigns {
 // The rules of play, the sounds, the traffic and the screens know this particular town only through what follows. To move the game elsewhere, answer the same
 // questions there.
 struct Town {
-  enum Area { HILLS = 900, AIRFIELD = 901, STATION = 1000, QUARTER = 2000 };  // follow the districts; from STATION on the stations of the metro, from QUARTER on the quarters of Paris
+  enum Area { STATION = 1000, QUARTER = 2000 };  // from STATION on the stations of the metro, from QUARTER on the quarters of Paris
 
   // ---- places and names ----
   static int area(vec3 p) {
     return QUARTER + quarterAt(p.x, p.z);
   }
-  static const char *name(int a) { return a >= QUARTER ? quarters()[a - QUARTER].name : a >= STATION ? gMetro.stn[a - STATION].name : a == HILLS ? "UNION HILL" : a == AIRFIELD ? "PALISADE AIRPORT" : DS_NAME[a]; }
-  static std::string where(vec3 p) {  // the same with the state it lies in, for the map
-    const int a = area(p);
-    return std::string(name(a)) + (a == HILLS || a == AIRFIELD ? ", NJ" : "");
+  static const char *name(int a) { return a >= QUARTER ? quarters()[a - QUARTER].name : gMetro.stn[a - STATION].name; }
+  static std::string where(vec3 p) {
+    return name(area(p));
   }
   static std::string address(const char *street, vec3 p) {  // the streets with numbers have an east and a west
     std::string s = street;
@@ -8524,14 +8517,6 @@ struct Town {
     const char *name;
   };
   static const Refuge &refuge(vec3 p, bool law) {
-    static const std::vector<Refuge> hospital = {{{-77.6f, .14f, -888}, -PI * .5f, "ST. CLEMENT'S HOSPITAL"},
-                                                 {{1836.5f, .14f, 961}, -PI * .5f, "EAST RIVER HOSPITAL"},
-                                                 {{977.6f, .14f, 345}, -PI * .5f, "MIDTOWN GENERAL"},
-                                                 {{-1549, 40, -180}, 0, "PALISADE HOSPITAL"}},
-                                     police = {{{176, .14f, -541.4f}, 0, "18TH PRECINCT"},
-                                               {{176, .14f, 902.6f}, 0, "14TH PRECINCT"},
-                                               {{1408, .14f, -313.4f}, 0, "17TH PRECINCT"},
-                                               {{-1729, 40, -180}, 0, "PALISADE HEIGHTS POLICE"}};
     static const auto rooms = [](bool police_) {
       std::vector<Refuge> o;
       for (auto &q : City::wards())
@@ -9569,7 +9554,6 @@ struct Kit {
     tPlate = A.add(200, 100, [](Paint &p) {
       p.all(0xe9891c);
       p.text("BLK PRTY", F_HELV, 44, 100, 46, 0x1c2c5a, 180);
-      p.text("NEW YORK", F_HELV, 18, 100, 84, 0x1c2c5a, 180);
     });
     tMeter = A.add(100, 100, [](Paint &p) {
       p.all(0xd8dcdc);
@@ -9830,7 +9814,7 @@ struct Kit {
         sign(xform(m.X, {-.8f * s, .34f, .123f * s}), xdir(m.X, {1.6f * s, 0, 0}), xdir(m.X, {0, .44f, -.037f * s}), tTags[(tag + (s > 0)) & 7]);
     solid(SOL_BOX, {x, 0, z}, {h, 0, .14f}, yaw, 0, .8f, .8f, SF_CONCRETE, true);
     vec3 f = yawDir(yaw), c{x, .8f, z};
-    rail({c - f * h, c + f * h}, SF_CONCRETE, "Jersey Barrier");
+    rail({c - f * h, c + f * h}, SF_CONCRETE, "Concrete Barrier");
   }
   void fence(vec3 a, vec3 b, float h) {
     MB m = mb();
@@ -10197,7 +10181,7 @@ struct Kit {
                                         {"CHECKS CASHED", "MONEY ORDERS * BILLS PAID", 0x1a7a3c, 0xffffff, 0xf5c518, F_COND, 0, "$ $ $", 0x60ff70},
                                         {"ORCHARD LIQUORS", "WINE * SPIRITS * COLD BEER", 0x4a1020, 0xf7e27a, 0x1c1c1c, F_COPPER, 0, "LIQUOR", 0xff4060},
                                         {"TWIN DONUT", "COFFEE * DONUTS * EGG ON A ROLL", 0xf4f0e4, 0xd8306a, 0xf28a30, F_ROCK, 1, "DONUTS", 0xff80c0},
-                                        {"KICKS & CAPS", "SNEAKERS * FITTEDS * JERSEYS", 0x101014, 0x40d8f0, 0xd8301f, F_IMPACT, 0, "KICKS", 0x60f0ff},
+                                        {"KICKS & CAPS", "SNEAKERS * CAPS * SHIRTS", 0x101014, 0x40d8f0, 0xd8301f, F_IMPACT, 0, "KICKS", 0x60f0ff},
                                         {"ELDRIDGE PAWN", "GOLD * GUITARS * WE BUY", 0xf5c518, 0x111111, 0x8a1a1a, F_COND, 0, "GOLD", 0xffd040},
                                         {"LUCKY NAILS", "MANICURE * PEDICURE * WAXING", 0xf7b8d0, 0x8a1a5a, 0xb0407a, F_BRUSH, 1, "NAILS", 0xff70d0},
                                         {"BOROUGH COMICS", "BACK ISSUES * CARDS * GAMES", 0x1f3f9a, 0xffe04a, 0xd8301f, F_IMPACT, 0, "COMICS", 0x60c0ff},
@@ -10283,7 +10267,7 @@ struct Kit {
                                           {'p', "RIZZO'S ORIGINAL", "PIZZA & PASTA SINCE 1959", 0x1a7a3c, 0xffffff, 0xc21d1d, 4, 3},
                                           {'p', "TWO GLOVES PIZZA", "SLICES  GARLIC KNOTS  CALZONE", 0xc21d1d, 0xffe04a, 0xffffff, 0, 0},
                                           {'p', "FAMOUS CARLO'S", "THE REAL FAMOUS ONE", 0xf4f0e4, 0xc21d1d, 0x1a7a3c, 4, 0},
-                                          {'p', "HELL'S KITCHEN PIE CO", "COAL OVEN * WHOLE PIES", 0x1c1c20, 0xf28a30, 0xc21d1d, 1, 1},
+                                          {'p', "THE PIE KITCHEN", "COAL OVEN * WHOLE PIES", 0x1c1c20, 0xf28a30, 0xc21d1d, 1, 1},
                                           {'r', "SZECHUAN PALACE", "LUNCH SPECIAL $5.95", 0xb3141b, 0xf5c518, 0xf5c518, 5, 0},
                                           {'r', "EL COYOTE AZUL", "MEXICAN KITCHEN * MARGARITAS", 0x1f7ac0, 0xfff6e0, 0xf28a30, 4, 3},
                                           {'r', "BOMBAY GARDEN", "INDIAN BUFFET  TANDOORI", 0x7a2a4a, 0xf5c518, 0xf28a30, 5, 5},
@@ -10303,20 +10287,20 @@ struct Kit {
                                           {'b', "SHOWBOAT SPORTS BAR", "20 SCREENS * WINGS 25c MONDAY", 0x1c1c22, 0xffe04a, 0xd8301f, 0, 2},
                                           {'b', "THE UNDERSTUDY", "PIANO BAR", 0x2a1440, 0xf0d8ff, 0xe5186f, 4, 1},
                                           {'y', "BLACK CAT COFFEE", "ESPRESSO * BAGELS * WRAPS", 0x141414, 0xf4ead0, 0xf28a30, 2, 4},
-                                          {'y', "MIDTOWN BEAN CO.", "FRESH ROASTED DAILY", 0x3a2418, 0xf0dcb0, 0x7ab040, 3, 4},
+                                          {'y', "CORNER BEAN CO.", "FRESH ROASTED DAILY", 0x3a2418, 0xf0dcb0, 0x7ab040, 3, 4},
                                           {'y', "H & J BAGELS", "HAND ROLLED * HOT ALL NIGHT", 0xf4f0e4, 0x1f3f9a, 0xd8301f, 0, 0},
                                           {'y', "MANGO MIKE'S", "FRANKS & TROPICAL DRINKS", 0xf28a30, 0xffffff, 0x1a7a3c, 0, 3},
                                           {'y', "SOUP OF THE DAY", "12 SOUPS * SALADS * BREAD", 0x7ab040, 0xffffff, 0x3a2418, 1, 5},
                                           {'y', "CORNER BAKE SHOP", "COOKIES * CAKES * CAPPUCCINO", 0xf7b8d0, 0x6a2a3a, 0xffffff, 4, 0},
-                                          {'g', "9TH AVENUE FISH", "LIVE LOBSTER * WE STEAM", 0x1f7ac0, 0xffffff, 0xffffff, 0, 3},
+                                          {'g', "THE FISH COUNTER", "LIVE LOBSTER * WE STEAM", 0x1f7ac0, 0xffffff, 0xffffff, 0, 3},
                                           {'g', "BENEDETTO SAUSAGE", "PORK STORE  EST. 1932", 0xf4f0e4, 0xb3141b, 0x1a7a3c, 5, 0},
                                           {'g', "AEGEAN SPICE", "OLIVES * NUTS * COFFEE * FETA", 0x7a3a14, 0xf5c518, 0x1a7a3c, 3, 0},
                                           {'g', "GREEN VALLEY FOODS", "SUPERMARKET * OPEN 24 HOURS", 0x1a7a3c, 0xffffff, 0xf5c518, 0, 2},
-                                          {'s', "I LOVE GIFTS NYC", "T-SHIRTS 5 FOR $10 * LUGGAGE", 0xffffff, 0xd8301f, 0x111111, 0, 0},
+                                          {'s', "I LOVE GIFTS", "T-SHIRTS 5 FOR $10 * LUGGAGE", 0xffffff, 0xd8301f, 0x111111, 0, 0},
                                           {'s', "BIG CITY SOUVENIRS", "POSTCARDS * CAPS * STATUES", 0xe5186f, 0xffffff, 0xffe04a, 0, 3},
-                                          {'s', "BROADWAY BAZAAR", "GIFTS  WATCHES  SUNGLASSES", 0x101a3a, 0xffe04a, 0xd8301f, 2, 1},
+                                          {'s', "BOULEVARD BAZAAR", "GIFTS  WATCHES  SUNGLASSES", 0x101a3a, 0xffe04a, 0xd8301f, 2, 1},
                                           {'s', "CROSSROADS GIFTS", "FILM * BATTERIES * UMBRELLAS", 0xf5c518, 0x111111, 0xd8301f, 0, 2},
-                                          {'s', "GRAND SLAM CAPS", "JERSEYS * HATS * MEMORABILIA", 0x14284a, 0xffffff, 0xd8301f, 0, 3},
+                                          {'s', "GRAND SLAM CAPS", "SHIRTS * HATS * MEMORABILIA", 0x14284a, 0xffffff, 0xd8301f, 0, 3},
                                           {'v', "VIDEO VILLAGE", "DVD SALE $9.99 * VHS $2", 0x3a1a6a, 0xff70d0, 0x58f0d0, 0, 1},
                                           {'v', "8TH AVE VIDEO & GIFT", "MOVIES * TOYS * POSTERS", 0x1c1c22, 0xffe04a, 0xe5186f, 0, 1},
                                           {'v', "FUNLAND ARCADE", "GAMES * PINBALL * PHOTO BOOTH", 0x2a1a5a, 0x60ff90, 0xffe04a, 2, 1},
@@ -10343,7 +10327,7 @@ struct Kit {
                                           {'x', "VALUE WAY PHARMACY", "VITAMINS * CARDS * SNACKS", 0xd8301f, 0xffffff, 0x1f3f9a, 0, 2},
                                           {'o', "QUICK BROWN FOX COPIES", "PRINTING * RESUMES * BINDING", 0xf28a30, 0x1c1c22, 0xffffff, 1, 5},
                                           {'o', "ATLANTIC TRAVEL", "CARIBBEAN $299  LONDON $349", 0x58b0d0, 0xffffff, 0xf5c518, 1, 3},
-                                          {'o', "MANHATTAN MAIL & BOX", "SHIPPING * NOTARY * MAILBOXES", 0x2a4a7a, 0xf5c518, 0xf5c518, 0, 5},
+                                          {'o', "CENTRAL MAIL & BOX", "SHIPPING * NOTARY * MAILBOXES", 0x2a4a7a, 0xf5c518, 0xf5c518, 0, 5},
                                           {'o', "STANDARD STATIONERS", "PENS * TONER * CALENDARS", 0x3a5a3a, 0xf4ead0, 0xf4ead0, 3, 0},
                                           {'j', "DIAMOND ROW EXCHANGE", "WE BUY GOLD * 60 DEALERS", 0x101014, 0xf0d070, 0xf0d070, 5, 1},
                                           {'j', "WEISS WATCH REPAIR", "BATTERIES * BANDS * CRYSTALS", 0x4a1020, 0xf0dcb0, 0xc8a050, 3, 5},
@@ -10355,13 +10339,13 @@ struct Kit {
                                           {'t', "HALF PRICE TICKETS", "SHOWS * TOURS * CONCERTS", 0xd8301f, 0xffffff, 0xffe04a, 0, 2},
                                           {'t', "SHEET MUSIC CITY", "PIANOS * SCORES * LESSONS", 0x1c1c22, 0xf4f0e4, 0xc8a050, 3, 5},
                                           {'q', "HALLORAN & REED", "CLOTHIERS SINCE 1888", 0x1a2a22, 0xe8d8a0, 0xc8a050, 5, 5},
-                                          {'q', "MAISON VERNET", "PARIS  NEW YORK  TOKYO", 0xece4d4, 0x2a2420, 0xc8a050, 5, 5},
+                                          {'q', "MAISON VERNET", "PARIS  MILAN  TOKYO", 0xece4d4, 0x2a2420, 0xc8a050, 5, 5},
                                           {'q', "ORSINO", "MILANO", 0x101012, 0xf4f0ec, 0x3a3a40, 5, 1},
                                           {'q', "KESTREL BOOKS", "NEW * RARE * CAFE UPSTAIRS", 0x1a3a4a, 0xf4ead0, 0xf28a30, 3, 5},
                                           {'q', "THE TOY COMPANY", "THREE FLOORS OF FUN", 0xd8301f, 0xffe04a, 0x1f5fae, 1, 3},
                                           {'m', "9TH AVE LOCKSMITH", "24 HR EMERGENCY  KEYS MADE", 0xf5c518, 0xb3141b, 0x111111, 0, 0},
                                           {'m', "PSYCHIC ADVISOR", "PALM * TAROT * $5 SPECIAL", 0x3a1a6a, 0xffd0ff, 0x58f0d0, 4, 1},
-                                          {'m', "PETS OF MIDTOWN", "FISH * BIRDS * GROOMING", 0x1a7a6a, 0xffffff, 0xf5c518, 1, 4}};
+                                          {'m', "PETS OF THE QUARTER", "FISH * BIRDS * GROOMING", 0x1a7a6a, 0xffffff, 0xf5c518, 1, 4}};
     return f;
   }
   struct Show {
@@ -10375,7 +10359,7 @@ struct Kit {
                                         {"THE LYDIA", "OH, MR. BRIDGES!", "SEATS NOW THRU SPRING", 0xf4f0e4, 0xc21d1d, 0x1f3f9a, 3},
                                         {"BELLWETHER", "THE LAST LIGHTHOUSE", "\"I WEPT. TWICE.\"", 0x123a5a, 0xffffff, 0xffe04a, 1},
                                         {"THE CORMORANT", "KINGS OF CANARSIE", "A MUSICAL WITH ATTITUDE", 0xd8301f, 0xffffff, 0xffe04a, 0},
-                                        {"THE PALISADE", "SWEET MARGUERITE", "THE CLASSIC RETURNS", 0xe5186f, 0xfff0f8, 0xffe04a, 4},
+                                        {"THE PALACE", "SWEET MARGUERITE", "THE CLASSIC RETURNS", 0xe5186f, 0xfff0f8, 0xffe04a, 4},
                                         {"HOLLIS THEATRE", "TWELVE ANGRY CATS", "THE FUR FLIES AGAIN", 0x101010, 0x60ff90, 0xffe04a, 2},
                                         {"THE VANTAGE", "DESERT RADIO", "LIMITED ENGAGEMENT", 0xf28a30, 0x2a1408, 0xffffff, 1}};
     return s;
@@ -10387,7 +10371,7 @@ struct Kit {
   };
   static const std::vector<Inn> &inns() {
     static const std::vector<Inn> s = {{"HOTEL WINTHROP", 0x14301f, 0xe8d8a0, 5},   {"THE BELCOURT", 0x4a1020, 0xf0dcb0, 5},
-                                       {"HOTEL EDGEMONT", 0x101a3a, 0xff6a5a, 2},   {"MIDTOWN PLAZA INN", 0x1f5fae, 0xffffff, 1},
+                                       {"HOTEL EDGEMONT", 0x101a3a, 0xff6a5a, 2},   {"GRAND PLAZA INN", 0x1f5fae, 0xffffff, 1},
                                        {"THE COLLINS ARMS", 0x26262c, 0xf0d070, 5}, {"HOTEL ST. CLAIR", 0x8a1a1a, 0xffffff, 3}};
     return s;
   }
@@ -10430,19 +10414,6 @@ struct Kit {
         p.text(s.name, f, 60, tx, 50, s.fg, mw, 0, s.trim, s.look == 0 && s.font < 3 ? 2.f : 0.f);
         p.text(s.sub, F_HELV, 17, tx, 13, s.look == 2 ? s.bg : s.fg, mw);
       }));
-    const char *av[AV_N] = {"12 AV", "11 AV", "10 AV", "9 AV", "8 AV", "7 AV", "6 AV", "5 AV", "MADISON AV", "PARK AV", "LEXINGTON AV", "3 AV", "2 AV", "1 AV"};
-    auto blade = [&](const char *t) {
-      return A.add(244, 50, [&](Paint &p) {
-        p.all(0x0d5c36);
-        p.frame(0xffffff, 3, 2.5f);
-        p.text(t, F_HELV, 34, 122, 25, 0xffffff, 226);
-      });
-    };
-    for (auto a : av) tAvName.push_back(blade(a));
-    for (int n = ST_LO; n <= ST_HI; n++) {
-      char t[16];
-      snprintf(t, 16, "%d ST", n);
-    }
     tNoPark = A.add(70, 100, [](Paint &p) {
       p.all(0xf4f0e4);
       p.frame(0xc21d1d, 3, 4);
@@ -10533,14 +10504,6 @@ struct Kit {
         p.frame(s.fg, 4, 2.5f);
         p.text(s.name, face(s.font), 44, 250, 33, s.fg, 460);
       }));
-    const char *big[6][3] = {{"VOLT COLA", "WAKE UP, NEW YORK", ""},
-                             {"AIR MERIDIAN", "LONDON $299", "every way."},
-                             {"NIGHTHAWK", "THE NEW 2003 COUPE", "0-60 before the light changes"},
-                             {"CHANNEL 6", "GOOD EVENING, GOTHAM", "weeknights at 11"},
-                             {"FIZZ!", "LEMON SODA", "now with more lemon"},
-                             {"KAGE", "KNOCKOFFS WON'T LAST", "watches"}};
-    const unsigned bc[6][3] = {{0xc21d1d, 0xffffff, 0xffe04a}, {0x2f8fd0, 0xffffff, 0x14284a}, {0x14141a, 0xd8dce4, 0xf28a30},
-                               {0x101a4a, 0xffe04a, 0xffffff}, {0xf5e04a, 0x1a7a3c, 0xffffff}, {0xe8e4dc, 0x141414, 0xc21d1d}};
   }
   // ---- the street: kerbs, paint on the road, corner posts and everything that stands on the sidewalk ----
   bool farView = false;  // building the version seen from more than 150 m away
@@ -14500,15 +14463,6 @@ struct Kit {
   inline static vec4 tSay[64];
   void paintJersey() {
     Atlas &A = gAtlas;
-    auto G = [&](int i, std::vector<std::pair<const char *, float>> l, const char *foot = nullptr, unsigned bg = 0x0c5a3a) {
-    };
-    G(0, {{"HUDSON BRIDGE", 56}, {"New Jersey", 48}}, "ALL LANES");
-    G(1, {{"10 Avenue", 56}, {"W 57 St  Midtown", 48}}, "SIGNAL AHEAD");
-    G(2, {{"Palisade Heights", 54}, {"Jersey Turnpike", 50}}, "TOLL AHEAD");
-    G(4, {{"TOLL PLAZA  1/2 MILE", 44}, {"Cars $6   Trucks $6 per axle", 34}}, "QUIKTAG  ALL LANES");
-    G(5, {{"Manhattan", 60}, {"W 57 St   West Side Hwy", 38}});
-    G(6, {{"Boulevard East", 52}, {"Palisade Av   Bergenline Av", 38}}, "TOLLS");
-    G(7, {{"HUDSON BRIDGE", 52}, {"New York City", 48}}, "SPEED LIMIT 45");
     // plain lettering: text, face, ground, letters, and a second line
     struct T {
       int k;
@@ -14518,34 +14472,7 @@ struct Kit {
       int w, h;
       const char *sub;
     };
-    static const T say[] = {{1, "USS VIGILANCE", F_ROCK, 0x1f2f55, 0xf4f0e4, 500, 104, "SEA AIR AND SPACE MUSEUM"},
-                            {2, "11", F_HELV, 0, 0xf0ece2, 200, 200, nullptr},
-                            {3, "NO STEP", F_HELV, 0xb01c1c, 0xffffff, 120, 30, nullptr},
-                            {4, "577", F_HELV, 0, 0xe8e4d8, 220, 76, nullptr},
-                            {5, "AEROLINEA ATLANTICA", F_FUTURA, 0, 0x1f3f7a, 620, 44, nullptr},
-                            {6, "MERIDIAN STAR", F_COPPER, 0, 0xf4f0e4, 520, 56, nullptr},
-                            {7, "PASSENGER SHIP TERMINAL", F_HELV, 0x2f5f86, 0xf4f4ee, 800, 54, nullptr},
-                            {8, "HUDSON TEES", F_IMPACT, 0x16402c, 0xf7e27a, 800, 62, nullptr},
-                            {9, "MIDTOWN HELIPORT", F_HELV, 0x1f3f7a, 0xffffff, 540, 46, nullptr},
-                            {10, "W 60 ST YARDS", F_ROCK, 0, 0xc8b8a0, 420, 64, nullptr},
-                            {11, "MARINE TRANSFER STATION", F_COND, 0x3c5a4a, 0xe8e4d8, 560, 54, nullptr},
-                            {12, "PIER 94  EXPO HALL", F_FUTURA, 0x2a2a30, 0xffffff, 700, 44, nullptr},
-                            {13, "MARINE COMPANY 4", F_ROCK, 0x8a1c1c, 0xf7d95a, 440, 44, nullptr},
-                            {14, "FIRE BOAT", F_HELV, 0, 0xffffff, 400, 46, nullptr},
-                            {15, "USS VIGILANCE", F_HELV, 0x1f2f55, 0xf4f0e4, 420, 92, "ADULTS $14  KIDS $7  VETS FREE"},
-                            {16, "HARBOR RING CRUISES", F_FUTURA, 0x2a7a4a, 0xffffff, 560, 64, nullptr},
-                            {17, "THE RUSTY ANCHOR", F_BRUSH, 0x20303a, 0xffd060, 480, 46, nullptr},
-                            {18, "TRANS-HUDSON FERRY", F_HELV, 0x1f3f8a, 0xffffff, 640, 46, nullptr},
-                            {19, "TRANS-HUDSON", F_HELV, 0, 0x1f3f8a, 480, 54, nullptr},
-                            {20, "TOW POUND  CASH ONLY", F_COND, 0xf2c21a, 0x141414, 560, 36, nullptr},
-                            {22, "WORLD COUNCIL", F_COPPER, 0, 0x5a5444, 480, 48, nullptr},
-                            {21, "ELEVENTH AV COLD STORAGE", F_ROCK, 0, 0xe8dcc0, 700, 42, nullptr},
-                            {32, "KESTREL LINE", F_HELV, 0, 0xf4f4ee, 300, 60, nullptr},
-                            {33, "OROSUN", F_IMPACT, 0, 0xf7e27a, 300, 60, nullptr},
-                            {34, "NORDHAV", F_HELV, 0, 0xffffff, 300, 60, nullptr},
-                            {35, "BLUE CAPE", F_FUTURA, 0, 0xd8ecff, 300, 60, nullptr},
-                            {36, "TRANSPAC 7", F_COND, 0, 0xf4f4ee, 300, 60, nullptr},
-                            {37, "MARISOL", F_BRUSH, 0, 0xffffff, 300, 60, nullptr}};
+    static const T say[] = {{5, "AEROLINEA ATLANTICA", F_FUTURA, 0, 0x1f3f7a, 620, 44, nullptr}};
     for (auto &t : say)
       tSay[t.k] = A.add(t.w, t.h, [&](Paint &p) {
         if (t.bg) p.all(t.bg);
@@ -14553,35 +14480,6 @@ struct Kit {
         p.text(t.s, t.font, z, t.w * .5f, y, t.fg, t.w * .92f);
         if (t.sub) p.text(t.sub, F_HELV, t.h * .2f, t.w * .5f, t.h * .2f, t.fg, t.w * .9f);
       });
-    G(9, {{"JERSEY TURNPIKE", 48}, {"Pay Toll Ahead   West  South", 34}}, "TRUCKS KEEP RIGHT");
-    // the town's shop fronts and signs: name, second line, face, ground, letters, trim, script size
-    struct B {
-      int k;
-      const char *s, *sub, *font;
-      unsigned bg, fg, trim;
-      int w, h;
-    };
-    static const B town[] = {{0, "PALCO", nullptr, F_IMPACT, 0xf0ece2, 0xd8301f, 0x1f4a8a, 300, 30},
-                             {1, "PALCO MART", nullptr, F_HELV, 0xd8301f, 0xffffff, 0xffffff, 440, 30},
-                             {4, "THE CHROMIUM DINER", "OPEN 24 HOURS", F_BRUSH, 0, 0xff4060, 0, 640, 80},
-                             {5, "SUDZ  CAR WASH", nullptr, F_IMPACT, 0x1f5fb0, 0xffffff, 0xf2c21a, 480, 86},
-                             {8, "FOODARAMA", nullptr, F_ROCK, 0xb01c1c, 0xffffff, 0xf2c21a, 380, 60},
-                             {9, "HUDSON CARPETS", nullptr, F_COND, 0xf2c21a, 0x141414, 0x141414, 380, 60},
-                             {10, "TV BARN", nullptr, F_IMPACT, 0x141414, 0xf2c21a, 0xd8301f, 380, 60},
-                             {11, "SOL Y MAR BAKERY", nullptr, F_BRUSH, 0x2a7a8a, 0xffffff, 0xf7e27a, 380, 60},
-                             {12, "DISCOUNT LIQUORS", nullptr, F_HELV, 0x1f5a34, 0xffffff, 0xffffff, 380, 60},
-                             {13, "NAIL PALACE", nullptr, F_COPPER, 0xd86a9a, 0xffffff, 0xffffff, 380, 60},
-                             {14, "MARINO'S PIZZA", nullptr, F_ROCK, 0xf0ece2, 0xb01c1c, 0x1f5a34, 380, 60},
-                             {16, "ST. BRENDAN", "SUNDAY  8  10  NOON", F_COPPER, 0x2a2a30, 0xf0ece2, 0xc8b070, 260, 130},
-                             {18, "PALISADE HEIGHTS ENGINE CO. 3", nullptr, F_ROCK, 0, 0x5a1c14, 0, 700, 40},
-                             {19, "TRI-COUNTY COLLISION", "FREE ESTIMATES  24 HR TOWING", F_COND, 0x2a4a86, 0xffffff, 0xf2c21a, 760, 40},
-                             {20, "HONEST GUS", "NO CREDIT?  NO PROBLEM!", F_IMPACT, 0xf2c21a, 0xb01c1c, 0x1f3f9a, 560, 82},
-                             {21, "MIDTOWN VIEW", "PALISADE HEIGHTS PARKS DEPT", F_FUTURA, 0x3a4a3a, 0xf0ece2, 0xc8b070, 280, 140},
-                             {23, "GARDEN STATE EXPORT", "CARS BOUGHT  NO QUESTIONS", F_COND, 0x24303a, 0xf2c21a, 0xf2c21a, 340, 56},
-                             {24, "WEEHAWK TERMINAL WAREHOUSE", nullptr, F_ROCK, 0, 0xf0e4c8, 0, 1000, 46},
-                             {25, "CLIFFSIDE MARINA", "BAIT  FUEL  SLIPS", F_BRUSH, 0x1f3f5a, 0xffffff, 0xf2c21a, 380, 40},
-                             {30, "EAT", "BREAKFAST ALL DAY   PIE ALL NIGHT", F_IMPACT, 0x1f6a72, 0xfff2d8, 0xffd060, 420, 120},
-                             {28, "HARGROVE OIL", nullptr, F_HELV, 0, 0x1f4a8a, 0, 400, 100}};
   }
 };
 // ============================================================================
@@ -32314,13 +32212,7 @@ struct Mouth {
 };
 
 // What the loudspeakers in the trains say, for the mouth above. Every name is there twice, first asking and then telling, as in Paris; the last is for the end of the line.
-static const char *const STOPS[][2] = {{"Javits Center", "j'AvIts s'entr"},      {"Times Square", "t'aImz skw'er"},           {"Bryant Park", "bR'aIEnt p'aRk"},
-                                       {"Grand Central", "gR'And s'entREl"},     {"2 Av-45", "s'ekEnd 'AvEnyu, f'ORti f'aIv"},             {"Columbus Circle", "kEl'UmbEs s'rkEl"},
-                                          {"5 Av-34", "f'ifT 'AvEnyu, T'rdi f'OR"},         {"59 Street", "f'Ifti n'aInT stR'it"},
-                                       {"Boulevard East", "b'UlEvaRd 'ist"},     {"10 Av-47", "t'enT 'AvEnyu"},               {"8 Av-47", "'eItT 'AvEnyu"},
-                                       {"Rockefeller", "R'akEfelr"},             {"Lexington-47", "l'eksINtEn, f'ORti s'evEn"}, {"2 Av-34", "s'ekEnd 'AvEnyu, T'rdi f'OR"},      {"7 Av-53", "s'evEnT 'AvEnyu, f'Ifti TR'i"},   {"3 Av-53", "T'rd 'AvEnyu, f'Ifti TR'i"},
-                                       {"Bergenline", "b'rgEnlaIn"}, {"Union Hill", "y'unyEn h'Il"}, {"Rampart St", "R'AmpaRt stR'it"}, {"Airport", "'eRpORt"},
-                                       {"Valley Market", "v'Ali m'aRkIt"}, {"Temple Park", "t'empEl p'aRk"}, {"Hilltop", "h'Iltap"}, {"Pleasant Av", "pl'ezEnt 'AvEnyu"}, {"Pershing Road", "p'rSIN R'oUd"}, {"Liberty Pl", "l'IbErti pl'eIs"}, {"Bridge Plaza", "bR'IdZ pl'azE"},             {"2 Av-41", "s'ekEnd 'AvEnyu, f'ORti w'Vn"},               {"", "l'Ast st'Op, t'rmInEs"}};
+static const char *const STOPS[][2] = {{"", "l'Ast st'Op, t'rmInEs"}};
 static const int STOPS_N = sizeof STOPS / sizeof *STOPS;
 
 // ---- the noises of the city, rendered once -----------------------------------
@@ -62977,7 +62869,7 @@ struct Places {
 static Places places;
 // ============================================================================
 //  18. MISSIONS
-//      Twelve jobs that lead into one another, and the machinery they share:
+//      The machinery all jobs share, those of Paris are still to come:
 //      the cast, talking scenes, mission cars, computer rivals and races.
 // ============================================================================
 
@@ -63338,104 +63230,8 @@ struct Def {
   const char *call;
 };
 // ---- the jobs: who gives them, where he stands, what must be done before ----
-static const Def DEF[] = {
-    {"BLOCK PARTY", C_MINA, {-38, 1, 8.4f}, -PI / 2, {-1, -1, -1}, 100, true, nullptr},
-    {"MURRAY'S BIG YELLOW HEART",
-     C_MURRAY,
-     {-77.2f, 1, 20},
-     PI,
-     {0, -1, -1},
-     400,
-     false,
-     "Dex, a cabbie named Murray is crying on Tenth Avenue. It is scaring the pigeons. Go see what he wants."},
-    {"TENDER LOVING CHROME",
-     C_LORRAINE,
-     {-78.1f, 1, -27.7f},
-     0,
-     {1, -1, -1},
-     2500,
-     true,
-     "This is a friend of Murray's. Do not talk. There is a pay phone on Tenth by 48th Street. Be next to it, hon."},
-    {"ZOOM ZOOM",
-     C_MO,
-     {253.5f, 1, 200},
-     0,
-     {1, -1, -1},
-     700,
-     false,
-     "Yo, Dex? Mo, Zoom Zoom Couriers. Six guys called in sick, and I have four guys. Eighth Avenue and 44th. Bring legs."},
-    {"NO PARKING ANY TIME",
-     C_MO,
-     {429.5f, 1, 126},
-     0,
-     {3, -1, -1},
-     2000,
-     false,
-     "It's Mo. The Boot Boys clamped my bikes. My BICYCLES, Dex. Meet me in Times Square. We settle this on the road."},
-    {"THUNDER AVENUE 3",
-     C_VIC,
-     {-280.5f, 1, 953.4f},
-     0,
-     {2, -1, -1},
-     3000,
-     false,
-     "Dex? Vic Lazlo. Director. I saw you drive and I wept. 34th and Eleventh. Bring insurance, or do not mention insurance."},
-    {"BUMPER CROP",
-     C_LORRAINE,
-     {-1646, 41, 161},
-     PI,
-     {2, -1, -1},
-     4000,
-     false,
-     "Lorraine again, hon. That parking man, Lott, moved in next to my mother in Palisade Heights. Come see. I borrowed a bus."},
-    {"THE WEDNESDAY BRIDGE CLUB",
-     C_BEA,
-     {98.6f, 1, -560},
-     PI,
-     {6, -1, -1},
-     5000,
-     false,
-     "Hello dear, is this the driver? Three ladies need a lift to the bank and, a little later, very quickly, from it. Ninth and 54th."},
-    {"NINE TONS OF QUARTERS",
-     C_MURRAY,
-     {-77.2f, 1, 20},
-     PI,
-     {4, 7, -1},
-     8000,
-     false,
-     "Kid, it's Murray. Every quarter from every meter in Manhattan is driving around in ONE van. I need you to sit down before I say the rest."},
-    {"CROSSTOWN",
-     C_CHIP,
-     {1800, 1, -771.6f},
-     PI / 2,
-     {4, -1, -1},
-     5000,
-     false,
-     "This is Chip. Of the Boot Boys. Rematch. Real cars, First Avenue to the river. Loser writes the other guy's tickets."},
-    {"WATER LANDING",
-     C_VIC,
-     {-480, 1, 21.6f},
-     -PI / 2,
-     {5, -1, -1},
-     6000,
-     false,
-     "Vic here. The studio wants a bigger ending. I have a sports car, an aircraft carrier, and a permit for a picnic. Pier 86."},
-    {"THE LOT",
-     C_MINA,
-     {-38, 1, 8.4f},
-     -PI / 2,
-     {8, 9, 10},
-     25000,
-     false,
-     "Dex, it's Mina. Lott has papers. Bulldozers on Monday: our block is a nine-floor garage. Everyone is here. Come home."},
-};
-static const int DEF_N = sizeof DEF / sizeof *DEF;
-// Places the jobs use.
-static const vec3 AT_POUND{-184, 1, 121}, AT_MURRAY{-82.6f, 1, 26}, AT_GT{301, 1, -299.3f}, AT_COINS{-174.5f, 1, 124}, AT_OFFICE{1131, 1, -90},
-    AT_BINGO{-101.5f, 1, -300}, AT_LIMO{136, 1, 117}, AT_BUS{-1577, 41, 169}, DECK_END{-698, 19, 46}, AT_TURN{-1560, 41, -440}, AT_CLIFF{-1384, 44, -440},
-    AT_RIVER{-1250, 3, -440};
-static const vec3 DROPS[] = {{626.5f, 1, 40}, {781.5f, 1, -114}, {978.4f, 1, -118}, {1157, 1, -566}, {870, 1, -771}};
-static const float DROP_T[] = {145, 110, 85, 150, 135};
+static const int DEF_N = 12;  // so many places a saved game has for them
+static const Def DEF[DEF_N] = {};  // those of Paris are still to come
 // What Murray sells, one thing at a time. It waits at the barricade outside home, and there is another one whenever he comes back without it.
 static const struct {
   int kind;
@@ -63453,12 +63249,6 @@ static const struct {
     {VK_COUNTACH, 115000, 0xf0b400, "You can't see out of the back. The man said what's behind you doesn't matter. It's outside your place."},
 };
 static const int STOCK_N = sizeof STOCK / sizeof *STOCK;
-static const vec3 FLEET[] = {{-1602, 41, 161}, {-1618, 41, 161}, {-1634, 41, 161}, {-1604, 41, 177}, {-1620, 41, 177}, {-1638, 41, 170}};
-static const std::vector<vec3> RUN_BIKES = {{440, 1, 166},    {440, 1, 330},     {352, 1, 375},     {0, 1, 375},       {-350, 1, 375},
-                                            {-434, 1, 260},   {-434, 1, -38},    {-434, 1, -330},   {-499, 22, -600},  {-640, 36, -766},
-                                            {-960, 44, -766}, {-1290, 43, -766}, {-1385, 41, -766}, {-1425, 41, -690}, {-1425, 41, -590}};
-static const std::vector<vec3> RUN_CARS = {{1804, 1, -763}, {1584, 1, -765}, {1232, 1, -765}, {880, 1, -765}, {792, 1, -646}, {792, 1, -266}, {792, 1, 38},
-                                           {792, 1, 330},   {704, 1, 375},   {352, 1, 375},   {0, 1, 375},    {-350, 1, 375}, {-434, 1, 260}, {-434, 1, 86}};
 
 struct Missions {
   enum { TAXI = 20, VIGIL, STREET, CROSS, TRICKS };
@@ -63796,12 +63586,6 @@ struct Missions {
     gDash.clearJob();
   }
   // It is done: the credits roll beside whatever he does next (Front::credits), the limousine comes home, and from now on the block pays rent.
-  void finale() {
-    roll = 0;
-    park(VK_LIMO, 0x0c0d10);
-    phone(C_LORRAINE, "Checked the river, hon. Your limousine FLOATS. I left it outside your place. It smells like mints and bass.", 24);
-    phone(C_MINA, "We own a parking lot now, Dex. A small one. Four spaces. You get the rent every morning. Don't be weird about it.", 34);
-  }
   void park(int kind, unsigned col) {
     owns.push_back({heir(kind), col});
     fetch(owns.size() - 1);
@@ -63827,7 +63611,6 @@ struct Missions {
     gDash.say("JOB DONE", std::string(d.name) + (again ? "  (again)  $" : "  $") + commas(again ? d.pay / 4 : d.pay), 0xffc020, 5);
     snd.play(SX_PASSED, .75f);
     if (last) say(d.who, last);
-    if (m == 11 && !again) finale();
     clean();
     cur = -1;
     story = false;
@@ -64008,7 +63791,6 @@ struct Missions {
   float best = 0;
   uint32_t beaten = 0, raced = 0;
   std::string where;
-  void script(float dt);
   void side(float dt);
   void offers(float dt);
   void idle(float dt);
@@ -64160,1077 +63942,6 @@ struct Missions {
 };
 static Missions missions;
 static bool gStory = true;  // gStory: the first call comes by itself
-// ---- the twelve jobs, stage by stage ----
-// Each case runs every tick while its stage lasts; `fresh` is true on the first one.
-void Missions::script(float dt) {
-  // How many stars a job may cost, how firmly they hold on to him, and how much of the traffic stays: races, films and errands are left alone, and a chase
-  // needs some road.
-  static const float CAP[DEF_N] = {0, 1, 1, 0, 0, 0, 1, 2, 2, 0, 0, 4}, GRIP[DEF_N] = {1, 6, 5, 1, 1, 1, 3, 6, 6, 1, 1, 5},
-                     EASE[DEF_N] = {1, .45f, .5f, .45f, .4f, 1, 1, .45f, .4f, .35f, 1, .45f};
-  police.cap = (cur == 1 && st != 2) || (cur == 2 && (st < 2 || (st == 2 && t < 15))) || (cur == 7 && (st < 5 || num[2] > 0)) ||
-                       (cur == 8 && (st < 3 || num[4] > 1)) || (cur == 11 && (st < 2 || (st == 2 && num[5] == 0) || (st == 4 && num[2] > 0)))
-                   ? 0.f
-                   : CAP[cur];
-  police.grip = GRIP[cur];
-  traffic.ease = (cur == 4 && hero.p.x < -300) || (cur == 9 && hero.p.x < -60) ? .1f : EASE[cur];
-  const vec3 yellow = rgb(0xf5c518), boot = rgb(0xe0b010);
-  nurse(cur == 11 ? .18f : cur == 4 || cur == 9 ? .3f : .45f);
-  switch (cur) {
-    case 0:  // skate the block: a flip, the rail, a combo
-      if (len(flat(hero.p)) > 170) {
-        say(C_MINA, "Dex? DEX? He just rolled off. We'll be here!");
-        clean();
-        cur = -1;
-        story = false;
-        restT = 20;
-        return;
-      }
-      if (st == 0) {
-        if (fresh) {
-          phone(C_MINA, "Dex! Behind you! No, phone. The man from Permits is here with a clipboard.");
-          phone(C_MINA, "He says a block party needs a 'cultural component'. You are the cultural component.", 5);
-          cnt = (int)sk8.recent.size();
-          num[0] = (float)sk8.score;
-        }
-        task("Show Mina a kickflip: SPACE to jump, then J");
-        if (hero.mode != PM_BOARD) task("Press G to get on the board");
-        static const char *flips[] = {"flip", "Flip", "hove", "mpossible"};
-        bool f = false;
-        for (auto &n : sk8.cb.names)
-          for (auto *w : flips) f |= n.find(w) != std::string::npos;
-        if (f) next();
-      } else if (st == 1) {
-        if (fresh) {
-          phone(C_MINA, "He wrote something down! Now something with metal. The blue rail, right in front of you.");
-          snd.play(SX_CHEER, .4f);
-        }
-        goal({-23.5f, 1, 1.2f}, "Grind the blue rail: roll alongside, hold and release SPACE", 1.2f);
-        if (sk8.st == SK_GRIND || (hero.mode == PM_BIKE && sk8.st == SK_GRIND)) next();
-      } else {
-        if (fresh) {
-          phone(C_MINA, "He's tapping his foot, Dex. String a few together. Big finish!");
-          num[0] = (float)sk8.score;
-        }
-        noGoal("Bank 800 points of tricks. Chain them for a multiplier");
-        gDash.countName = "POINTS";
-        gDash.count = (int)(sk8.score - (long)num[0]);
-        gDash.countMax = 800;
-        if (gDash.count >= 800) {
-          phone(C_MINA, "He stamped it! He stamped my HAND, but it counts!", 1);
-          if (!giftGone) phone(C_MINA, "Oh, and somebody left a red Vesper at the barricade. Keys in it. I'm not SAYING anything.", 4.5f);
-          pass();
-        }
-      }
-      break;
-
-    case 1:  // steal back a towed cab, lose the police in the spray shop
-      if (st == 0) {
-        if (fresh)
-          talk(0,
-               {{C_MURRAY, "They towed my cab. Thirty-one years, 412 tickets, and I paid almost six of them."},
-                {C_DEX, "Where is it?"},
-                {C_MURRAY, "Lott Parking, 45th Street. Forty dollars an hour, and the hour is forty minutes."},
-                {C_MURRAY, "Her name is Doris. She pulls left. So do I."}},
-               [this] { next(); });
-        need(0, VK_CAB, AT_POUND, 0, rgb(0xf2b21a));
-      } else if (st == 1) {
-        need(0, VK_CAB, AT_POUND, 0, rgb(0xf2b21a));
-        goal(AT_POUND, "Get Murray's cab out of the Lott lot on 45th St", 2);
-        const vec3 guard = AT_POUND + vec3{3.4f, 0, 5.5f};
-        if (goons.empty() && near2(guard, hero.p, 90, 20) && Driver::loaded(guard)) goon(guard, PI / 2);
-        if (!goons.empty() && near2(guard, hero.p, 9, 3) && num[6] == 0) {
-          num[6] = 1;
-          police.rouse(goons[0], "Hey! No ticket, no taxi!");
-          hint_("[J] punch, or hold [SHIFT] and run for the cab", 6);
-        }
-        if (Vehicle *c = veh(0)) {
-          gDash.goal = c->p;
-          if (near2(c->p, hero.p, 7)) gDash.hint("F: get in", .2f);
-        }
-        if (aboard(0)) next();
-      } else if (st == 2) {
-        if (fresh) {
-          keep();
-          hero.heat = std::max(hero.heat, 1.f);
-          snd.play(SX_BELL, 1, 0, .7f);
-          places.freebie = true;
-          say(C_LOTT, "Attention. A customer is leaving WITHOUT VALIDATING. Security!");
-          phone(C_MURRAY, "Cops? For a parking lot? OK. My cousin sprays cars on Eleventh Avenue. 'No Questions'. Drive in, it's on me.", 4);
-        }
-        if (!atWheel(0, "Get back in Doris")) break;
-        goal(SPRAY[0].p, "Lose the police: drive into the spray shop on 11th Av", 2.4f);
-        if (len(veh(0)->col - rgb(0xf2b21a)) > .1f)
-          next();
-        else if (hero.heat <= 0 && t > 5)
-          next();
-      } else if (st == 3) {
-        if (fresh) {
-          places.freebie = false;
-          phone(C_MURRAY, "Now bring her home, kid. Tenth and 47th. I'll be the one weeping.");
-        }
-        if (!atWheel(0, "Get back in Doris")) break;
-        goal(AT_MURRAY, "Bring the cab to Murray on 10th Av", 3);
-        if (at(AT_MURRAY, 4.5f) && len(hero.v) < 2) {
-          bool pink = len(veh(0)->col - rgb(0xf2b21a)) > .1f;
-          talk(0,
-               pink ? std::vector<Beat>{{C_MURRAY, "Doris! Baby! You're..."},
-                                        {C_MURRAY, "...is she pink?"},
-                                        {C_DEX, "It's salmon."},
-                                        {C_MURRAY, "Thirty-one years I drive a yellow cab. You know what? I look good next to salmon."}}
-                    : std::vector<Beat>{{C_MURRAY, "Doris! Not a scratch! Well, not a NEW scratch."},
-                                        {C_DEX, "Watch where you park."},
-                                        {C_MURRAY, "I was AT A RED LIGHT."}},
-               [this] {
-                 phone(C_MURRAY, "Kid, I know a lady in Jersey who pays for driving like that. She'll call.", 3);
-                 pass();
-               });
-          st = 4;
-        }
-      }
-      if (dead(0)) fail("Doris is gone. Murray needs a minute.");
-      break;
-
-    case 2:  // a sports car over the bridge without a scratch
-      if (st == 0) {
-        if (rerun) {
-          next();
-          break;
-        }
-        if (fresh) {
-          snd.play(SX_BELL, 1);
-          own = true;
-          for (auto &b : {Beat{C_LORRAINE, "You're the kid who got Murray's cab back. I run an adoption agency. For automobiles."},
-                          Beat{C_LORRAINE, "There's a Vesper GT on 51st off Eighth. Its owner talks on the phone at green lights. It deserves better."},
-                          Beat{C_LORRAINE, "Over the bridge, down the cliff, export yard. And hon? I check for scratches with a FLASHLIGHT."}})
-            say(b.who, b.text);
-        }
-        need(0, VK_SPORT, AT_GT, 0, rgb(0xd8201a));
-        if (gKeys.ok && t > .4f) {
-          gDash.line.pop_front();
-          gDash.lineT = 0;
-          gKeys.ok = false;
-        }
-        if (gDash.line.empty()) {
-          own = false;
-          next();
-        }
-      } else if (st == 1) {
-        if (fresh) hint_("Any Vesper GT will do. There may be one closer than you think.", 7);
-        need(0, VK_SPORT, AT_GT, 0, rgb(0xd8201a));
-        goal(AT_GT, "Find a Vesper GT: one is parked on 51st St, near 8th Av", 2);
-        if (Vehicle *c = veh(0)) gDash.goal = c->p;
-        if (driving(VK_SPORT)) {
-          car[1] = {hero.veh, cars.v[hero.veh].gen};
-          cars.v[hero.veh].mission = true;
-          num[0] = cars.v[hero.veh].health;
-          next();
-        }
-      } else if (st == 2) {
-        if (fresh) {
-          keep(1);
-          phone(C_LORRAINE, "Is that the engine? Oh, it's PURRING. 57th Street, straight up, over the river. Gently.");
-        }
-        if (dead(1)) {
-          fail("That is not a car any more. That is a sculpture.");
-          return;
-        }
-        if (!atWheel(1, "Get back in the Vesper")) break;
-        Vehicle &c = *veh(1);
-        num[0] = std::min(num[0], c.health);
-        float shine = sat((c.health - .35f) / .65f);
-        gDash.meter = shine;
-        gDash.meterName = "SHINE";
-        if (c.health > num[0] + .3f && !cnt) {
-          cnt = 1;
-          phone(C_LORRAINE, "A fresh coat of paint? You think of everything. What color? No. Surprise me.");
-        }
-        if (shine <= 0) {
-          fail("\"I asked for a car, hon. You brought me an accordion.\"");
-          return;
-        }
-        if (hero.p.x < -900 && num[1] == 0) {
-          num[1] = 1;
-          keep(1);
-          phone(C_LORRAINE, "You're in Jersey! Boulevard East, then down the cliff road. The hairpins bite.");
-        }
-        goal(NJ_YARD, "Deliver the Vesper GT to the export yard in New Jersey, undamaged", 3.4f);
-        if (at(NJ_YARD, 5) && len(hero.v) < 2 && hero.heat <= 0) {
-          act[0].put(C_LORRAINE, NJ_YARD + vec3{4.6f, 1, 3.4f}, PI);
-          num[2] = shine;
-          talk(0,
-               shine > .93f ? std::vector<Beat>{{C_LORRAINE, "Come to mama. Look at you. LOOK at you."},
-                                                {C_LORRAINE, "Not a mark! Hon, I have nephews who can't bring me a SANDWICH in one piece."},
-                                                {C_DEX, "So who gets it?"},
-                                                {C_LORRAINE, "A dentist in Rotterdam. Every car on my board is wanted by somebody nice. Bring them any time."}}
-                            : std::vector<Beat>{{C_LORRAINE, "Come to mama. What is THIS? And THIS?"},
-                                                {C_DEX, "Potholes."},
-                                                {C_LORRAINE, "This pothole left a license plate number, hon. It comes out of the cut."},
-                                                {C_LORRAINE, "My board by the crane says what else needs a home. Any time."}},
-               [this] {
-                 long cut = (long)((1 - num[2]) * 1500);
-                 if (cut > 40) {
-                   hero.cash -= std::min(hero.cash, cut);
-                 }
-                 if (Vehicle *c = veh(1)) {
-                   if (hero.veh == c->id) player.exit();
-                 }
-                 pass();
-               });
-          next();
-        } else if (at(NJ_YARD, 5) && hero.heat > 0)
-          gDash.hint("\"Not with THEM behind you!\" Lose the police first", .3f);
-      }
-      break;
-
-    case 3: {  // envelopes across Midtown by BMX
-      const int N = 5;
-      if (st == 0) {
-        if (fresh)
-          talk(0,
-               {{C_MO, "Five envelopes, five offices, and a clock. Lawyers, Dex. They smell late."},
-                {C_MO, "Take the BMX. It has no gears, no lights, and technically no owner."},
-                {C_DEX, "What's in the envelopes?"},
-                {C_MO, "Bigger envelopes. GO!"}},
-               [this] { next(); });
-        need(0, VK_BMX, DEF[3].at + vec3{2.2f, 0, -2.4f}, PI / 2, rgb(0x1a9a4a));
-      } else if (st == 1) {
-        need(0, VK_BMX, DEF[3].at + vec3{2.2f, 0, -2.4f}, PI / 2, rgb(0x1a9a4a));
-        if (atWheel(0, "Get on the BMX: press F") || (hero.mode == PM_BIKE && driving(VK_BMX))) {
-          num[0] = DROP_T[0];
-          next();
-        }
-      } else if (st == 2) {
-        num[0] -= dt;
-        gDash.timer = std::max(0.f, num[0]);
-        gDash.countName = "ENVELOPES";
-        gDash.count = cnt;
-        gDash.countMax = N;
-        static const char *who[] = {"To Sixth Avenue: a man who sues pigeons", "To Fifth Avenue: a firm of eleven brothers",
-                                    "To Madison Avenue: people who sell weather", "To Park Avenue: somebody's fourth divorce",
-                                    "To 57th Street: this envelope is ticking. It is a watch. Probably"};
-        goal(DROPS[cnt], who[cnt], 3);
-        if (num[0] <= 0) {
-          fail("Late. The lawyers are billing you for the wait.");
-          return;
-        }
-        if (num[0] < 10 && num[0] + dt >= 10) say(C_MO, "Ten seconds! Pedal like it's downhill!");
-        if (at(DROPS[cnt], 4.2f)) {
-          cnt++;
-          snd.play(SX_TAPE, .8f, 0, 1.5f);
-          if (cnt < N) {
-            num[0] = std::min(num[0], 40.f) + DROP_T[cnt];
-            keep();
-          }
-          if (cnt == N) {
-            long tip = (long)num[0] * 10;
-            hero.cash += tip;
-            phone(C_MO, "All five! With time left! I'm putting your picture on the wall. Do you have a picture?", 1.5f);
-            pass();
-          } else
-            gDash.say(fmt("%d TO GO", N - cnt), "", 0x7af08a, 1.4f);
-        }
-      }
-      break;
-    }
-
-    case 4: {  // motorcycles from Times Square to the lookout
-      const vec3 &g = RUN_BIKES[0];
-      auto grid = [&] {
-        static const vec3 c[] = {rgb(0x1a4fd8), rgb(0xf5c518), rgb(0xf5c518), rgb(0xf5c518)};
-        for (int i = 0; i < 4; i++) need(i, VK_SPORTBIKE, g + vec3{4.6f - i * 3.f, 0, 0}, PI / 2, c[i]);
-      };
-      if (st == 0) {
-        if (fresh) {
-          act[1].put(C_CHIP, DEF[4].at + vec3{1.2f, 0, -1.7f}, PI / 2);
-          talk(0,
-               {{C_MO, "That's them. The Boot Boys. They'd clamp a baby carriage."},
-                {C_CHIP, "We did. It was in a bus stop. Chip. Pleased to boot you."},
-                {C_CHIP, "Times Square to the Jersey lookout. You win, the bikes go free. You lose, we clamp your SHOES."},
-                {C_DEX, "They're skate shoes. They don't stop anyway."}},
-               [this] { next(); });
-        }
-        grid();
-      } else if (st == 1) {
-        grid();
-        if (atWheel(0, "Get on the blue motorcycle")) {
-          raceStart(RUN_BIKES, 1, 12);
-          for (int i = 1; i < 4; i++) raceFoe(i, 23.f + i);
-          act[1].on = false;
-          next();
-        }
-      } else if (st == 2) {
-        if (dead(0)) {
-          fail("Your bike is in more places than you are.");
-          return;
-        }
-        if (hero.veh < 0 && race.count <= 0) {
-          if ((num[1] += dt) > 14) regate();
-          atWheel(0, "Back on the bike!");
-          if (hero.mode != PM_RAGDOLL) gDash.hint("F: pick the bike up", .2f);
-        } else
-          num[1] = 0;
-        bool on = hero.veh >= 0;
-        int e = raceStep(dt, "Race to the lookout in New Jersey");
-        if (!on) atWheel(0, "Back on the bike!");
-        if (hero.p.x < -440 && num[2] == 0) {
-          num[2] = 1;
-          say(C_CHIP, "I had the bridge closed for repairs. I own a vest and nine cones. NOBODY asks questions.");
-        }
-        if (e == 1) {
-          if (race.place == 1) {
-            phone(C_CHIP, "That was a warm-up. My visor was foggy. My FEELINGS were foggy.", 1.5f);
-            phone(C_MO, "The bikes are free! Keep the motorcycle, I don't want to know whose it is.", 6);
-            pass();
-          } else
-            fail(fmt("You came in number %d. Chip is doing a dance.", race.place));
-        }
-      }
-      break;
-    }
-
-    case 5:  // one take, one jump, and the tape as the punchline
-      if (st == 0) {
-        if (fresh)
-          talk(0,
-               {{C_VIC, "The picture: 'Thunder Avenue 3'. The hero is chased by the MORTGAGE CRISIS. He has one way out."},
-                {C_VIC, "Up those boards, over the lot, through the sunset. I have one camera, one ramp and one take."},
-                {C_DEX, "What if I miss?"},
-                {C_VIC, "Then it's a comedy. ACTION!"}},
-               [this] { next(); });
-        need(0, VK_SPORTBIKE, {-279, 1, 961}, PI, rgb(0xd8201a));
-      } else if (st == 1) {
-        if (dead(0)) {
-          car[0] = Slot();
-        }
-        if (!veh(0)) need(0, VK_SPORTBIKE, {-279, 1, 961}, PI, rgb(0xd8201a));
-        if (fresh) cnt++;
-        gDash.countName = "TAKE";
-        gDash.count = cnt;
-        gDash.countMax = 5;
-        if (atWheel(0, "Get on the red motorcycle")) {
-          goal({-300, 2, 961}, "Full throttle up the ramp and over the gap. Do not steer", 2);
-          if (hero.p.x < -300 && hero.p.y > 1.6f) next();
-          if (t > 9 && t < 9.02f) hint_("Line up with the boards and hold W all the way to the top");
-        }
-      } else if (st == 2) {
-        if (fresh) {
-          say(C_VIC, "Rolling! ROLLING! Look scared! Good!");
-          num[0] = num[1] = 0;
-          num[2] = (float)recd.count;
-        }
-        bool air = Places::airborne();
-        if (air) num[0] += dt;
-        noGoal("Fly!");
-        bool down = !hero.riding() || (veh(0) && veh(0)->wrecked), good = hero.riding() && num[0] > 1 && !air && hero.p.x < -383 && hero.p.y < 6;
-        num[1] = good ? num[1] + dt : 0;
-        if (num[1] > .45f) {
-          next();
-          return;
-        }
-        if (down || t > 9 || (!air && t > 2.5f && num[0] < .8f)) {
-          if (cnt >= 5) {
-            fail("Five takes. Vic is out of film, and patience was never in the budget.");
-            return;
-          }
-          static const char *w[] = {"CUT! Beautiful fall. Wrong movie. Again!", "CUT! The sky was in focus and you were not in it!",
-                                    "CUT! My mother jumps further, and she's in Boca!", "CUT! Last reel, Dex. LAST reel!"};
-          say(C_VIC, w[(cnt - 1) & 3]);
-          num[3] = 1;
-          next(4);
-        }
-      } else if (st == 3) {
-        if (fresh) {
-          sk8.last = TrickRec();
-          sk8.last.valid = true;
-          sk8.last.t0 = std::max(recd.oldest(), (long)num[2]);
-          sk8.last.t1 = recd.count - 30;
-          sk8.last.title = "Thunder Avenue 3, take " + std::to_string(cnt);
-          sk8.last.pts = 3000;
-          long a = sk8.last.t1 - (long)((num[0] + .4f) * 120);
-          sk8.last.ev = {{std::max(sk8.last.t0 + 4, a), 0}, {sk8.last.t1 - 20, 3}};
-          say(C_VIC, "CUT! PRINT IT! Did we get it? DID WE GET IT? Dex, roll the tape!");
-          num[4] = (float)(replay.started);
-        }
-        noGoal("Press Z: watch the dailies");
-        gDash.hint("Z: play back the stunt", .2f);
-        if ((float)replay.started != num[4] && !replay.on)
-          next(5);
-        else if (t > 25)
-          next(5);
-      } else if (st == 4) {
-        noGoal("Back to one");
-        if (t > 2.2f && !hero.dead) {
-          places.dip([this] {
-            if (cur != 5) return;
-            if (hero.veh >= 0) cars.v[hero.veh].driver = DR_NONE;
-            cars.remove(car[0].i);
-            car[0] = Slot();
-            vec3 p = onLand({-277, 1, 963});
-            W.stream(p, {0, 0, 0}, true);
-            player.toFoot(p, PI);
-            mcam.yaw = PI;
-            hero.hp = std::max(hero.hp, .7f);
-            next(1);
-          });
-          st = 6;
-        }
-      } else if (st == 5) {
-        if (fresh) {
-          say(C_VIC, "There! On the tape! You can see my THUMB in the corner of the shot.");
-          say(C_DEX, "So we do it again?");
-          say(C_VIC, "No, no. The thumb is the most honest performance in the picture. We ship it.");
-        }
-        noGoal("The dailies are in");
-        if (gDash.line.empty() || t > 14) {
-          pass();
-        }
-      }
-      break;
-
-    case 6: {  // a bus, and six parking vehicles that had it coming
-      const int N = 6;
-      if (st == 0) {
-        if (fresh)
-          talk(0,
-               {{C_LORRAINE, "Preston Lott's private fleet, hon. Tow trucks, booters. They towed my mother's WALKER."},
-                {C_LORRAINE, "I borrowed you a city bus. Twelve and a half tons. The brakes are more of an opinion."},
-                {C_DEX, "And what do I do with it?"},
-                {C_LORRAINE, "Parallel park, hon. Sixty miles an hour. Hit them on the SIDE, they fold like laundry."}},
-               [this] { next(); });
-        need(6, VK_BUS, AT_BUS, PI, rgb(0xeef0f2));
-      }
-      static const int kind[] = {VK_VAN, VK_TRUCK, VK_VAN, VK_SEDAN, VK_VAN, VK_SEDAN};
-      for (int i = 0; i < N; i++) need(i, kind[i], FLEET[i], i < 3 ? PI / 2 : i < 5 ? -PI / 2 : PI, i & 1 ? boot : yellow);
-      need(6, VK_BUS, AT_BUS, PI, rgb(0xeef0f2));
-      if (st == 1) {
-        if (atWheel(6, "Get in the bus (door on the right)") || t > 60) {
-          num[0] = 150;
-          next();
-        }
-      } else if (st == 2) {
-        if (fresh) say(C_LORRAINE, "Go on! Show them what public transport can do!");
-        num[0] -= dt;
-        gDash.timer = std::max(0.f, num[0]);
-        int n = 0, near_ = -1;
-        float nd = 1e9f;
-        for (int i = 0; i < N; i++) {
-          Vehicle *c = veh(i);
-          bool dead = car[i].i >= 0 && (!c || c->wrecked);
-          if (c && !dead) c->health = std::max(.05f, c->health - rammed(i) * .06f);
-          if (c && !dead && c->health < .5f && c->hitT > .3f) {
-            cars.explode(c->id, DR_PLAYER);
-            dead = true;
-          }
-          if (dead) {
-            n++;
-            continue;
-          }
-          if (!c) continue;
-          gDash.blip(c->p, 0xff5a4a, BI_ENEMY, true);
-          beacons.add(c->p, 1.2f, 0xff5a4a);
-          float d = len(c->p - hero.p);
-          if (d < nd) {
-            nd = d;
-            near_ = i;
-          }
-          if (cnt >= 1 && i >= 3 && !(n >= 5 && i == 5)) {
-            c->driver = DR_GANG;
-            if (c->mode == VM_PARKED && !drv[i].ghost) c->mode = VM_SIM;
-            vec3 away{-1609 + 27 * cosf(t * .2f + i * 2.f), NJ_Y, 169 + 9 * sinf(t * .2f + i * 2.f)};
-            drv[i].drive(*c, away, {0, 0, 0}, 8.5f, true, dt);
-          }
-        }
-        if (n > cnt) {
-          static const char *w[] = {"\"MY VAN!\" You heard that? That was a man who never paid a meter.", "That's two! Oh, I wish I had popcorn.",
-                                    "Three! They're moving! Don't let them get to a parking space!",
-                                    "Four! My mother is waving from the window. Wave back, hon.", "One left. Make it count. Make it ACCORDION."};
-          if (n <= 5) say(C_LORRAINE, w[n - 1]);
-          snd.play(SX_CHEER, .5f);
-          if (cnt == 0) hero.heat = std::max(hero.heat, 1.f);
-          num[0] += 10;
-        }
-        cnt = n;
-        gDash.countName = "FLATTENED";
-        gDash.count = n;
-        gDash.countMax = N;
-        noGoal("Wreck Lott's fleet: ram the yellow vehicles");
-        if (near_ >= 0) {
-          gDash.goalOn = true;
-          gDash.goal = veh(near_)->p;
-        }
-        if (Vehicle *b = veh(6)) {
-          tough(veh(6), .3f, num[5]);
-          if (aboard(6) && b->contact[2] && b->contact[3] && fabsf(b->speed()) < 17) b->v += b->fwd() * (b->in.thr * 3.2f * dt);
-          if (!aboard(6)) gDash.blip(b->p, 0x4aa8ff, BI_CAR, true);
-        }
-        if (n == N) {
-          phone(C_LORRAINE, "Six for six! Mother says thank you. She also says you drive like your grandfather, and she means it romantically.", 1.5f);
-          phone(C_LOTT, "This is PRESTON LOTT. I put the LOT in LOTT. You have made a very powerful enemy with very many cones.", 8);
-          pass();
-        } else if (num[0] <= 0)
-          fail("The rest got away. They are double-parked in Connecticut by now.");
-      }
-      break;
-    }
-
-    case 7: {  // three ladies, one cash box, two stars
-      const vec3 door = AT_OFFICE + vec3{4.4f, .2f, 0};
-      auto seats = [this] {
-        Vehicle *c = mine();
-        return c && c->s().seats >= 4 && !busLike(c->kind);
-      };
-      if (st == 0) {
-        if (fresh) {
-          act[1].put(C_DOT, DEF[7].at + vec3{0, 0, 1.3f}, PI);
-          act[2].put(C_FAY, DEF[7].at + vec3{0, 0, -1.3f}, PI);
-          talk(0,
-               {{C_BEA, "We put a deposit on a card room, dear. Mr. Lott kept it. All eleven years of it."},
-                {C_DOT, "So we're making a withdrawal."},
-                {C_FAY, "I brought a thermos!"},
-                {C_BEA, "Lott's head office, Park Avenue and 48th. Four seats, please. Fay gets the window."}},
-               [this] { next(); });
-        }
-        need(0, VK_SEDAN, {87, 1, -548}, PI / 2, rgb(0xc8b89a));
-      } else if (st == 1) {
-        need(0, VK_SEDAN, {87, 1, -548}, PI / 2, rgb(0xc8b89a));
-        if (!seats()) {
-          atWheel(0, "Get a car with four seats. Fay's is right there");
-          break;
-        }
-        goal(DEF[7].at + vec3{-11, 0, 0}, "Pull up next to the ladies", 2.4f);
-        if (near2(DEF[7].at, hero.p, 14) && len(hero.v) < 1.5f) {
-          for (int i = 0; i < 3; i++) act[i].walk(hero.p + mine()->right() * 1.6f, 1.5f, true);
-          next();
-        }
-      } else if (st == 2) {
-        noGoal("Hold still while they get in");
-        bool in = true;
-        for (int i = 0; i < 3; i++) {
-          if (act[i].on && near2(act[i].p, hero.p, 2.6f)) act[i].on = false;
-          in &= !act[i].on;
-        }
-        if (in || t > 9) {
-          for (int i = 0; i < 3; i++) act[i].on = false;
-          snd.play(SX_DOOR);
-          say(C_FAY, "Oh, it smells new! Bea, it smells NEW.");
-          say(C_BEA, "Drive normally, dear. Like someone with nothing in particular in mind.");
-          next();
-        }
-      } else if (st == 3) {
-        if (fresh) keep();
-        if (!seats()) {
-          noGoal("Get back in a car with four seats");
-          atWheel(0, "Get back to the ladies");
-          break;
-        }
-        goal(AT_OFFICE, "Drive the ladies to Lott's office: Park Av and 48th St", 3);
-        if (at(AT_OFFICE, 5) && len(hero.v) < 1.5f) next();
-      } else if (st == 4) {
-        if (fresh) {
-          for (int i = 0; i < 3; i++) {
-            act[i].put(C_BEA + i, hero.p + mine_right() * (1.7f + .1f * i) + vec3{0, .5f, (i - 1) * 1.1f}, 0);
-            act[i].walk(door + vec3{0, 0, (i - 1) * .9f}, 1.6f, true);
-          }
-          say(C_BEA, "Two minutes, dear. Keep it running.");
-          say(C_DOT, "Fay, leave the thermos.");
-          say(C_FAY, "No.");
-        }
-        noGoal("Wait for the ladies, engine running");
-        if (t > 13) {
-          snd.play(SX_BELL, 1, 0, .7f);
-          snd.play(SX_BELL, 1, 0, .75f);
-          for (int i = 0; i < 3; i++) {
-            act[i].put(C_BEA + i, door + vec3{0, .3f, (i - 1) * .9f}, PI);
-            act[i].walk(hero.p + vec3{0, 0, (i - 1) * .5f}, 3.2f, true);
-          }
-          say(C_FAY, "GO GO GO! I've always wanted to say that!");
-          next();
-        }
-      } else if (st == 5) {
-        noGoal("They're coming out!");
-        bool in = true;
-        for (int i = 0; i < 3; i++) {
-          if (act[i].on && near2(act[i].p, hero.p, 2.8f)) {
-            act[i].on = false;
-            snd.play(SX_DOOR);
-          }
-          in &= !act[i].on;
-        }
-        if (in || t > 9) {
-          for (int i = 0; i < 3; i++) act[i].on = false;
-          next();
-        }
-      } else if (st == 6) {
-        if (fresh) {
-          keep();
-          hero.heat = std::max(hero.heat, 2.f);
-          say(C_DOT, "Forty-one thousand. And he had MINTS, Bea. The good ones.");
-          say(C_BEA, "Lose the policemen, dear. We tee off at bingo at four.");
-          num[0] = 0;
-        }
-        if (!seats()) {
-          noGoal("Get the ladies back in a car with four seats");
-          if ((num[0] += dt) > 60) fail("The ladies took a cab. The cab driver retired on the tip.");
-          break;
-        }
-        num[0] = 0;
-        if (Vehicle *c = mine())
-          if (c->wrecked || c->health < .1f) {
-            fail("Bea says it was a lovely drive, dear, but cars go on wheels.");
-            return;
-          }
-        if (num[2] == 0) {
-          if (hero.heat > 0) {
-            if (t > 14 && t - dt <= 14) say(C_FAY, "Is that a siren, or is it my ear?");
-            if (t > 30 && t - dt <= 30) say(C_DOT, "Left! LEFT! ...Your other left, dear.");
-            noGoal("Lose the police: hide, or use a spray shop");
-            gDash.goalOn = true;
-            gDash.goal = nearSpray();
-            break;
-          }
-          num[2] = 1;
-          say(C_BEA, "There. They always lose interest around tea time, dear.");
-        }
-        goal(AT_BINGO, "Bring the ladies to bingo on 10th Av and 51st St", 3);
-        if (at(AT_BINGO, 5.5f) && len(hero.v) < 1.5f) {
-          for (int i = 0; i < 3; i++) act[i].put(C_BEA + i, hero.p + mine_right() * (2.1f + .5f * (i & 1)) + vec3{0, .5f, (i - 1) * 1.3f}, PI);
-          talk(0,
-               {{C_BEA, "Eleven minutes early. You're a very gentle getaway, dear."},
-                {C_DOT, "I only prayed twice."},
-                {C_FAY, "Same time next Wednesday?"},
-                {C_BEA, "There was a paper in the box. Lott has bought a block on 47th Street. Isn't that yours?"}},
-               [this] { pass(); });
-          st = 7;
-        }
-      }
-      break;
-    }
-
-    case 8: {  // the coin van and its escort
-      static const std::vector<vec3> loop = {{264, 1, 380}, {264, 1, 0}, {264, 1, -380}, {440, 1, -456}, {440, 1, 0}, {440, 1, 456}, {264, 1, 456}};
-      if (st == 0) {
-        if (fresh)
-          talk(0,
-               {{C_MURRAY, "One van. Every quarter in the borough. It weighs nine tons and it drives like my brother-in-law."},
-                {C_MURRAY, "It goes up Eighth and down Seventh, all day, with two Boot Boys in front and behind."},
-                {C_DEX, "And we're going to stop it how?"},
-                {C_MURRAY, "Rudely."}},
-               [this] { next(); });
-      } else if (st == 1) {
-        vec3 p0{268, CURB, 330};
-        if (!veh(0)) {
-          goal(p0, "Find the coin van: 8th Av, near 42nd St", 6, false);
-          if (len2(flat(p0 - hero.p)) < 125 * 125) {
-            keep(5);
-            need(0, VK_VAN, p0, -PI / 2, rgb(0x8a9298));
-            need(1, VK_SEDAN, p0 + vec3{0, 0, -11}, -PI / 2, yellow);
-            need(2, VK_SEDAN, p0 + vec3{0, 0, 11}, -PI / 2, yellow);
-          }
-        }
-        if (veh(0)) {
-          for (int i = 0; i < 3; i++)
-            if (Vehicle *c = veh(i)) c->driver = DR_GANG;
-          cnt = 1;
-          num[1] = 1;
-          next();
-        }
-      } else if (st == 2) {
-        if (fresh) say(C_CHIP, "Coin One to base. Nine tons of laundry money, rolling. Nobody EVER robs a coin van. Over.");
-        Vehicle *c = veh(0);
-        if (!c || c->wrecked) {
-          fail("Nine tons of quarters, all over the avenue. Every kid in Midtown says thank you.");
-          return;
-        }
-        vec3 g = loop[cnt % loop.size()];
-        if (near2(c->p, g, 16, 9)) cnt++;
-        float d = len(c->p - hero.p);
-        tough(veh(0), .35f, num[5]);
-        if (float m = rammed(0)) {
-          c->health = num[5] = std::max(.5f, c->health - std::min(.14f, m * .012f));
-          snd.play(SX_CASH, .5f, 0, 1.6f);
-        }
-        num[1] = std::min(num[1], c->health);
-        bool hot = num[1] < .97f;
-        if (hot && num[2] == 0) {
-          num[2] = 1;
-          for (int i = 1; i < 3; i++)
-            if (veh(i) && !veh(i)->wrecked) police.enlist(car[i].i, 2);
-          say(C_CHIP, "Base! We're being ROBBED! ...No, I don't want to hold!");
-        }
-        drv[0].drive(*c, g, {0, 0, 0}, (hot ? 12.f : 9.f) * (d > 150 ? .6f : 1.f), hot, dt);
-        for (int i = 1; i < 3; i++)
-          if (Vehicle *e = veh(i)) {
-            gDash.blip(e->p, 0xff6a3a, BI_ENEMY, true);
-            if (!e->wrecked && !hot) drv[i].drive(*e, c->p + c->fwd() * (i == 1 ? 13.f : -13.f), {0, 0, 0}, 15, false, dt);
-          }
-        gDash.meter = sat((c->health - .55f) / .45f);
-        gDash.meterName = "THE VAN";
-        noGoal(hot ? "Keep ramming the coin van until the driver gives up" : "Ram the coin van off the road");
-        gDash.goalOn = true;
-        gDash.goal = c->p;
-        gDash.blip(c->p, 0xffd040, BI_GOAL, true);
-        beacons.add(c->p, 1.8f, 0xffc030);
-        if (d > 420)
-          num[3] += dt;
-        else
-          num[3] = 0;
-        if (num[3] > 40) {
-          fail("The van went home. It has a home. It has a HAMMOCK.");
-          return;
-        }
-        if (c->health < .56f) {
-          c->health = num[5] = .75f;
-          for (float &q : c->toe) q *= .3f;
-          c->in = VehCtl();
-          c->in.brk = 1;
-          c->driver = DR_NONE;
-          c->mode = VM_SIM;
-          act[1].put(C_CHIP, c->at({c->s().door.x, .4f, c->s().door.z - .8f}), c->yaw());
-          act[1].walk(c->p + c->right() * -30.f + vec3{0, .5f, 0}, 4.4f, true);
-          say(C_CHIP, "TAKE it! They pay me seven-fifty an hour! TAKE IT!");
-          next();
-        }
-      } else if (st == 3) {
-        Vehicle *c = veh(0);
-        if (!c || c->wrecked) {
-          fail("Nine tons of quarters, all over the avenue. Every kid in Midtown says thank you.");
-          return;
-        }
-        if (c->driver < 0 && !aboard(0) && len(c->v) > .3f) {
-          c->in = VehCtl();
-          c->in.brk = 1;
-          c->in.hand = true;
-        }
-        for (int i = 1; i < 3; i++)
-          if (Vehicle *e = veh(i)) {
-            if (!e->wrecked && e->driver == DR_GANG) gDash.blip(e->p, 0xff6a3a, BI_ENEMY, true);
-          }
-        if (t > 60 && t - dt <= 60) police.callOff();
-        if (!atWheel(0, "Get in the coin van")) break;
-        if (num[4] == 0) {
-          keep();
-          num[4] = 1;
-          hero.heat = std::max(hero.heat, 1.f);
-          say(C_MURRAY, "It JINGLES! I can hear it from here! My lot, 45th Street. Turn SLOWLY, it's nine tons!");
-        }
-        gDash.meter = sat(c->health / .75f);
-        gDash.meterName = "THE VAN";
-        if (num[4] == 1) {
-          if (hero.heat > 0) {
-            noGoal("Lose the police: hide, or use a spray shop");
-            gDash.goalOn = true;
-            gDash.goal = nearSpray();
-            break;
-          }
-          num[4] = 2;
-          say(C_MURRAY, "You lost them? In THAT? I'm telling my brother-in-law.");
-        }
-        goal(AT_COINS, "Drive the van to Murray's lot on 45th St", 3);
-        if (at(AT_COINS, 5.5f) && len(hero.v) < 2) {
-          act[0].put(C_MURRAY, AT_COINS + vec3{3.4f, .4f, 3}, PI);
-          talk(0,
-               {{C_MURRAY, "Three hundred thousand quarters. You know what this is, kid?"},
-                {C_DEX, "Seventy-five grand?"},
-                {C_MURRAY, "It's a back injury. Here's your share. In bills. I'm not an animal."}},
-               [this] { pass(); });
-          st = 4;
-        }
-      }
-      break;
-    }
-
-    case 9: {  // the crosstown race
-      const vec3 &g = RUN_CARS[0];
-      auto grid = [&] {
-        static const int kd[] = {VK_SPORT, VK_MUSCLE, VK_SPORT, VK_MUSCLE};
-        static const unsigned c[] = {0x1a4fd8, 0xf5c518, 0xe8b81a, 0xf5a818};
-        for (int i = 0; i < 4; i++) need(i, kd[i], g + vec3{(i / 2) * 7.f, 0, i & 1 ? -3.f : 1.2f}, PI, rgb(c[i]));
-      };
-      if (st == 0) {
-        if (fresh)
-          talk(0,
-               {{C_CHIP, "First Avenue to the Hudson. No boots, no booting, no crying."},
-                {C_DEX, "Who cried?"},
-                {C_CHIP, "It was RAINING. It was raining in my HELMET. Just get in the car."}},
-               [this] { next(); });
-        grid();
-      } else if (st == 1) {
-        grid();
-        if (atWheel(0, "Get in the blue Vesper GT")) {
-          raceStart(RUN_CARS, 1, 12);
-          for (int i = 1; i < 4; i++) raceFoe(i, 21.f + i);
-          act[0].on = false;
-          next();
-        }
-      } else if (st == 2) {
-        if (dead(0)) {
-          fail("Your car finished the race early. By itself. In pieces.");
-          return;
-        }
-        if (hero.veh < 0 && race.count <= 0) {
-          if ((num[1] += dt) > 14) regate();
-        } else
-          num[1] = 0;
-        bool on = hero.veh >= 0;
-        int e = raceStep(dt, "Race across town to the river");
-        if (!on) atWheel(0, "Back in the car!");
-        if (e == 1) {
-          if (race.place == 1) {
-            phone(C_CHIP, "OK. OK! You're faster. You want to know something? I hate parking. I wanted to be a FLORIST.", 1.5f);
-            phone(C_CHIP, "Lott's moving the deed to your block in his own limousine. You didn't hear it from a florist.", 7.5f);
-            pass();
-          } else
-            fail(fmt("Number %d. Chip has started a victory newsletter.", race.place));
-        }
-      }
-      break;
-    }
-
-    case 10:  // off the flight deck
-      if (st == 0) {
-        if (fresh)
-          talk(0,
-               {{C_VIC, "Act three! The hero has lost everything. He looks at the river. The river looks back."},
-                {C_VIC, "Up the ramp, down the flight deck, off the end, splash. Swim to the ladder. Emotion!"},
-                {C_DEX, "Is the car waterproof?"},
-                {C_VIC, "Is a TEAR waterproof? ACTION!"}},
-               [this] { next(); });
-        need(0, VK_SPORT, {-484, 1, 17}, PI, rgb(0xf0641a));
-      } else if (st == 1) {
-        need(0, VK_SPORT, {-484, 1, 17}, PI, rgb(0xf0641a));
-        if (dead(0)) {
-          fail("The car died in rehearsal. Vic has dedicated the film to it.");
-          return;
-        }
-        if (atWheel(0, "Get in the orange Vesper GT")) {
-          goal({-606, 14, 17}, "Up the ramp to the flight deck. Slowly: it turns left at the top", 2.4f);
-          if (hero.p.y > 9 && hero.p.x < -600) next();
-        }
-      } else if (st == 2) {
-        if (fresh) say(C_VIC, "Beautiful! Now WEST! Off the end! Think of your mother!");
-        if (dead(0)) {
-          fail("The car died in rehearsal. Vic has dedicated the film to it.");
-          return;
-        }
-        if (hero.p.z > 38) num[1] = 1;
-        const Vehicle *g = need(0, VK_SPORT, {-625, 15.3f, 44}, PI, rgb(0xf0641a));
-        num[2] = !g || !aboard(0) || hero.p.y < 7 || len(g->v) > 1.5f ? 0.f : num[2] + (fabsf(g->in.thr) > .3f ? dt : 0.f);
-        if (num[2] > 3.5f && !places.busy()) {
-          num[2] = 0;
-          places.dip([this] {
-            if (cur != 10 || !aboard(0)) return;
-            const vec3 p{-625, 15.3f, 44};
-            player.toFoot(p, PI);
-            cars.remove(car[0].i);
-            car[0] = Slot();
-            if (Vehicle *c = need(0, VK_SPORT, p, PI, rgb(0xf0641a))) player.enter(c->id);
-            mcam.yaw = cam.yaw = PI;
-            say(C_VIC, "CUT! Back to one! I have a second car. It is my cousin's. Do not tell him.");
-          });
-        }  // clipped the ramp and wedged in the deck
-        if (aboard(0) && hero.p.y > 7) {
-          if (num[1] == 0)
-            goal({-604, 16, 34}, "Left, between the parked jets", 2.4f);
-          else
-            goal(DECK_END, "Full speed off the end of the flight deck", 4);
-        }
-        bool wet = hero.mode == PM_SWIM || (hero.veh >= 0 && hero.p.y < 3), off = hero.p.x < DECK_END.x - 6 || hero.p.y < 5;
-        if (aboard(0) && hero.p.y > 7) num[0] = std::max(num[0], len(hero.v));
-        if (off && !wet && !aboard(0) && hero.p.y > 7) atWheel(0, "Get back in. He's still filming");
-        if (wet) {
-          if (hero.p.x < DECK_END.x + 45)
-            next();
-          else {
-            fail("Wrong end. That was the parking side of the river.");
-            return;
-          }
-        }
-        if (!aboard(0) && hero.mode == PM_FOOT) atWheel(0, "Get back in the car");
-      } else if (st == 3) {
-        if (fresh) {
-          snd.play(SX_CHEER, .8f);
-          gDash.say("CUT!", fmt("%.0f mph into the Hudson", num[0] * 2.237f), 0xffc020, 4);
-          say(C_VIC, "I'm crying! The whole crew is crying! It's me and a cousin, but STILL!");
-          say(C_VIC, "One question. You did take the camera out of the trunk?");
-          say(C_DEX, "...What camera?");
-        }
-        noGoal("The scene is in the can. The can is in the river");
-        if (gDash.line.empty() || t > 16) {
-          phone(C_VIC, "The fish are professionals. We'll use the fish footage.", 1);
-          pass();
-        }
-      }
-      break;
-
-    case 11: {  // everything at once
-      if (st == 0) {
-        if (fresh) {
-          act[1].put(C_MURRAY, DEF[11].at + vec3{1.4f, 0, .5f}, -PI / 2);
-          act[2].put(C_MO, DEF[11].at + vec3{-1.4f, 0, .4f}, -PI / 2);
-          act[3].put(C_BEA, DEF[11].at + vec3{2.7f, 0, 1}, -PI / 2);
-          talk(0,
-               {{C_MINA, "Monday, Dex. Bulldozers. Nine floors of parking where the half pipe is."},
-                {C_BEA, "He carries the deed with him, dear. In the limousine. Next to the mints."},
-                {C_MURRAY, "The limo's in his private lot on 45th, off Eighth. Every cop in town eats free at his meters."},
-                {C_MO, "Lorraine says: get it to her yard, and there's a ramp. Don't ask what's after the ramp."},
-                {C_DEX, "What's after the ramp?"},
-                {C_MINA, "New Jersey, mostly. GO!"}},
-               [this] { next(); });
-        }
-      } else if (st == 1) {
-        need(0, VK_LIMO, AT_LIMO, PI / 2, rgb(0x0c0d10));
-        goal(AT_LIMO, "Steal Lott's limousine from the lot on 45th St", 2.4f);
-        if (Vehicle *c = veh(0)) gDash.goal = c->p;
-        if (goons.empty() && near2(AT_LIMO, hero.p, 90, 20) && Driver::loaded(AT_LIMO)) {
-          goon(AT_LIMO + vec3{-3, 0, 4.6f}, PI / 2);
-          goon(AT_LIMO + vec3{4, 0, 10}, PI / 2);
-        }
-        if (!goons.empty() && near2(AT_LIMO, hero.p, 13, 3) && num[6] == 0) {
-          num[6] = 1;
-          police.rouse(goons[0], "It's the skateboard guy! GET him!");
-          police.rouse(goons[1], "Mr. Lott! He's touching the MINTS!");
-        }
-        if (aboard(0)) next();
-      } else if (st >= 2 && st <= 4) {
-        Vehicle *c = veh(0);
-        if (!c || c->wrecked) {
-          fail("The deed is ash. So is the limousine. So are the mints.");
-          return;
-        }
-        tough(c, .5f, num[4]);
-        if (hero.heat < police.cap) hero.heat = std::min(police.cap, hero.heat + dt * (st == 2 ? .05f : .5f));
-        for (int i = 1; i < 4; i++)
-          if (Vehicle *e = veh(i))
-            if (!e->wrecked)
-              if (e->driver == DR_GANG) gDash.blip(e->p, 0xff6a3a, BI_ENEMY, true);
-        if (st == 2) {
-          if (fresh) {
-            keep();
-            say(C_LOTT, "MY LIMOUSINE! MY DEED! MY MINTS! Boots! Cops! CONES! EVERYBODY!");
-            phone(C_MINA, "Up Tenth, left on 57th, over the bridge. We're all listening on Murray's radio. No pressure.", 5);
-            num[0] = 0;
-          }
-          need(1, VK_MUSCLE, {88, 1, 60}, -PI / 2, yellow);
-          need(2, VK_VAN, {80, 1, 74}, -PI / 2, yellow);
-          if (num[5] == 0 && (!near2(AT_LIMO, hero.p, 38, 9) || t > 30)) {
-            num[5] = 1;
-            police.cap = CAP[cur];
-            hero.heat = std::max(hero.heat, 2.f);
-          }  // the hunt is on once he is out of the lot, whose only gate they would block
-          for (int i = 1; i < 3; i++)
-            if (num[5] > 0 && veh(i) && !(cnt >> i & 1)) {
-              cnt |= 1 << i;
-              police.enlist(car[i].i, 2);
-            }
-          if (!atWheel(0, "Get back in the limousine")) break;
-          goal({-150, 6, -757}, "Get the limousine to the bridge: 57th St and 10th Av", 6);
-          if (hero.p.x < -120 && fabsf(hero.p.z - BR_Z) < 14) next();
-        } else if (st == 3) {
-          static const vec3 tank{-900, 46, -764}, wall[] = {{-640, 46, -769}, {-643, 46, -763}, {-1180, 46, -769}, {-1184, 46, -758}};
-          if (fresh) {
-            keep();
-            say(C_LOTT, "He's on the BRIDGE! Close the bridge! What do you mean, we don't OWN the bridge? BUY the bridge!");
-          }
-          for (int i = 0; i < 4; i++)
-            if (Vehicle *w = need(4 + i, VK_POLICE, wall[i], i & 1 ? 1.9f : 1.2f)) {
-              w->siren = true;
-              w->lights |= VL_SIREN;
-            }
-          if (Vehicle *k = need(8, VK_TRUCK, tank, PI - .5f, rgb(0xd8d2c0))) {
-            if (len(k->p - hero.p) < 70 && !k->wrecked && num[1] == 0) {
-              num[1] = 1;
-              phone(C_MURRAY, "Kid, there's a truck on the bridge and it's SMOKING. Is it supposed to be SMOKING?");
-            }
-            if (num[1] == 1 && hero.p.x < k->p.x + 34 && !k->wrecked) {
-              num[1] = 2;
-              cars.explode(k->id);
-            }
-          }
-          if (!atWheel(0, "Get back in the limousine")) break;
-          goal({-1400, 42, -757}, "Across the bridge to New Jersey. Nothing stops for red", 6, false);
-          if (hero.p.x < NJ_TOP - 6) next();
-        } else {  // a dead end with a plywood ramp, a cliff, a road at its foot and then the river
-          if (fresh) {
-            keep();
-            say(C_LORRAINE, "I see you, hon! Left on Palisade Avenue, left on Duer Place. It's a dead end.");
-            say(C_DEX, "And THEN what?");
-            say(C_LORRAINE, "Then it's a dead end with a RAMP. I built it for a dentist. Do not brake.");
-            num[2] = 0;
-          }
-          bool river = hero.p.x > NJ_SHORE && hero.p.x < SHORE_W && (hero.mode == PM_SWIM || hero.p.y < 0);
-          if (river) {
-            next(5);
-            return;
-          }
-          if (num[2] == 2)
-            hero.hp = std::max(hero.hp, .3f);
-          else if (!atWheel(0, "Get back in the limousine"))
-            break;
-          if (num[2] == 0 && near2(AT_TURN, hero.p, 34, 8)) {
-            num[2] = 1;
-            c->health = std::max(c->health, .4f);
-            keep();
-            say(C_LOTT, "It's a DEAD END! Everybody wait at the corner! He HAS to come back out!");
-          }
-          if (hero.p.y < 25 && fabsf(hero.p.x - NJ_SHORE) < 130) num[2] = 2;
-          if (num[2] == 0)
-            goal(AT_TURN, "To Duer Place: go left on Palisade Av", 6);
-          else if (num[2] == 1)
-            goal(AT_CLIFF, "Floor it! Off the end of Duer Place, into the Hudson", 5);
-          else {
-            if (num[3] == 0) {
-              num[3] = 1;
-              say(C_LORRAINE, "Still rolling? Good. The river is the wet thing straight ahead.");
-            }
-            goal(AT_RIVER, "Across River Road and into the Hudson!", 5);
-          }
-        }
-        if (t > 20 && t - dt <= 20 && st == 2) say(C_LOTT, "One hundred dollars to whoever boots that car! ...FIVE hundred! ...In VOUCHERS!");
-      } else if (st == 5) {
-        if (fresh) {
-          own = false;
-          hero.heat = 0;
-          snd.play(SX_CHEER, 1);
-          gDash.say("SPLASH", "Officially, he drowned. Officially, so did the limousine.", 0xffc020, 4);
-          say(C_LOTT, "He's gone. The deed is gone. It's all at the bottom of the... what do you mean, a FREEZER BAG?");
-        }
-        hero.hp = std::max(hero.hp, .4f);
-        hero.heat = 0;
-        noGoal("Hold your breath");
-        if (t > 7) {
-          places.dip([this] {
-            if (cur != 11) return;
-            vec3 p = onLand(DEF[11].at + vec3{0, .5f, -2.2f});
-            W.stream(p, {0, 0, 0}, true);
-            player.toFoot(p, PI / 2);
-            mcam.yaw = PI / 2;
-            hero.hp = 1;
-            act[0].put(C_MINA, DEF[11].at, -PI / 2);
-            act[1].put(C_MURRAY, DEF[11].at + vec3{1.4f, 0, .5f}, -PI / 2);
-            act[2].put(C_MO, DEF[11].at + vec3{-1.4f, 0, .4f}, -PI / 2);
-            act[3].put(C_BEA, DEF[11].at + vec3{2.7f, 0, 1}, -PI / 2);
-            act[4].put(C_LORRAINE, DEF[11].at + vec3{-2.8f, 0, 1}, -PI / 2);
-            act[5].put(C_VIC, DEF[11].at + vec3{4, 0, .6f}, -PI / 2);
-            act[6].put(C_CHIP, DEF[11].at + vec3{-4.1f, 0, .8f}, -PI / 2);
-            talk(0,
-                 {{C_MINA, "You're soaked. You smell like the Hudson. Is that..."},
-                  {C_DEX, "The deed. In a freezer bag. Lorraine thinks of everything."},
-                  {C_LORRAINE, "I ship cars in water, hon."},
-                  {C_VIC, "We filmed the whole thing! It has a beginning! I've NEVER had a beginning!"},
-                  {C_CHIP, "I brought flowers. It's a new thing I'm trying."},
-                  {C_MURRAY, "So who owns the block?"},
-                  {C_MINA, "It says here: 'the bearer'. Dex, hold this. Now... who wants to skate?"}},
-                 [this] { pass(); });
-          });
-          st = 6;
-        }
-      }
-      break;
-    }
-    default:
-      break;
-  }
-}
 // ---- work for anybody, any time: cab fares, police work, races, laps, tricks and the export list ----
 struct RaceDef {
   const char *name;
@@ -65800,9 +64511,7 @@ void Missions::step(float dt) {
   enter = false;
   pull = -1;
   if (cur >= 0) gDash.clearJob();
-  if (cur >= 0 && cur < DEF_N)
-    script(dt);
-  else if (cur >= TAXI)
+  if (cur >= TAXI)
     side(dt);
   else
     idle(dt);
@@ -67351,7 +66060,7 @@ struct Hud {
       askT = .25f;
       distNew = Town::area(s.pos);
       streetNew = Town::address(gMap.nameAt(s.pos), s.pos);
-      if (distNew == DS_PARK || streetNew == Town::name(distNew)) streetNew.clear();
+      if (streetNew == Town::name(distNew)) streetNew.clear();
       if (const int i = gPark.in(s.pos); i >= 0) streetNew = std::string(gPark.site[i].name) + "  -" + (char)('1' + gPark.site[i].floorAt(s.pos.y));
       if (gMetro.under(s.pos)) {  // below the street the station counts, and the line
         const int i = gMetro.whereIs(s.pos);
@@ -68380,18 +67089,6 @@ struct Chart {
     glBufferData(GL_ARRAY_BUFFER, vb.size() * sizeof(V), vb.data(), GL_STATIC_DRAW);
     arrays(rao, rbo);
     std::vector<V>().swap(vb);
-    auto mid = [](int i, int k) { return vec2{avX(i) + AV_P * .5f, stZ(k) - ST_P * .5f}; };
-    marks = {{"TIMES SQUARE", {bwayX(150), 150}, 0}, {"CENTRAL PARK", {520, -1105}, 0},       {"GRAND TERMINAL", mid(APARK, 42), 0},
-             {"EMPIRE TOWER", mid(A6, 33), 0},       {"THE GARDEN", mid(A8, 33), 0},          {"HUDSON BRIDGE", {-880, BR_Z - 34}, 0},
-             {"MERIDIAN CENTER", mid(A6, 49), 0},    {"CONVENTION CENTER", {-352, 798}, 0},   {"BUS TERMINAL", {176, 456}, 0},
-             {"USS VIGILANCE", {-600, 46}, 0},       {"TEMPLE PARK", {-2345, -668}, 0},      {"PALISADE AIRPORT", {-2560, 665}, 0},      {"MARKET HALL", {-2099, -590}, 0},      {"VINEYARD", {-2054, -837}, 0},       {"THE SKATE BLOCK", {0, 0}, 0},          {"COLUMBUS CIRCLE", {264, -912}, 1},
-             {"PUBLIC LIBRARY", {735, 456}, 1},      {"HERALD SQUARE", {bwayX(960), 960}, 1}, {"POST OFFICE", mid(A9, 33), 1},
-             {"CROWN TOWER", mid(ALEX, 42), 1},      {"ST. PATRICK'S", mid(A5, 50), 1},       {"THE CONCERT HALL", mid(A7, 56), 1},
-             {"MODERN ART", mid(A6, 53), 1},         {"GRAND PLAZA", mid(A6, 58), 1},         {"SHIP TERMINAL", {-596, -273}, 1},
-             {"HELIPORT", {-522, 946}, 1},           {"GREEN PIER", {-566, 191}, 1},          {"FERRIES", {-510, 495}, 1},
-             {"QUARRY MOTOCROSS", {-1696, 606}, 0},  {"EXPORT TERMINAL", {-1208, 585}, 0},    {"CLIFF ROAD", {-1352, 110}, 1},
-             {"MARINA", {-1222, -399}, 1},           {"COFFEE WORKS", {-1240, -165}, 1},      {"TANK FARM", {-1291, 830}, 1},
-             {"SLANT TOWER", mid(ALEX, 53), 1}};
     names();
     for (int law = 0; law < 2; law++) {
       std::vector<const void *> seen;
@@ -68990,15 +67687,7 @@ struct Chart {
       for (int tier : {0, 2, 1})
         for (auto &m : marks)
           if (m.tier == tier && k > (tier == 0 ? 0 : tier == 1 ? .7f : .3f)) label(pass, dt, tier ? 11.5f : 13, m.p, Ink::C(tier == 1 ? 0xf0dcb4 : tier ? 0xffffff : 0xffe2a0), m.name, .02f, 4);
-    struct D {
-      const char *n;
-      vec2 p;
-    };
     streets(eye, dt);
-    static const D ds[] = {
-        {"HELL'S KITCHEN", {-60, -330}}, {"UNION HILL", {-2140, -120}}, {"THEATER DISTRICT", {440, -228}}, {"GARMENT DISTRICT", {330, 720}},    {"MIDTOWN", {790, 114}},
-        {"MIDTOWN EAST", {1300, -420}},  {"TURTLE BAY", {1580, 114}},       {"PALISADE HEIGHTS", {-1600, -520}}, {"HUDSON PIERS", {-420, 560}},
-        {"MURRAY HILL", {1320, 800}}};
     // what is where
     if (gDash.search) {
       vec2 q = eye.to({gDash.searchAt.x, gDash.searchAt.z});
