@@ -452,6 +452,7 @@ struct WayKit {
   }
   void hall();
 };
+#include "metro_gates.inc"
 #include "metro_looks.inc"
 
 // ---- platform halls ----
@@ -474,25 +475,10 @@ void WayKit::hall() {
   const std::vector<float> sides = one ? std::vector<float>{1} : std::vector<float>{1, -1};
   auto platform = [&](float w) { return !isle && !twin && (w > 0 || !one); };  // has that wall a platform before it?
 
-  // Near its ends the cars of a train that comes out of a bend, or goes into one, may swing out further than anywhere else. There the edge gives way. By 2 m steps.
+  // where the edge of a platform gives way to the ends of the cars
   const int N = (int)ceilf(half);
   std::vector<float> give[2] = {std::vector<float>(N + 1, 0.f), std::vector<float>(N + 1, 0.f)};
-  for (float w : sides) {
-    if (w < 0 && q.o0 < 0) continue;
-    const float o = isle ? -w : w, a0 = w > 0 ? q.s0 : std::min(q.o0, q.o1), a1 = w > 0 ? q.s1 : std::max(q.o0, q.o1), b = l.car.L * .33f;
-    for (float e : {a0, a1})
-      for (float x = -14; x <= 14; x += .7f) {
-        const vec3 f = t.at(e + x + b), r = t.at(e + x - b), d = norm(flat(f - r)), n{-d.z, 0, d.x}, c = (f + r) * .5f;
-        for (float z = -l.car.nose; z <= l.car.nose; z += .9f)
-          for (float h : {-l.car.out, l.car.out}) {
-            const vec3 p = c + d * z + n * h;
-            const vec2 v = MetroMap::local(s, p.x, p.z);
-            if (fabsf(v.x) > half) continue;
-            float &g = give[w < 0][(int)roundf((v.x + half) / (2 * half) * N)];
-            g = std::max(g, o * v.y + .04f - o * w * E);
-          }
-      }
-  }
+  for (float w : sides) give[w < 0] = hallGive(q, s, w);
   auto lip = [&](Cuts c, float w) {  // cuts whose g / 2 is the edge of the platform on that side
     for (auto &e : c) {
       const float x = clampf((e.s - q.s0) / (q.s1 - q.s0), 0, 1) * N;
@@ -572,7 +558,7 @@ void WayKit::hall() {
       const Cuts c = edgeCuts(a, b, w, .02f), r = edgeCuts(a, b, w, .06f);
       const vec2 e{0, w}, f{F, 0};
       auto lay = [&](vec3 p, vec3 q_, vec2 x, vec2 y) {  // seen, and trodden on
-        sheet(c, p, q_, true, kit.floor);
+        laid(m, kit.slab, [&] { sheet(c, p, q_, true, kit.floor); });
         const bool turn = w * in < 0;
         (w > 0) != turn ? floor(r, x, y, UP, THICK, SF_CONCRETE) : floor(r, y, x, UP, THICK, SF_CONCRETE);
       };
@@ -615,6 +601,10 @@ void WayKit::hall() {
     }
     if (fine)  // the front of the platform: whoever falls down stands before a wall
       for (size_t i = 0; i + 1 < rimRough.size(); i++) wall({rimRough[i], rimRough[i + 1]}, {0, w}, in, .4f, RAIL_BED - .3f, UP - .02f, SF_CONCRETE);
+    if (gateRow(stn, (int)w)) {
+      gateLine(k, stn, (int)w, fine);
+      if (fine && s.bend != 0) sheet(rim, {in * .02f, UP + .006f, w}, {in * .05f, UP + .006f, w}, true, S(0x4f86ff, M_GLOW, .4f, .14f));  // where the cars leave a gap a blue line shows it
+    }
   }
 
   // ---- in the open: walls at the back, roofs on posts ----
@@ -630,9 +620,10 @@ void WayKit::hall() {
     return false;
   };
   if (s.air) {
-    const Finish iron = S(0x6d8076, M_METAL, .5f, 0, .3f), pane = S(0xb8ccca, M_PANE, .1f, 0, .05f), roof = S(0x8f979a, M_CORRUGATE, .5f), brick = tiles(TI_BEVEL, 0xe9e4d6, .14f), wood = S(0xd8d2c2, M_PLAIN, .6f);
+    const Finish iron = look ? S(look->beam, M_PLAIN, .22f) : S(0x6d8076, M_METAL, .5f, 0, .3f), pane = S(0xb8ccca, M_PANE, .1f, 0, .05f), roof = S(0x8f979a, M_CORRUGATE, .5f), brick = tiles(TI_BEVEL, 0xe9e4d6, .14f), wood = S(look ? look->arch : 0xd8d2c2, M_PLAIN, .6f);
     for (float w : {1.f, -1.f}) {
       const float V = w > 0 ? R_ : L_;
+      const bool whole = look && strchr(look->side[w < 0], 'M');  // a wall up to the roof, for a picture
       std::vector<float> u{-half, half};
       for (auto &d : doors)
         if (d.kind == (w > 0 ? HallDoor::RIGHT : HallDoor::LEFT)) u.push_back(d.u0), u.push_back(d.u1);
@@ -640,23 +631,41 @@ void WayKit::hall() {
       const float foot = platform(w) ? UP : RAIL_BED;
       for (size_t i = 0; i + 1 < u.size(); i += 2) {
         const Cuts c = along(u[i], u[i + 1]), r = along(u[i], u[i + 1], .06f, 12);
-        for (float e : {-1.f, 1.f}) sweep(c, {{V + (e > 0 ? .16f : 0) * w, foot - .4f, 0}, {V + (e > 0 ? .16f : 0) * w, UP + 1.15f, 0}}, {V + e * w * 9, 1, 0}, false, brick);
-        bar(c, V + w * .08f, 0, UP + 1.15f, UP + 1.22f, .10f, iron);
-        bar(c, V + w * .08f, 0, UP + air0, UP + air0 + .10f, .07f, iron, true);
-        wall(r, {V, 0}, w, .2f, foot - .5f, UP + air0, SF_BRICK);
-        if (fine) {
+        for (float e : {-1.f, 1.f}) laid(m, whole && e < 0 ? laid_ : vec2{1, 1}, [&] { sweep(c, {{V + (e > 0 ? .16f : 0) * w, foot - .4f, 0}, {V + (e > 0 ? .16f : 0) * w, UP + (whole ? 3.58f : 1.15f), 0}}, {V + e * w * 9, 1, 0}, false, whole && e < 0 ? kit.wall : brick); });
+        if (!whole) bar(c, V + w * .08f, 0, UP + 1.15f, UP + 1.22f, .10f, iron), bar(c, V + w * .08f, 0, UP + air0, UP + air0 + .10f, .07f, iron, true);
+        wall(r, {V, 0}, w, s.air == 9 ? .75f : .2f, foot - .5f, UP + air0, SF_BRICK);
+        if (fine && !whole) {
           MB g(&k.glass);
           std::swap(m.out, g.out);
           for (float e : {-1.f, 1.f}) sweep(c, {{V + w * .08f, UP + 1.2f, 0}, {V + w * .08f, UP + air0, 0}}, {V + e * w * 9, 1, 0}, false, pane);
           std::swap(m.out, g.out);
         }
       }
-      if (s.air == 9)  // sunk into the ground: a bank of stone up to the street
-        for (size_t i = 0; i + 1 < rough.size(); i++) {
-          const vec3 a = at(rough[i], V + w * .25f, 0), b = at(rough[i + 1], V + w * .25f, 0);
-          const float y0 = std::max(terrainY(a.x, a.z), a.y), y1 = std::max(terrainY(b.x, b.z), b.y);
-          if (y0 - a.y > UP + .5f || y1 - b.y > UP + .5f) Dig::face(m, a, b, {b.x, y1 + .9f, b.z}, {a.x, y0 + .9f, a.z}, rough[i].r * -w, S(0x9a917f, M_STONE, .88f, 0, .7f));
+      if (s.air == 9) {  // sunk into the ground: a bank of stone up to the street, and through it the passages behind the doors
+        const Finish stone = S(0x9a917f, M_STONE, .88f, 0, .7f);
+        for (size_t j = 0; j + 1 < u.size(); j++) {
+          const Cuts c = along(u[j], u[j + 1], .06f);
+          for (size_t i = 0; i + 1 < c.size(); i++) {
+            const float from = j & 1 ? UP + HallDoor::H : 0;
+            const vec3 a = at(c[i], V + w * .25f, 0), b = at(c[i + 1], V + w * .25f, 0);
+            const float y0 = std::max(terrainY(a.x, a.z), a.y), y1 = std::max(terrainY(b.x, b.z), b.y);
+            if (y0 - a.y > UP + .5f || y1 - b.y > UP + .5f) Dig::face(m, a + vec3{0, from, 0}, b + vec3{0, from, 0}, {b.x, y1 + .9f, b.z}, {a.x, y0 + .9f, a.z}, c[i].r * -w, stone);
+          }
         }
+        for (auto &d : doors) {
+          if (d.kind != (w > 0 ? HallDoor::RIGHT : HallDoor::LEFT)) continue;
+          const Cuts c = along(d.u0, d.u1), r = along(d.u0, d.u1, .06f);
+          const float O = d.v0, O_ = O + w * .04f;  // where the way begins: its face is flat, the wall is round
+          laid(m, kit.slab, [&] { sheet(c, {V - w * .05f, UP - .004f, 0}, {O_, UP - .004f, 0}, true, kit.floor); });
+          sheet(c, {whole ? V : V + w * .16f, UP + HallDoor::H, 0}, {O_, UP + HallDoor::H, 0}, false, kit.trim);
+          if (whole) laid(m, laid_, [&] { sweep(c, {{V, UP + HallDoor::H, 0}, {V, UP + 3.58f, 0}}, {V - w * 9, 1, 0}, false, kit.wall); });
+          if (fine) w > 0 ? floor(r, {V, 0}, {O, 0}, UP, THICK, SF_CONCRETE) : floor(r, {O, 0}, {V, 0}, UP, THICK, SF_CONCRETE);
+          for (float e : {-1.f, 1.f}) {
+            const WayCut x = cut(part(e > 0 ? d.u1 : d.u0));
+            Dig::face(m, at(x, V, UP - .02f), at(x, O_, UP - .02f), at(x, O_, UP + HallDoor::H), at(x, V, UP + HallDoor::H), x.ahead() * -e, kit.trim);
+          }
+        }
+      }
       if (!platform(w)) continue;
       const float r0 = w * (E + .35f), y0 = 3.55f, y1 = 4.05f;  // the roof falls towards the back
       for (bool up : {true, false}) sweep(all, {{r0, UP + y1, 0}, {V + w * .5f, UP + y0, 0}}, {r0, up ? 99.f : -99.f, 0}, false, up ? roof : wood);
@@ -798,7 +807,7 @@ void WayKit::hall() {
           continue;
         }
         const float O = d->v0, y1 = HallDoor::H, O_ = O + w * .04f;  // the outer side of the wall, where the way begins. In a bend that side is round and the face of the way is flat: a little is seen to go on behind it
-        sheet(c, {V - w * .05f, UP - .004f, 0}, {O_, UP - .004f, 0}, true, kit.floor);  // where the hall bends, the floor of the way reaches a little into it
+        laid(m, kit.slab, [&] { sheet(c, {V - w * .05f, UP - .004f, 0}, {O_, UP - .004f, 0}, true, kit.floor); });  // where the hall bends, the floor of the way reaches a little into it
         sheet(c, {wallV(w, y1), UP + y1, 0}, {O_, UP + y1, 0}, false, kit.trim);
         if (fine) w > 0 ? floor(r, {V, 0}, {O, 0}, UP, THICK, SF_CONCRETE) : floor(r, {O, 0}, {V, 0}, UP, THICK, SF_CONCRETE);
         wall(r, {wallV(w, y1), 0}, w, std::max(.05f, fabsf(O - wallV(w, y1))), UP + y1, UP + CROWN, SF_BRICK);

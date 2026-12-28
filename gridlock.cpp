@@ -38796,6 +38796,8 @@ struct MetroNow {
   struct Gate {
     vec3 o;
     float yaw, w, half, open;
+    int stn = -1;  // in Paris: whose barrier it is, see gateRow, and where on the ring its trains stand
+    float s = 0;
   };  // the doors of one platform, as far as its trains reach. w: 1 on the right of the station's frame
   double clock = 0;
   std::vector<Car> car;
@@ -38833,6 +38835,11 @@ struct MetroNow {
         const MetroStation &s = gMetro.stn[q.station];
         if (len(vec3{s.x, s.y, s.z} - p) > R + s.half) continue;
         const float t = -l.wait(j, now), w = q.way * q.side;
+        if (!NEW_YORK) {
+          const float side = q.v < 0 ? -1.f : 1.f;
+          if (gateRow(q.station, (int)side)) o.push_back({{s.x, s.y, s.z}, s.yaw, side, s.half, t >= 0 ? MetroLine::doors(t) : 0, q.station, q.s});
+          continue;
+        }
         const vec2 m = MetroMap::place(s, 0, l.plat(q, 0) - w * Dug::EDGE);  // the middle of the station, or of what would be one with these tracks at its edge
         o.push_back({{m.x, s.y, m.y}, s.yaw, w, std::min(s.half, l.length() * .5f), t >= 0 ? MetroLine::doors(t) : 0});
       }
@@ -39045,6 +39052,24 @@ struct MetroNow {
       }
     for (auto &g : gate) {
       if (ride >= 0 && dot(speed, speed) > .3f) break;  // he goes past them in a train
+      if (g.stn >= 0) {
+        const MetroStation &s = gMetro.stn[g.stn];
+        if (fabsf(p.y - s.y - 1.8f) > 2.4f || g.open > .98f) continue;
+        const float along = MetroMap::local(s, p.x, p.z).x;
+        for (auto &q : gateRow(g.stn, (int)g.w)->door) {
+          if (fabsf(along - q.u) > GateRow::HALF + r) continue;
+          const float cs = cosf(q.yaw), sn = sinf(q.yaw), dx = p.x - q.p.x, dz = p.z - q.p.z, H = GateRow::HALF;
+          float u = dx * cs + dz * sn, v = dz * cs - dx * sn;
+          const float u0 = u, v0 = v;
+          if (v > .11f + r || v < 0) continue;  // whoever comes from the track can push the leaves open: down there nobody is to be locked out
+          hit |= pushBox(u, v, r, -H, -H * g.open, -.11f, .11f);
+          hit |= pushBox(u, v, r, H * g.open, H, -.11f, .11f);
+          const float a = u - u0, b = v - v0;
+          const vec3 w{a * cs - b * sn, 0, a * sn + b * cs};
+          p += w, n += w;
+        }
+        continue;
+      }
       const vec3 d = p - g.o;
       const float cs = cosf(g.yaw), sn = sinf(g.yaw);
       float u = d.x * cs + d.z * sn, v = d.z * cs - d.x * sn;
@@ -41670,7 +41695,7 @@ struct World {
     paintPlaces();
     if (gMetro.runs) {
       MetroSigns::paint();
-      if (!NEW_YORK) LookArt::paint();
+      if (!NEW_YORK) LookArt::paint(), GateArt::paint();
       std::vector<TrainSigns::Line> l;
       for (auto &q : gMetro.line) l.push_back({q.name, q.col, q.ink, {q.stop.empty() ? "" : gMetro.stn[q.stop[q.end(0)].station].print(), q.stop.empty() ? "" : gMetro.stn[q.stop[q.end(1)].station].print()}});
       TrainSigns::paint(gAtlas, l, MetroSigns::plan);
@@ -41888,8 +41913,9 @@ struct World {
           } else if (const float k = in ? 1.f : gEnv.lamps() ? smooth(15, 8, len(l.p - eye) - l.r) : smooth(5, 1.5f, way); lit && k > 0) R.light(l.p, l.c * k, l.r, l.d, l.cone);
       if (t->kind == TK_RAIL && t->b == 22) continue;
       if (t->kind == TK_METRO || (t->room >= 0 && lit)) {  // by day a single lamp makes the whole street cost more, so they wait until he goes down
+        const bool open = t->kind == TK_RAIL && t->a >= 0 && !gMetro.part[t->a].kind && gMetro.stn[gMetro.part[t->a].a].air;  // platforms under the sky: there too
         for (auto &l : t->lights)
-          if (const float k = in || (hole && len(hole->p - eye) < 50) ? 1.f : gEnv.lamps() ? smooth(15, 8, len(l.p - eye) - l.r) : smooth(5, 1.5f, way); k > 0 && len(l.p - eye) < l.r + 90) R.light(l.p, l.c * k, l.r, l.d, l.cone);
+          if (const float k = open && !gEnv.lamps() ? 0.f : in || (hole && len(hole->p - eye) < 50) ? 1.f : gEnv.lamps() ? smooth(15, 8, len(l.p - eye) - l.r) : smooth(5, 1.5f, way); k > 0 && len(l.p - eye) < l.r + 90) R.light(l.p, l.c * k, l.r, l.d, l.cone);
         continue;
       }
       if (gEnv.lamps())
@@ -77815,6 +77841,7 @@ struct MetroArt {
     return *t;
   }
   GpuMesh gate[2], gatePane[2];
+  GpuMesh wing[GATE_LOOKS * 2], wingPane[GATE_LOOKS * 2];  // the leaves of the platform doors of Paris, by row of GATE_LOOK
   std::vector<std::pair<vec2, GpuMesh>> steps;  // the steps of an escalator, per length and rise
   std::vector<int> stepsOf;                      // per escalator
   void init() {
@@ -77847,6 +77874,7 @@ struct MetroArt {
       }, nullptr);
     }
     for (int i = 0; i < 2; i++) make(gate[i], [&](MB &m, MB &g) { gateLeaf(m, g, i ? 1.f : -1.f); }, &gatePane[i]);
+    for (int i = 0; i < GATE_LOOKS * 2 && !NEW_YORK; i++) make(wing[i], [&](MB &m, MB &g) { gateWing(m, g, GATE_LOOK[i / 2], i & 1 ? 1.f : -1.f); }, &wingPane[i]);
   }
   void draw(MB &b, const Snap &s, const View &v) {
     if (!gMetro.runs) return;
@@ -77996,6 +78024,17 @@ struct MetroArt {
       }
     }
     for (auto &g : gates) {
+      if (g.stn >= 0) {
+        const int look = gateLook(g.stn) * 2;
+        if (in && !gSight.sees(gMetro.stn[g.stn].line, g.s, g.s, -1, -1)) continue;
+        for (auto &q : gateRow(g.stn, (int)g.w)->door)
+          for (int e = 0; e < 2; e++) {
+            const mat4 L = mAt(q.p, q.yaw) * mTrans({(e ? 1 : -1) * .95f * g.open, 0, 0});
+            put(wing[look + e], L);
+            put(wingPane[look + e], L);
+          }
+        continue;
+      }
       const mat4 X = mAt(g.o, g.yaw) * (g.w > 0 ? mat4() : half) * mTrans({0, 0, SILL_V});
       const int n = (int)(g.half * 2 / 5 + .5f);
       for (int i = 0; i < n; i++) {
