@@ -1335,12 +1335,16 @@ struct CarKit {
   void bare(CarModel &o, Mesh *all) const {
     if (!c.steel) return;
     const Finish st = S(0xb4b7b9, M_METAL, .44f, 0, .93f);
+    const vec2 nose = c.bonnet.front(), cowl = c.bonnet.back();
     auto comb = [&](Mesh &m) {
       for (auto &v : m.v)
         if (v.m[0] == M_CARPAINT) {
           v.m[0] = M_METAL, v.m[1] = MB::b8(st.rough), v.m[3] = MB::b8(st.param);
           v.c[0] = (uint8_t)(v.c[0] * st.col.x), v.c[1] = (uint8_t)(v.c[1] * st.col.y), v.c[2] = (uint8_t)(v.c[2] * st.col.z);
-          v.uv = {v.uv.x * .35f, (v.p.y + fabsf(v.p.z) * .7f) * 34};
+          // Height and width count against each other, as the skin falls outwards: added up they would stand still on the shoulder of a wing, and the lines would fan out
+          // there. What the bonnet falls towards the nose is taken off, or they would run across it.
+          const float fall = (cowl.y - nose.y) * clampf((v.p.x - cowl.x) / (nose.x - cowl.x), 0.f, 1.f) * smooth(.35f, .85f, v.n.y);
+          v.uv = {v.uv.x * .35f, (v.p.y + fall - fabsf(v.p.z) * .7f) * 34};
         }
     };
     if (all) return comb(*all);
