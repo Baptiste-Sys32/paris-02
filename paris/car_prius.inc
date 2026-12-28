@@ -161,7 +161,7 @@ static CarShape priusShape() {
   post(4504, 1078, 0, 3540, 1322, 0, .05f, false);
   c.side0 = 2, c.side1 = 8;
   c.bend = {{0, 0}, {.25f, .033f}, {.48f, .053f}, {.70f, .056f}, {.81f, .046f}, {.92f, .028f}, {1, 0}};
-  c.crest = q.line({{2050, 1338}, {2250, 1365}, {2480, 1387}, {2700, 1400}, {2950, 1406}, {3200, 1398}, {3380, 1364}, {3540, 1322}});
+  c.crest = q.line({{2050, 1338}, {2250, 1370}, {2480, 1399}, {2700, 1416}, {2950, 1423}, {3200, 1412}, {3380, 1371}, {3540, 1322}});
   c.round = 4.5f;
   c.bonnet = q.line({{64, 737}, {130, 762}, {220, 795}, {350, 840}, {500, 883}, {700, 921}, {900, 946}, {1070, 958}});
   c.corner = q.x(500);
@@ -246,7 +246,7 @@ static CarShape priusShape() {
   cut(C::LAYER, C::FRONT, q.front({{-50, 366, 0}, {446, 362, 10}, {515, 345, 10}, {535, 305, 10}, {466, 250, 10}, {-50, 257, 0}}), -.040f, black, 0, TUB);
   c.grille.push_back({C::FRONT, q.front({{-50, 366, 0}, {446, 362, 0}, {515, 345, 0}, {535, 305, 0}, {466, 250, 0}, {-50, 257, 0}}), C::Grille::SLATS, .024f, .0034f, -.010f, S(0x232527, M_PLAIN, .35f)});
   // ---- the tail ----
-  cut(C::LAYER, C::CORNER_B, q.corner({{4504, 1090, -60, 0}, {4450, 1072, 518, 0}, {4489, 1038, 526, 0}, {4413, 999, 655, 10}, {4396, 955, 684, -1}, {4371, 916, 706, -1}, {4360, 838, 730, -1}, {4336, 704, 784, 0}, {4352, 742, 742, 0}, {4376, 800, 702, -1}, {4396, 850, 676, -1}, {4424, 871, 630, 0}, {4478, 870, 540, 0}, {4502, 872, -60, 0}}), 0, gloss, 0, TUB | UPPER);  // the black panel across it that ends in a claw at each corner
+  cut(C::LAYER, C::CORNER_B, q.corner({{4504, 1090, -60, 0}, {4418, 1092, 526, 0}, {4430, 1040, 536, 0}, {4413, 999, 655, 10}, {4396, 955, 684, -1}, {4371, 916, 706, -1}, {4360, 838, 730, -1}, {4336, 704, 784, 0}, {4352, 742, 742, 0}, {4376, 800, 702, -1}, {4396, 850, 676, -1}, {4424, 871, 630, 0}, {4478, 870, 540, 0}, {4502, 872, -60, 0}}), 0, gloss, 0, TUB | UPPER);  // the black panel across it that ends in a claw at each corner
   plain(C::CORNER_B, q.corner({{4504, 1090, -60, 0}, {4448, 1072, 530, 0}, {4413, 999, 655, 0}, {4371, 916, 706, 0}, {4336, 704, 784, 0}, {4410, 862, 660, 0}, {4502, 872, -60, 0}}), gloss, TUB | UPPER);
   cut(C::LAYER, C::BACK, q.front({{-50, 965, 0}, {654, 961, 0}, {679, 924, 0}, {528, 932, 0}, {432, 932, 0}, {358, 947, 0}, {-50, 948, 0}}), .0005f, S(0xb8161c, M_PLAIN, .10f), 1, TUB);
   cut(C::LAYER, C::BACK, q.front({{-50, 1064, 0}, {165, 1062, 0}, {172, 1050, 0}, {-50, 1052, 0}}), 0, S(0x6a1014, M_PLAIN, .12f), 0, TUB);
@@ -275,8 +275,8 @@ static CarShape priusShape() {
   c.wiper = {{C::FRONT, {-.60f, .966f}, {-.58f, .982f}, {.02f, .984f}}, {C::FRONT, {.06f, .966f}, {.08f, .982f}, {.56f, .984f}}};
   c.stud = {{{q.x(3440), .018f, 0}, {.085f, .030f, .012f}, gloss, C::SEAM}};
   {
-    C::Rim w;  // five broad arms, each a black web between two bright edges that run out to the rim side by side, and three thin black fins in every gap
-    w.rim = .755f, w.n = 10, w.nuts = 5, w.in = .055f, w.out = .075f, w.f = S(0xaab0b4, M_METAL, .20f, 0, .9f), w.cap = S(0x17181a, M_PLAIN, .3f);
+    C::Rim w;  // the European wheel: five bright arms that grow wider to the rim, beside each a bent one, all on black
+    w.rim = .755f, w.n = 10, w.nuts = 5, w.in = .045f, w.out = .070f, w.f = S(0xaab0b4, M_METAL, .20f, 0, .9f), w.cap = S(0x17181a, M_PLAIN, .3f);
     w.face = [w](Mesh &o, float rr, float h) {
       Pen k(&o);
       k.hy = 0;
@@ -292,14 +292,17 @@ static CarShape priusShape() {
           k.grid({0, 1}, {-1, 1}, [&](float u, float v) { return lerp(p0, p1, u) + t * (v * rr * lerp(w0, w1, u)) + vec3{0, 0, h * lerp(z0, z1, u) + up}; });
       };
       for (int i = 0; i < 5; i++) {
-        const float mid = TAU * i / 5 + PI / 2;
-        strip(mid, .16f, mid, .98f, .085f, .145f, .77f, .87f, .40f, side, 0);
-        for (float s : {-1.f, 1.f}) strip(mid + s * .30f, .24f, mid + s * .185f, .975f, .020f, .034f, .79f, .90f, 0, w.f, .001f);
-        for (int j = -1; j < 2; j++) {  // the fins of the gap that follows
-          const float a = mid + TAU / 10 + j * .125f;
-          strip(a - j * .05f, .28f, a, .97f, .012f, .030f, .66f, .80f, .30f, side, 0);
-          if (j) strip(a - j * .05f, .40f, a - j * .018f, .965f, .004f, .007f, .70f, .81f, 0, w.f, .0012f);
-        }
+        const float mid = TAU * i / 5 + PI / 2, g = .50f, e = .585f;  // the arm; the bend and the end of the one beside it, which grows out of its foot
+        strip(mid, .14f, mid, .66f, .075f, .060f, .77f, .82f, .40f, side, 0);
+        strip(mid, .62f, mid, .98f, .058f, .105f, .81f, .87f, .40f, side, 0);
+        strip(mid + .10f, .30f, mid + g, .79f, .070f, .050f, .74f, .83f, .40f, side, 0);
+        strip(mid + g, .77f, mid + e, .98f, .050f, .060f, .82f, .87f, .40f, side, 0);
+        strip(mid, .15f, mid, .62f, .016f, .034f, .79f, .84f, 0, w.f, .001f);
+        strip(mid, .62f, mid, .975f, .034f, .082f, .84f, .90f, 0, w.f, .001f);
+        strip(mid + .16f, .44f, mid + g, .79f, .018f, .024f, .79f, .85f, 0, w.f, .001f);
+        strip(mid + g, .78f, mid + e, .975f, .024f, .040f, .85f, .90f, 0, w.f, .001f);
+        for (int j = 0; j < 3; j++)  // both run on along the rim, thinner and thinner
+          for (float s : {mid - .05f, mid + e - .03f}) strip(s - j * .12f, .952f, s - (j + 1) * .12f, .952f, .024f - j * .007f, .017f - j * .007f, .90f, .90f, 0, w.f, .001f);
       }
       for (int i = 0; i < 5; i++) {
         const float a = TAU * i / 5 - PI / 2;
