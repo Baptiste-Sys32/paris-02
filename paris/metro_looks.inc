@@ -515,7 +515,8 @@ static const HallSet &hallSet(int stn) {
       auto sit = [&](float u, float v, float to) {  // the places of one row
         if (strchr("hq-", k->seat)) return;
         for (int j = 0; j < k->row; j++)
-          for (int z = 0; z < (k->seat == 'w' ? 3 : 1); z++) q.seat.push_back({u + (j - (k->row - 1) * .5f) * pitch + hallPair(*k, j) + (k->seat == 'w' ? (z - 1) * .6f : 0), v, y, to});
+          for (int z = 0; z < (k->seat == 'w' ? 3 : 1); z++)
+            if (const float x = u + (j - (k->row - 1) * .5f) * pitch + hallPair(*k, j) + (k->seat == 'w' ? (z - 1) * .6f : 0); fabsf(x) < s.half) q.seat.push_back({x, v, y, to});  // a wide row beside the end wall would run on into the way out
       };
       if (isle || h.twin) {
         for (float u : h.eave > 0 ? std::vector<float>{-40, -25, -8.4f, 8.4f, 25, 40} : h.twin ? std::vector<float>{-24.5f, -8.2f, 10} : std::vector<float>{-23, -8, 8, 23}) {
@@ -1314,7 +1315,7 @@ struct HallDress {
     Kit::strut(d.m, {x, .41f, v + to * .26f}, {x, .30f, v}, .05f, .05f);
   }
   // A row of them along the wall of side g, its middle at x.
-  void seats(Dig &d, float x, float g) const {
+  void seats(Dig &d, float x, float g, float at = 0) const {  // at: where along the hall x is counted from
     const float pitch = hallPitch(k), L = (k.row - 1) * pitch + 2 * hallPair(k, k.row - 1), to = -g;
     auto X = [&](int i) { return x + i * pitch - (k.row - 1) * pitch * .5f + hallPair(k, i); };
     if (k.seat == 'b') return long_(d, x, V(g, .5f) - g * .10f, to);
@@ -1332,7 +1333,8 @@ struct HallDress {
       for (float e : {-L * .36f, L * .36f}) Kit::strut(d.m, {x + e, .35f, V_ - g * .36f}, {x + e, .20f, V_ + g * .02f}, .06f, .06f);
     } else if (k.seat == 'm') {
       const float v = k.on == 't' ? V(g, .5f) - g * (h.flat ? .15f : .06f) : V_ - g * .07f;  // where the wall is upright the backs would go into it
-      for (int i = 0; i < k.row; i++) shell(d.m, X(i), k.on == 't' ? .43f : .44f, v, to, i);
+      for (int i = 0; i < k.row; i++)
+        if (fabsf(at + X(i)) < half) shell(d.m, X(i), k.on == 't' ? .43f : .44f, v, to, i);
       d.m.st = k.on == 'b' ? S(k.base, M_PLAIN, .4f) : steel;
       if (k.on != 't') {
         if (k.on != 'w' || k.vault != 'L') d.m.box({x, .34f, v - g * .20f}, {L * .5f + .22f, .045f, .045f}, 1 | 2);
@@ -1864,7 +1866,7 @@ void HallDress::wallThings(float g) {
       case 'p': case 's': case 'd': case 'D': {
         const bool two = q.what == 'd' || q.what == 'D';
         for (int i = 0; i < (two ? 2 : 1); i++) poster(q.u, two ? (i - .5f) * (one - .02f) : 0, g, Posters::wideAt(stn, ad++), small ? 2.95f : 4, small ? 2.21f : 3, foot, k.frame, liner ? .02f : net ? .015f : .03f);
-        if (q.what == 's' || q.what == 'D') seats(d, 0, g);
+        if (q.what == 's' || q.what == 'D') seats(d, 0, g, q.u);
         break;
       }
       case 'A': case 'N': case 'S': case 'C': case 'M': case 'W': case 'e': case 'c': case 'P': case 'K': case 'Q': case 'm': case 'V': case 'I': case 'O': case 'R': case 'Y': case 'y': case 'h': work(d, q.u, q.what, g, out, nth[(int)q.what]++ + e * 4 + (q.what == 'S' ? 0 : stn)); break;
