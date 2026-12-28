@@ -94568,7 +94568,7 @@ struct SaveData {
     v.set("races", races, RACE_N);
     v.set("spots", spots, SPOT_N);
     v.num("lap", lap, 0, 3600);
-    v.set("wanted", list, VK_N);
+    v.set("wanted", list, std::min((int)VK_N, 64));  // the bits of one number; what he may be asked for all came before the cars of the kit
     v.num("hour", hour, 0, 23.999);
     v.num("score", score, 0, 1e12);
     v.num("combo", combo, 0, 1e12);
@@ -94677,7 +94677,7 @@ struct SaveIn {
     if (!mine(k)) return;
     v.clear();
     for (double a, b; v.size() < 32 && next(a) && next(b);)
-      if (a >= 0 && a < VK_N && b >= 0 && b <= 0xffffff && loadKind((int)a) >= 0) v.push_back({loadKind((int)a), (unsigned)b});
+      if (a >= 0 && a < 256 && b >= 0 && b <= 0xffffff && loadKind((int)a) >= 0) v.push_back({loadKind((int)a), (unsigned)b});
   }
   void names(const char *k, std::vector<std::string> &v) {
     if (!mine(k)) return;
@@ -96025,7 +96025,7 @@ void Saves::anew() {
 }
 std::array<long, 10> Saves::marks() const {
   long w = 0;
-  for (int k : missions.wanted) w |= 1L << k;
+  for (int k : missions.wanted) w |= 1L << saveKind(k);
   return {(long)missions.done,
           missions.bought,
           (long)missions.owns.size(),
