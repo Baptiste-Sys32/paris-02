@@ -126,8 +126,8 @@ static CarShape megane1Shape() {
   c.cut.push_back({C::LAMP, C::CORNER_B, q.corner({{3998, 768, 466, 0}, {3990, 860, 486, -1}, {3978, 925, 518, -1}, {3958, 951, 560, -1}, {3900, 968, 630, -1}, {3842, 976, 700, -1}, {3815, 958, 734, -1}, {3805, 900, 750, -1}, {3806, 838, 752, -1}, {3824, 780, 736, -1}, {3850, 755, 695, -1}, {3900, 748, 632, -1}, {3950, 756, 560, -1}}), .045f, red, S(0xe04444, M_METAL, .30f, 0, .35f), S(0x9a1018, M_PLAIN, .12f), 2, 0, TUB});
   c.cut.push_back({C::LAMP, C::CORNER_B, q.corner({{3984, 882, 498, 4}, {3976, 922, 522, -1}, {3950, 940, 558, -1}, {3895, 952, 632, -1}, {3851, 957, 690, 10}, {3845, 925, 712, -1}, {3850, 886, 718, 6}, {3920, 881, 640, 0}}), .040f, clear, S(0xc9ced2, M_METAL, .25f, 0, .8f), S(0xb0b6ba, M_METAL, .12f, 0, .4f), 1, 0, TUB});
   c.grille.push_back({C::CORNER_B, q.corner({{3935, 884, 624, 0}, {3935, 942, 578, 0}, {3895, 949, 632, 0}, {3854, 954, 690, 0}, {3850, 925, 710, 0}, {3854, 888, 714, 0}}), C::Grille::POSTS, .0065f, .0010f, -.005f, S(0x9aa0a4, M_PLAIN, .3f)});
-  c.bulb.push_back({{q.x(3890), .815f, .680f}, {.046f, .046f}, .038f, 2});
-  c.bulb.push_back({{q.x(3965), .815f, .560f}, {.042f, .042f}, .038f, 2});
+  c.bulb.push_back({{q.x(3890), .815f, .680f}, {.046f, .046f}, .038f, 3});
+  c.bulb.push_back({{q.x(3965), .815f, .560f}, {.042f, .042f}, .038f, 3});
   c.tailAt = {q.x(3930), .82f, .62f};
   // the hollow of the plate with its bowed upper edge, the button in it
   c.cut.push_back({C::LAYER, C::BACK, q.front({{-50, 950, 0}, {0, 950, -1}, {200, 945, -1}, {340, 930, -1}, {380, 912, 14}, {366, 742, 20}, {-50, 740, 0}}), -.007f, paint, {}, {}, 1, 0, TUB});
@@ -162,11 +162,11 @@ static CarShape megane1Shape() {
   c.wiper = {{C::FRONT, {.40f, .940f}, {.02f, .962f}, {-.58f, .975f}}, {C::FRONT, {-.12f, .940f}, {.60f, .962f}, {.06f, .968f}}, {C::BACK, {-.285f, 1.030f}, {-.440f, 1.120f}, {-.395f, 1.275f}}};
   c.stud = {{{q.x(860), .004f, .20f}, {.012f, .006f, .009f}, S(0x101112, M_PLAIN, .5f), C::BONNET}};
   C::Rim cap;  // the silver cap: a wide plain dish, round holes close to the rim
-  cap.kind = C::Rim::HOLES, cap.n = 10, cap.in = .098f, cap.out = .118f, cap.at = .800f, cap.egg = .25f, cap.dome = .10f, cap.rim = .640f, cap.f = S(0xaeb3b7, M_METAL, .36f, 0, .55f), cap.cap = S(0xa0a5aa, M_METAL, .3f, 0, .5f), cap.capR = .17f, cap.nuts = 0;
+  cap.kind = C::Rim::HOLES, cap.n = 10, cap.in = .115f, cap.out = .135f, cap.at = .800f, cap.egg = .25f, cap.dome = .10f, cap.rim = .640f, cap.f = S(0xaeb3b7, M_METAL, .36f, 0, .55f), cap.cap = S(0xa0a5aa, M_METAL, .3f, 0, .5f), cap.capR = .17f, cap.nuts = 0;
   C::Rim five;  // alloy: five broad flat spokes
   five.n = 5, five.in = .17f, five.out = .20f, five.rim = .655f, five.dome = -.02f;
   c.rims = {cap, cap, five};
-  c.exhaust = {q.x(3985), .245f, -.420f}, c.pipe = .018f;
+  c.exhaust = {q.x(3900), .288f, -.420f}, c.pipe = .018f;
   // ---- inside ----
   auto &i = c.cabin;
   i.helm = {.470f, .895f, -.36f}, i.helmR = .188f, i.helmTilt = .42f;
