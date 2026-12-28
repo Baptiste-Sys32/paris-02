@@ -237,7 +237,7 @@ inline void Chart::names() {
   }
   std::stable_sort(along.begin(), along.end(), [](const Along &a, const Along &b) { return a.cls != b.cls ? a.cls < b.cls : a.room > b.room; });
 }
-inline void Chart::streets(const Eye &eye) {
+inline void Chart::streets(const Eye &eye, float dt) {
   const float k = eye.k, W = ink.W, H = ink.H;
   static const struct { float x, z, rot; } SEINE[] = {{-3240, -760, -.75f}, {-1250, -1290, .06f}, {60, -720, .42f}, {2560, 1170, .62f}};
   for (auto &q : SEINE) {
@@ -250,31 +250,40 @@ inline void Chart::streets(const Eye &eye) {
   }
   const float fs = clampf(10.5f * sqrtf(k / .45f), 9.6f, 15);
   int left = 170;
+  drawn++;
+  bool first = true;  // the map has just been opened
+  for (auto &q : along) first &= q.last != drawn - 1;
   std::vector<std::pair<int, vec2>> put;
+  // Names that stood there in the last picture come first and need a little less room than new ones: while one zooms, they would blink otherwise.
+  for (int pass = 0; pass < 2; pass++)
   for (auto &q : along) {
     if (!left) break;
+    if (pass ? q.last >= drawn - 1 : q.last != drawn - 1) continue;
     if (q.room * k < fs * 3) continue;
     const vec2 at = eye.to(q.p);
     if (at.x < 0 || at.y < 0 || at.x > W || at.y > H) continue;
     const std::string &s = paris().name[q.name];
     if (q.w <= 0) q.w = ink.width(FN_DIN, 100, s, .02f) / 100;
-    const float w = q.w * fs, h = fs * .95f;
-    if (w > q.room * k * .96f) continue;
+    const float w = q.w * fs, h = fs * .95f, need = pass ? 1.5f : 1.15f;
+    if (w > q.room * k * (pass ? .94f : 1)) continue;
     bool twice = false;  // the same name close by, which happens when the whole city is in view
-    for (auto &o : put) twice |= o.first == q.name && len(o.second - at) < w + 200;
+    for (auto &o : put) twice |= o.first == q.name && len(o.second - at) < w + (pass ? 210 : 170);
     if (twice) continue;
     const vec2 d{cosf(q.rot), sinf(q.rot)};
     const int n = std::max(1, (int)ceilf(w / (h * 1.6f)));
     bool ok = true;
     for (int i = 0; i < n && ok; i++) {
       const vec2 c = at + d * (((i + .5f) / n - .5f) * w);
-      ok = room(c.x - h * .75f, c.y - h * .75f, h * 1.5f, h * 1.5f, false);
+      ok = room(c.x - h * need * .5f, c.y - h * need * .5f, h * need, h * need, false);
     }
     if (!ok) continue;
     for (int i = 0; i < n; i++) {
       const vec2 c = at + d * (((i + .5f) / n - .5f) * w);
       used.push_back({c.x - h * .75f, c.y - h * .75f, h * 1.5f, h * 1.5f});
     }
+    q.on = first ? 1 : sat((pass ? 0 : q.on) + dt / .18f);
+    q.last = drawn;
+    Ink::Dim come(ink, q.on);
     left--, put.push_back({q.name, at});
     const bool in = 2 * q.hw * k > fs * .8f;  // on the road itself where it is wide enough, outlined where it is not
     Ink::Fx f;

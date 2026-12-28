@@ -92637,10 +92637,13 @@ struct Chart {
     vec2 p;
     float rot, hw, room, w;  // room: metres of straight street there; w: width of the name at size 1, once it is known
     int name, cls;
+    int last = -9;  // the picture of the map it was seen in last
+    float on = 0;   // how far it has come up
   };
   std::vector<Along> along;
+  int drawn = 0;  // pictures of the map so far
   struct Eye;
-  void streets(const Eye &eye);
+  void streets(const Eye &eye, float dt);
   static int clampi(int v, int a, int b) { return std::max(a, std::min(b, v)); }
   void newYork() {
     auto C = [](unsigned h, float a = 1) { return Ink::C(h, a); };
@@ -93402,6 +93405,26 @@ struct Chart {
     Ink::Turn t(ink, q.x, q.y, rot);
     ink.text(f, sz, q.x, q.y, c, s, 0, fx);
   }
+  // A name of a place or station. Those of the last picture come first (pass 0) and need a little less room than new ones (pass 1): while one zooms, they would blink otherwise.
+  struct Held {
+    int last = -9;
+    float on = 0;
+  };
+  std::map<std::pair<std::string, int>, Held> held;
+  int pics = 0;  // pictures of the city map so far
+  void label(int pass, float dt, float sz, vec2 at, vec4 c, const char *s, float track, float pad) {
+    Held &h = held[{s, (int)at.x}];
+    if (h.last == pics || (h.last == pics - 1) != !pass) return;
+    const vec2 q = eye.to(at);
+    const float w = ink.width(FN_CAPS, sz, s, track) + pad * 2, t = sz * .9f + pad * 2, m = pass ? 0 : -3.f;
+    if (q.x + w < 0 || q.y + t < 0 || q.x - w > ink.W || q.y - t > ink.H) return;
+    if (!room(q.x - w * .5f - m, q.y - t * .5f - m, w + 2 * m, t + 2 * m, false)) return;
+    used.push_back({q.x - w * .5f, q.y - t * .5f, w, t});
+    h.on = sat((pass ? 0 : h.on) + dt / .18f);
+    h.last = pics;
+    Ink::Dim come(ink, h.on);
+    name(FN_CAPS, sz, at, c, s, 0, track, pad, true);
+  }
   // ---- the transport map ----
   // Lines, stops and changes only, drawn the way such maps are: no scale, and nothing but level, upright and slanting strokes.
   struct Stn {
@@ -93834,8 +93857,9 @@ struct Chart {
       vec2 q = eye.to({b.p.x, b.p.z});
       used.push_back({q.x - 11, q.y - 11, 22, 22});
     }
-    if (k > .42f && k < 1.15f)
-      for (auto &b : halts) name(FN_CAPS, 12, {b.p.x, b.p.z + 19 / k}, Ink::C(b.tag[0] == 'T' ? 0x8fe6d6 : b.tag[0] == 'C' ? 0xd9c4ff : b.tag[0] == 'P' ? 0x8fb8ff : 0xb9d0ff), b.name, 0, .01f, 2);
+    pics++;
+    for (int pass = 0; pass < 2 && k > .42f && (k < 1.15f || !NEW_YORK); pass++)
+      for (auto &b : halts) label(pass, dt, 12, {b.p.x, b.p.z + 19 / k}, Ink::C(b.tag[0] == 'T' ? 0x8fe6d6 : b.tag[0] == 'C' ? 0xd9c4ff : b.tag[0] == 'P' ? 0x8fb8ff : 0xb9d0ff), b.name, .01f, 2);
     for (auto &b : fixed) {
       if (b.tag) continue;
       vec2 q = eye.to({b.p.x, b.p.z});
@@ -93846,14 +93870,15 @@ struct Chart {
       used.push_back({q.x - 11, q.y - 11, 22, 22});
     }
     // names: places, then districts, then streets where there is room
-    for (int tier : {0, 2, 1})
-      for (auto &m : marks)
-        if (m.tier == tier && k > (tier == 0 ? 0 : tier == 1 ? .7f : .3f)) name(FN_CAPS, tier ? 11.5f : 13, m.p, Ink::C(tier == 1 ? 0xf0dcb4 : tier ? 0xffffff : 0xffe2a0), m.name, 0, .02f, 4);
+    for (int pass = 0; pass < 2; pass++)
+      for (int tier : {0, 2, 1})
+        for (auto &m : marks)
+          if (m.tier == tier && k > (tier == 0 ? 0 : tier == 1 ? .7f : .3f)) label(pass, dt, tier ? 11.5f : 13, m.p, Ink::C(tier == 1 ? 0xf0dcb4 : tier ? 0xffffff : 0xffe2a0), m.name, .02f, 4);
     struct D {
       const char *n;
       vec2 p;
     };
-    if (!NEW_YORK) streets(eye);
+    if (!NEW_YORK) streets(eye, dt);
     static const D ds[] = {
         {"HELL'S KITCHEN", {-60, -330}}, {"UNION HILL", {-2140, -120}}, {"THEATER DISTRICT", {440, -228}}, {"GARMENT DISTRICT", {330, 720}},    {"MIDTOWN", {790, 114}},
         {"MIDTOWN EAST", {1300, -420}},  {"TURTLE BAY", {1580, 114}},       {"PALISADE HEIGHTS", {-1600, -520}}, {"HUDSON PIERS", {-420, 560}},
