@@ -210,10 +210,58 @@ void HallDress::item9(Dig &d, float u, char what, float g, int &ad) const {
       d.hard({SHELF9 - X, .60f, v - g * .25f}, {SHELF9 + X, .79f, v}, SF_METAL, true);
       break;
     }
+    case 'H': case 'J': {  // a poster in a frame of steel that leans out over the platform, with two short tubes over it
+      const float X = 1.95f, y0 = .62f, y1 = 3.02f, V_ = V(g, 1), v0 = V_ - g * .06f, v1 = V_ - g * .42f, b = .055f, slope = (v1 - v0) / (y1 - y0);
+      const Finish f = S(k.rim, M_METAL, .30f, 0, .8f), dark = S(0x9b9ea0, M_PLAIN, .5f);
+      auto at = [&](float x, float y, float out) { return vec3{x, y, v0 + slope * (y - y0) - g * out}; };
+      d.face(at(-X - b, y0 - b, 0), at(X + b, y0 - b, 0), at(X + b, y1 + b, 0), at(-X - b, y1 + b, 0), {0, -.1f, -g}, f);
+      d.m.st = print(.20f), pane(d.m, at(g * X, y0, .014f), at(-g * X, y0, .014f), at(-g * X, y1, .014f), at(g * X, y1, .014f), {0, -.1f, -g}, Dig::inner(Posters::wideAt(stn, ad++)));
+      for (float e : {-X - b, X + b}) d.face(at(e, y0 - b, 0), at(e, y1 + b, 0), {e, y1 + b, V_}, {e, y0 - b, V_}, {e, 0, 0}, dark);
+      for (float e : {-1.f, 1.f}) {
+        const float x = e * .92f, y = y1 + .15f, z = v1 - g * .20f;
+        d.m.st = S(0xfffdf4, M_GLOW, .4f, .20f), d.m.box({x, y, z}, {.56f, .024f, .024f}, 1 | 2);
+        for (float o : {-.60f, .60f}) d.m.st = steel, Kit::strut(d.m, {x + o, y1 + .03f, v1}, {x + o, y + .02f, z}, .05f, .05f);
+      }
+      d.hard({-X, .60f, V_ - g * .22f}, {X, 3.0f, V_}, SF_METAL, true);
+      if (what == 'J') seats(d, 0, g);
+      break;
+    }
   }
 }
 
 
+// ---- under the deck of steel at La Muette: a net that sags from beam to beam, stones that carry the beams, short tubes across every other one ----
+void HallDress::netting() const {
+  const float a = -half + .27f, L = 2 * half - .54f, y0 = h.CROWN - .62f, X = 5.6f;
+  const int n = (int)roundf(L / 4.4f);  // as girders() has it
+  const Finish net = S(0x7d8083, M_FENCE, .8f), stone = S(0xb9b2a2, M_STONE, .85f, 0, .5f);
+  laid(w.m, {1, 1}, [&] {
+    for (int i = 0; i < n; i++) {
+      Dig d = here(a + L * (i + .5f) / n);
+      const float b = L / n * .5f, sag = .13f + .05f * (i % 3);
+      for (int j = 0; j < 4; j++) {
+        const float x0 = -b + b * .5f * j, x1 = x0 + b * .5f, f0 = 1 - (x0 / b) * (x0 / b), f1 = 1 - (x1 / b) * (x1 / b);
+        d.face({x0, y0 - sag * f0, -X}, {x1, y0 - sag * f1, -X}, {x1, y0 - sag * f1, X}, {x0, y0 - sag * f0, X}, {0, -1, 0}, net);
+      }
+    }
+  });
+  for (int i = 0; i <= n; i++) {
+    Dig d = here(a + L * i / n);
+    for (float g : {-1.f, 1.f}) {
+      const float v = V(g, 1);
+      d.block({-.24f, 3.46f, v - g * .30f}, {.24f, y0 + .02f, v}, stone, 8 | (g > 0 ? 32 : 16)), d.block({-.17f, 3.22f, v - g * .17f}, {.17f, 3.46f, v}, stone, 8 | (g > 0 ? 32 : 16));
+      if (i & 1 && i < n) d.m.st = S(0xfffdf4, M_GLOW, .4f, .20f), d.m.box({0, y0 - .07f, g * 1.75f}, {.026f, .026f, .60f}, 16 | 32), d.block({-.05f, y0 - .045f, g * 1.75f - .66f}, {.05f, y0, g * 1.75f + .66f}, S(0x77797b, M_PLAIN, .5f), 8);
+    }
+    if (i < n) {  // a bundle of cables lies on the net
+      Dig e = here(a + L * (i + .5f) / n);
+      const float b = L / n * .5f, sag = .13f + .05f * (i % 3);
+      for (int j = 0; j < 4; j++) {
+        const float x0 = -b + b * .5f * j, x1 = x0 + b * .5f, y1 = y0 - .014f - sag * (1 - (x0 / b) * (x0 / b)), y2 = y0 - .014f - sag * (1 - (x1 / b) * (x1 / b));
+        for (float v : {-3.1f, 2.7f}) e.face({x0, y1, v}, {x1, y2, v}, {x1, y2, v + .11f}, {x0, y1, v + .11f}, {0, -1, 0}, black);
+      }
+    }
+  }
+}
 
 
 
@@ -240,4 +288,5 @@ void HallDress::extras9() {
       Kit::strut(d.m, {0, 2.86f, V(g, 2.86f)}, {0, 3.30f, g * 5.55f}, .24f, .30f);
     }
   }
+  if (has('n') && h.flat) netting();
 }

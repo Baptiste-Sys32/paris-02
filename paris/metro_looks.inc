@@ -62,6 +62,7 @@ static constexpr unsigned SK_BLACK = 0x232325, SK_GREEN = 0x4a654b, SK_BLUEGREY 
 // Y handwriting in black as tall as the wall, y the same with seats before it, h a bust behind glass in a lit niche.
 // Z a box of white tiles with a steel door, E a long cabinet with a wave painted on its ends, x a frame with plain colour in it instead of a poster,
 // q seats under a poster, and beside them a shelf of steel to lean on,
+// H a poster in a steel frame that leans out over the platform, two short tubes over it, J the same with seats before it,
 // In the halls of M every letter has a bay of 5 m from door to door for itself, and a dot leaves one bare. There T is two tall posters in lit frames, U one of them and a post to call for help, G a wide one that glows, on a field of grey
 static const HallLook HALL_LOOK[] = {
     {"1", "Nation", 'B', 'f', 0, 0, 0, 0, 0x3a3a3c, '-', 'e', 1.95f, .56f, 1.97f, nullptr, 'c', 0, '-', 0xc5c6c2, 0, 'w', 0x9a9da0, 'o', 0x552537, {"n p l d n p l p v b n p l d n p l p n D p", "v n p l d n b p l p n d l p n p l n d l p"}, 0, TILE_WHITE, "dr"},
@@ -172,6 +173,7 @@ static const HallLook HALL_LOOK[] = {
     {"14", "Maison Blanche", 'M', 'v', 0, 0, 0, 0, 0, 'c', 'e', 3.17f, 0.52f, 2.04f, nullptr, 'm', 0xb4b8ba, 'a', 0xded9cc, 3, 'f', 0x9a9da0, 'q', 0x2b2c2f, {".TnNT.UANTnT.NTnATvNTnT.", ".nTNATnbNT.UTnANTnT.NTn."}, 0, TILE_WHITE, "r"},
     {"9", "Jasmin", 'B', 'b', 0, 0, 0x16246e, 0, 0x6e3a28, '-', 't', 2.68f, .66f, 1.95f, "JASMIN", 'l', 0xb98f35, 'm', 0xd22a1c, 4, 'b', 0x2f3133, 'r', 0xe8e8e2, {"s n p n s n Z n s n p n v s n s", "v n s n p n s n s n Z n p n s n s"}, 0, TILE_WHITE, "r"},
     {"9", "Ranelagh", 'B', 'b', 0, 0, 0x16246e, 0, 0x6e3a28, '-', 't', 2.68f, .66f, 1.95f, "RANELAGH", 'l', 0xb98f35, 'm', 0xd22a1c, 3, 'b', 0x2f3133, 'r', 0xe8e8e2, {"x n s n E n s n p n s n v n s", "x n s n s n Z n p n s n v n s n p"}, 0, TILE_WHITE, "ri"},
+    {"9", "La Muette", 'I', 'b', .1f, 0, 0x2c2d30, 0xa3a097, 0x1f5a3f, 'y', 'e', 1.59f, .31f, 2.11f, nullptr, 'm', 0xc9ccce, 'a', 0xa6d81a, 4, 'w', 0x9a9da0, 'p', 0x8f9294, {"J n J v n J n b J n H n J v n J n", "n J n H v n J n J n b J n J v n J"}, 0, TILE_WHITE, "rn"},
     {"9", "Rue de la Pompe", 'B', 'b', 0, 0, 0x16246e, 0, 0x6e3a28, '-', 't', 2.90f, .72f, 2.13f, "^RUE ~de la~ POMPE", 'l', 0xb98f35, 'm', 0xd22a1c, 4, 'b', 0x2f3133, 'r', 0xe8e8e2, {"s n s n Z n s n p n s n s n E n s n p n v s", "v n s n p n s n s n Z n s n s n p n s n s n"}, 0, TILE_WHITE, "r", 0, 0, "Avenue Georges Mandel"},
     {"9", "Trocadero", 'B', 'f', 0, 0, 0, 0, 0x93b52a, '-', 'e', 1.35f, .30f, 1.97f, nullptr, 'm', 0xe4e2d8, 'm', 0x3f9440, 6, 't', 0x93b52a, 'a', 0x55804f, {"n D n s b n D v n s n D n s n p n D n", "v n s n D n b n D n s n p n D v n s n D"}, 'u', TILE_WHITE, "reR", 0, 0, nullptr, 4, 0x93b52a},
     {"9", "Iena", 'B', 'b', 0, 0, 0x16246e, 0, 0x6e3a28, '-', 't', 2.70f, .70f, 1.95f, "I  \303\211  N  A", 'l', 0xb98f35, 'm', 0xd22a1c, 5, 'b', 0xb4b6b6, 'r', 0xe8e8e2, {"s n s n Z n s n s n s n Z n s n v s n s n p", "v n s n s n s n Z n s n s n s n Z n s n s"}, 0, TILE_WHITE, "r"},
@@ -327,6 +329,7 @@ static float hallLen(const HallLook &k, char c) {
     case 'Z': return 2.2f;
     case 'E': return 6.1f;
     case 'q': return one;
+    case 'H': case 'J': return 4.06f;
     case 'd': case 'D': return one * 2 - .05f;
     case 'b': return 1.9f;
     case 'L': return 3.6f;
@@ -1559,6 +1562,7 @@ struct HallDress {
   std::vector<vec2> between(float a, float b) const;
   void item9(Dig &d, float u, char what, float g, int &ad) const;
   void extras9();
+  void netting() const;
   void ornaments();
   void islands();
   void middle(bool fine);
@@ -1668,6 +1672,7 @@ void HallDress::wallThings(float g) {
       case 'X': deepCase(d, q.u, g, Posters::wideAt(stn, ad++)); break;
       case 'x': case 'Z': case 'E': item9(d, q.u, q.what, g, ad); break;
       case 'q': item9(d, q.u, q.what, g, ad); break;
+      case 'H': case 'J': item9(d, q.u, q.what, g, ad); break;
       case 'b': chest(d, 0, g, 1.80f, 2.30f, .55f, LookArt::box, white); break;
       case 'B': chest(d, 0, g, 5.20f, 2.42f, .50f, LookArt::long_, white); break;
       case 'L': chest(d, 0, g, 3.50f, 2.24f, .55f, LookArt::letters[ad & 1], S(0x4a4b50, M_PLAIN, .3f)); break;
