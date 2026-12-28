@@ -281,6 +281,7 @@ static const HallRib HALL_RIB[] = {
     {"11", "Chatelet", -13, 1.10f, .60f, 0},
     {"11", "Republique", 29, 1.50f, 0, 3.75f},
     {"11", "Jourdain", 26, 1.30f, 0, 3.80f},
+    {"10", "Maubert - Mutualite", -28.5f, 1.70f, .42f, 0},
     {"9", "Nation", -14, 4.6f, 0, 3.74f, true},
     {"9", "Nation", 9, 5.4f, 0, 3.70f, true},
     {"9", "Republique", -44, 1.6f, .55f, 0},

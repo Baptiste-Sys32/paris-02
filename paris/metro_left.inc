@@ -1,0 +1,173 @@
+// ============================================================================
+//  THE METRO OF PARIS: PLATFORM HALLS OF LINES 8 AND 10
+//     What their halls have that the others lack: names in glazed tiles of two
+//     kinds, frames of honey clay, benches in pieces, steel roofs with posters
+//     that lean out, walls with niches between two half halls, a vault with
+//     birds of mosaic. Included by metro_looks.inc after
+//     metro_nine.inc, whose clay frames, letters and sheets are used here.
+// ============================================================================
+// ---- the names ----
+bool LookArt::named(Paint &p, const HallLook &k, const char *say) {
+  if (strcmp(k.line, "8") && strcmp(k.line, "10")) return false;
+  const float w = p.w, h = p.h;
+  std::string a = k.text ? k.text : say, b;
+  bool half = false;
+  const bool under = a[0] == '<', apart = a[0] == '_', slim = a[0] == '^';
+  if (under || apart) a = a.substr(1);
+  if (const size_t i = a.find('|'); i != a.npos) b = a.substr(i + 1), a = a.substr(0, i);
+  if (!b.empty() && b[0] == '|') half = true, b = b.substr(1);
+  if (k.plate == 't') {  // white letters on navy tiles, each of them baked a little lighter or darker, in a moulding with a string of pearls
+    const float e = w * .075f / k.pw, W = w - 2 * e, H = h - 2 * e, c = W / 17, r = H / k.courses;
+    const bool square = k.courses < 6;
+    const vec3 navy = rgb(k.beam ? k.beam : 0x1a2870);
+    Rng rnd((int)(strlen(say) * 131 + say[1]));
+    p.all(0xe9e2cf), p.frame(0xb2a98f, 1, 2), p.frame(0xfaf5e6, e * .42f, e * .22f), p.frame(0x9d957d, e - 1, 2);
+    for (float x = e * .5f; x < w; x += e * .62f)
+      for (float y : {e * .74f, h - e * .74f}) p.disc(0xfffbf0, x, y, e * .17f);
+    for (float y = e; y < h - e * .5f; y += e * .62f)
+      for (float x : {e * .74f, w - e * .74f}) p.disc(0xfffbf0, x, y, e * .17f);
+    p.fill(0x0a1026, e, e, W, H);
+    for (int j = 0; j < k.courses; j++)
+      for (int i = 0; i < 17 + (square ? 0 : j & 1); i++) {  // the small ones lie in bond
+        const float x0 = std::max(e, e + (i - (square || !(j & 1) ? 0 : .5f)) * c), x1 = std::min(w - e, e + (i + (square || !(j & 1) ? 1 : .5f)) * c), y = e + j * r;
+        p.fill(Kit::hex(navy * rnd.r(.86f, 1.16f)), x0 + .7f, y + .7f, x1 - x0 - 1.4f, r - 1.4f);
+      }
+    if (square) CGContextSaveGState(p.g), p.frame(0xe9e2cf, e + r * .16f, 2.2f), CGContextRestoreGState(p.g);
+    const unsigned ink = 0xf0ead9;
+    const float x0 = e + c * (square ? .8f : .6f), x1 = w - x0;
+    const char *font = slim || (int)a.size() > 15 ? F_COND : F_HELV;
+    if (slim) a = a.substr(1);
+    if (apart) {  // wide letters with air between them
+      std::vector<std::string> l;
+      for (size_t i = 0; i < a.size(); i++)
+        if (i && (a[i] & 0xc0) == 0x80) l.back() += a[i];
+        else l.push_back(std::string(1, a[i]));
+      const float s = H * .92f;
+      float all = 0;
+      for (auto &q : l) all += printed(q.c_str(), font, s);
+      const float f = std::min(1.f, (x1 - x0) * .86f / all), gap = l.size() > 1 ? (x1 - x0 - all * f) / (l.size() - 1) : 0;
+      float x = x0;
+      for (auto &q : l) p.text(q.c_str(), font, s * f, x, h * .5f, ink, 1e9f, -1), x += printed(q.c_str(), font, s * f) + gap;
+    } else if (b.empty()) {
+      clayLetters(p, a, font, H * (slim ? .98f : .90f), x0, x1, h * .5f, ink);
+    } else {  // a small line and a large one
+      const std::string &big = under ? b : a, &small = under ? a : b;
+      clayLetters(p, big, big.size() > 12 ? F_COND : F_HELV, H * .56f, x0, x1, e + H * (under ? .32f : .70f), ink), clayLetters(p, small, F_HELV, H * .30f, x0, x1, e + H * (under ? .77f : .24f), ink);
+    }
+    if (!square)  // the joints go through the letters too
+      for (int j = 1; j < k.courses; j++) p.fill(0x0a1026, e, e + j * r - .6f, W, 1.2f, .45f);
+    else
+      for (int i = 1; i < 17; i++) p.fill(0x0a1026, e + i * c - .7f, e, 1.4f, H, .45f);
+    return true;
+  }
+  if (k.plate != 'e' || (b.empty() && !k.wing)) return false;
+  p.all(k.wing && k.vault == 'I' ? k.wing : 0x141f66);
+  if (b.empty()) return p.text(a.c_str(), F_HELV, h * .66f, w * .5f, h * .5f, 0xefece4, w * .92f), true;
+  p.text(a.c_str(), F_HELV, h * (half ? .50f : .42f), w * .5f, h * (half ? .67f : .73f), 0xefece4, w * .92f), p.text(b.c_str(), F_HELV, h * (half ? .27f : .42f), w * .5f, h * (half ? .22f : .27f), 0xefece4, w * .90f);
+  return true;
+}
+
+// ---- pictures ----
+void LookArt::left(const std::function<void(vec4 &, int, int, const std::function<void(Paint &)> &)> &add) {
+  add(oval, 200, 150, [](Paint &p) {  // what is told of the frames of 1913
+    p.disc(0x3c2350, 100, 75, 99, 74), p.disc(0x5d3a7a, 100, 75, 95, 70), p.fill(0xa8803a, 62, 86, 76, 34), p.fill(0xe8dcc0, 67, 91, 66, 24), p.disc(0xc9a050, 100, 122, 7);
+    p.text("THE GOLDEN FRAMES", F_HELV, 13, 100, 72, 0xf4ecd8, 160);
+    for (int i = 0; i < 4; i++) p.fill(0xd6c8e4, 44 + i * 5.f, 56 - i * 9.f, 112 - i * 10.f, 3.4f);
+  });
+  add(slatted, 168, 300, [](Paint &p) {  // two leaves with slats, their heads cut round
+    auto top = [](float x) { return 232 + 62 * sqrtf(std::max(0.f, 1 - (x - 84) * (x - 84) / (84.f * 84))); };
+    for (int x = 0; x < 168; x++) p.fill(0x8f918f, x, 0, 1.2f, top(x + .5f)), p.fill(0xf0efe9, x, 0, 1.2f, x > 4 && x < 163 ? top(x + .5f) - 5 : 0);
+    p.fill(0x1a1a1b, 0, 0, 168, 9), p.fill(0x8f918f, 83, 0, 2.4f, 290);
+    for (float x : {18.f, 98.f})
+      for (float y0 : {30.f, 128.f}) {
+        p.fill(0xbdbcb4, x, y0, 52, 78);
+        for (float y = y0 + 3; y < y0 + 74; y += 6) p.fill(0x6c6c66, x + 2, y, 48, 2.6f);
+      }
+    p.fill(0x3a3c3d, 74, 112, 5, 18), p.fill(0x3a3c3d, 90, 112, 5, 18);
+  });
+}
+
+// ---- things along the walls ----
+void HallDress::itemLeft(Dig &d, float u, char what, float g, float out, int &ad) const {
+  switch (what) {
+    case '6': {
+      slab(u, 0, g, k.pw, k.low, k.low + k.ph, out, name, .05f, LookArt::rim(k));
+      slab(u, 0, g, 1.30f, .84f, 1.82f, out, LookArt::oval, .04f, S(0x3c2350, M_PLAIN, .3f));
+      break;
+    }
+    case '3': {  // the niche: a low arch cut into the wall, tiled inside, and the two leaves at its back
+      const float X = .84f, y1 = 2.42f, v = V(g, 0) - g * .10f;
+      d.m.st = print(.02f);
+      pane(d.m, {g * X, 0, v}, {-g * X, 0, v}, {-g * X, y1, v}, {g * X, y1, v}, {0, 0, -g}, LookArt::slatted);
+      const HallSkin t = hallSkin(k.tile, k.wall);
+      laid(d.m, t.k, [&] {  // round it an arch that stands out a little, so that the doors lie in its shade
+        const float R = .16f, f = v - g * .06f;
+        auto P = [&](float a, float r) { return a < 0 ? vec2{-(X + r), 0} : a > 1 ? vec2{X + r, 0} : vec2{-(X + r) * cosf(PI * a), 1.87f + (y1 - 1.87f + r) * sinf(PI * a)}; };
+        static const float A[] = {-1, 0, .2f, .4f, .6f, .8f, 1, 2};
+        for (int i = 0; i < 7; i++) {
+          const vec2 a = P(A[i], 0), b = P(A[i + 1], 0), c = P(A[i + 1], R), e = P(A[i], R);
+          d.face({a.x, a.y, f}, {b.x, b.y, f}, {c.x, c.y, f}, {e.x, e.y, f}, {0, 0, -g}, t.f);
+          const vec2 n = norm(e - a);
+          d.face({e.x, e.y, f}, {c.x, c.y, f}, {c.x, c.y, V(g, c.y) + g * .02f}, {e.x, e.y, V(g, e.y) + g * .02f}, {n.x, n.y, 0}, t.f);
+          d.face({a.x, a.y, f}, {b.x, b.y, f}, {b.x, b.y, v}, {a.x, a.y, v}, {-n.x, -n.y, 0}, t.f);
+        }
+      });
+      d.hard({-X - .16f, 0, v - g * .06f}, {X + .16f, 2.5f, V(g, 1.4f) + g * .2f}, SF_BRICK);
+      break;
+    }
+  }
+}
+
+// A patch on the vault: its middle v across, measured along the hall and round the vault; `up` is which way it is read.
+void HallDress::spots() const {
+  Rng r(stn * 31 + 5);
+  const bool pale = !strcmp(k.name, "Javel - Andre Citroen");  // there a cloud of paler tiles; elsewhere the glaze is gone and one sees the clay
+  const HallSkin t = hallSkin('b', 0xfdfcf8);
+  const int n = pale ? 26 : 18;
+  for (int i = 0; i < n; i++) {
+    Dig d = here(lerp(-half + 2, half - 2, (i + r.r(.1f, .9f)) / n));
+    const float v = r.r(-1, 1) * (pale ? 2.6f : 1.1f), a = acosf(clampf((v - h.C) / h.W, -1, 1)), W_ = pale ? .15f * (1 + r.i(3)) : r.r(.35f, .95f), H_ = pale ? .075f * (2 + r.i(5)) : r.r(.18f, .5f), da = H_ / h.W, k_ = .022f + .003f * (i % 4);  // the vault is cut into flat faces, whose middles lie .018 inside its curve
+    auto P = [&](float x, float b) { return vec3{x, h.SP + (h.RISE - k_) * sinf(a + b * da), h.C + (h.W - k_) * cosf(a + b * da)}; };
+    if (pale) laid(d.m, t.k, [&] { d.face(P(-W_, -1), P(W_, -1), P(W_, 1), P(-W_, 1), {0, -1, 0}, t.f); });
+    else {  // seven corners round a middle
+      d.m.st = S(i & 1 ? 0xa79c88 : 0xb9b0a0, M_PLAIN, .9f);
+      const uint32_t c = d.m.vert(P(0, 0), {0, -1, 0}, {0, 0});
+      for (int j = 0; j < 7; j++) {
+        const float q = r.r(.65f, 1.1f);
+        d.m.vert(P(W_ * q * cosf(TAU * j / 7), q * sinf(TAU * j / 7)), {0, -1, 0}, {0, 0});
+      }
+      for (uint32_t j = 0; j < 7; j++) d.m.tri(c, c + 1 + j, c + 1 + (j + 1) % 7);
+    }
+  }
+}
+
+
+// What a hall has besides, by the letters of HallLook::has that only this file knows.
+void HallDress::extrasLeft() {
+  const auto has = [&](char c) { return strchr(k.has, c) != nullptr; };
+  const std::vector<float> sides = s.form >= 2 ? std::vector<float>{1} : std::vector<float>{1, -1};
+  if (has('F')) {  // the studs lie a slab further in
+    const HallSkin t = hallSkin('h', 0xd3c8ae), b = hallSkin('s', k.floor == 'c' ? 0xcbb9a8 : 0x4c4b4e);
+    const Cuts c = along(-half + .3f, half - .3f);
+    for (float g : sides) {
+      laid(w.m, t.k, [&] { w.sheet(c, {g * (E + .43f), UP + .007f, 0}, {g * (E + .90f), UP + .007f, 0}, true, t.f); });
+      laid(w.m, b.k, [&] { w.sheet(c, {g * (E + .94f), UP + .007f, 0}, {g * (E + 1.36f), UP + .007f, 0}, true, b.f); });
+    }
+  }
+  if (has('A'))  // small lamps like embers along the upper edge of the ribs
+    for (auto &r : HALL_RIB) {
+      if (strcmp(r.line, k.line) || strcmp(r.name, k.name)) continue;
+      Dig d = here(r.u);
+      const Finish f = S(0xffa42e, M_GLOW, .4f, .55f);
+      static constexpr int N = 17;
+      for (int i = 0; i < N; i++) {
+        const float v = h.C - h.out(3.6f) * .96f * cosf(PI * (i + .5f) / N), y = h.top(v) - .10f;
+        for (float e : {-1.f, 1.f}) d.block({e * (r.wide * .5f + .005f), y - .05f, v - .05f}, {e * (r.wide * .5f + .085f), y + .04f, v + .05f}, f);
+      }
+      for (float e : {-1.f, 1.f}) d.lamp({e * (r.wide * .5f + .7f), h.CROWN - .9f, h.C + e * 1.2f}, vec3{1.25f, .62f, .20f} * .8f, 5);
+    }
+  if (has('Y'))  // rails that wait between the tracks to be laid
+    for (int i = 0; i < 4; i++) w.bar(along(-half * .55f + i * .4f, half * .30f + i * .5f), (i - 1.5f) * .15f, 0, RAIL_BED + .02f, RAIL_BED + .16f, .035f, S(0x6b4a36, M_METAL, .7f, 0, .3f));
+  if (has('v')) sheets9();
+  if (has('B')) spots();
+}
