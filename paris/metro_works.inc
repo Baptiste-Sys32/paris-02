@@ -347,6 +347,13 @@ void HallDress::work(Dig &d, float u, char what, float g, float out, int nth) co
     case 'P': slab(u, 0, g, 5.0f, .92f, .92f + 5.0f * 150 / 640, out, LookArt::scenes, .07f, white); break;
     case 'K': chest(d, 0, g, .98f, 2.42f, k.vault == 'L' ? .26f : .50f, LookArt::screen[nth & 1], night, .20f); break;
     case 'Q': slab(u, 0, g, 4.05f, .85f, .85f + 4.05f * 176 / 400, out, LookArt::blue[nth & 1], .12f, night); break;
+    case 'V': wing(d, u, g, out); break;
+    case 'I': {
+      const float v = V(g, 0) - g * .30f;
+      d.block({-.13f, 0, v - .10f}, {.13f, 1.22f, v + .10f}, S(0x1d56a6, M_PLAIN, .3f), 4 | 8), d.block({-.14f, 1.22f, v - .11f}, {.14f, 1.62f, v + .11f}, S(0xc4242c, M_PLAIN, .3f), 4);
+      d.deck(-.05f, .05f, v - g * .16f, v - g * .11f, 1.36f, S(0xe8e8e4, M_METAL, .3f, 0, .6f)), d.hard({-.14f, 0, v - .11f}, {.14f, 1.62f, v + .11f}, SF_METAL);
+      break;
+    }
   }
 }
 
