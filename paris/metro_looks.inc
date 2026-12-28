@@ -42,7 +42,7 @@ struct HallLook {
                          // x such pairs of tubes under a slim rail on many thin rods
                          // f none that hangs: tubes under the lip of a hall of steel
                          // h none that hangs: they are hidden behind the edges of a canopy, see `f` in has
-                         // on lines 8 and 10: j a grey housing along the walls with tubes below it, i tubes up in the little arches of I, near the walls, k a ledge along upright walls with tubes below it and small projectors on top
+                         // on lines 8 and 10: j a grey housing along the walls with tubes below it, i tubes up in the little arches of I, near the walls, z flat arms out from a rail in the vault with a pair of spots at one end and one at the other, k a ledge along upright walls with tubes below it and small projectors on top
   unsigned iron;         // its colour
   const char *side[2];   // along the right wall and the left one, from the near end to the far one, see hallLen
   char ends = 0;         // the tiles of the walls at its two ends, if they are others
@@ -66,6 +66,7 @@ struct HallLook {
                          // O stones that carry the beams of I, and under some of those trays of blue metal,
                          // W where HALL_MID has no row: a wall without openings between two sides that differ, see partition(). o its right face is a patchwork of orange and yellow tiles, and over that platform the ceiling is low and level
                          // M birds of mosaic and rows of signatures on a painted vault, U with a value in `paint` is painted from there up
+                         // N the last platform before the loop: a wall and a railing before the track that has none, 7 posters on the wall across the track, gates that stand on the platform,
                          // Y spare rails between the tracks
   unsigned shell2 = 0;   // of every other shell, or of one bowl in a row
   unsigned wing = 0;     // V: the colour of the panel behind the seats
@@ -279,6 +280,8 @@ static const HallLook HALL_LOOK[] = {
     {"10", "La Motte-Picquet - Grenelle", 'D', 'b', 0, 0, 0x1a2870, 0, 0x4a4c4e, '-', 't', 2.70f, .72f, 1.94f, "LA MOTTE-PICQUET|GRENELLE", 'l', 0xb48f3b, 'm', 0xf07a24, 3, 'b', 0xc8641a, 'a', 0xd96f3c, {"", "n s n p n s n p n v n s n p n s n"}, 0, TILE_WHITE, "re<", 0, 0, nullptr, 8},
     {"10", "Cluny - La Sorbonne", 'U', 'o', .08f, 2.86f, 0, 0xf1efe8, 0x7d8a92, 'c', 'p', 3.0f, .40f, 2.33f, nullptr, '-', 0, 'g', 0x8d8c88, 5, 'f', 0x2a2b2d, 'k', 0xb0b1ad, {"n A 5 n A n 3 n A n 5 n A n", "n 5 A n 3 n A n A 5 n A n"}, 0, 0xf2f0ea, "MrY"},
     {"10", "Odeon", 'B', 'f', 0, 0, 0, 0, 0x2f4a42, 'c', 'e', 1.30f, .38f, 1.99f, nullptr, 'm', 0xe0bd34, 'a', 0xe8cf3a, 5, 'w', 0x2b2d30, 'o', 0xc79f3a, {"n s n p n s n B n s n p n s 3 n v n s n", "s n p n s n v n s n p n s n B n 3 s n"}, 0, TILE_WHITE, "Cr"},
+    {"10", "Mirabeau", 'B', 'b', .1f, 0, 0, 0, 0x2f6046, '-', 'e', 1.70f, .40f, 1.97f, nullptr, 'm', 0xa9acae, 'm', 0x3f86d0, 4, 'b', 0x8d9092, 'z', 0x8d9092, {"n p n s n B n p n s n v n p n s n", ""}, 0, TILE_WHITE, "Nqr"},
+    {"10", "Eglise d'Auteuil", 'B', 'b', .1f, 0, 0, 0, 0x6f7675, '-', 'e', 2.10f, .36f, 1.98f, "\303\211glise d'Auteuil", 'm', 0xd9d6cc, 'm', 0xf08a2c, 4, 'b', 0x9a9da0, 'r', 0xe8e8e2, {"n s n s n p n B n s n p n Z n s n", ""}, 0, TILE_WHITE, "7r"},
 };
 static const HallLook *hallLook(int stn, bool left = false) {  // left: what its left side has of its own, mostly nothing
   static const std::vector<const HallLook *> all = [] {
@@ -389,6 +392,7 @@ struct HallSpot {
   float u, len;
 };
 static constexpr float ISLE_MID = 4.95f;  // vault W: how far left of the axis the middle of the island lies
+static constexpr float QUAY_GATE = -25.6f;  // `7`: where along the hall the gates stand, halfway between two doors of the train
 struct HallSeat {
   float u, v, y;  // where one sits on it, the height above the platform
   float to;       // which way he looks: 1 to the right of the axis, -1 to the left
@@ -537,6 +541,7 @@ static const HallSet &hallSet(int stn) {
         if (const HallLook *o_ = e ? hallLook(i, true) : nullptr) k = o_, pitch = hallPitch(*k), y = k->seat == 'a' ? .47f : .45f;
         std::vector<vec2> open{{-s.half + .5f, s.half - .5f}};
         if (h.well < s.half) open = {{-s.half + .5f, h.well - .45f}, {h.well + .45f, s.half - .5f}};
+        if (strchr(k->has, '7')) open = {{-s.half + .5f, QUAY_GATE - 1}, {QUAY_GATE + 1, s.half - .5f}};
         for (auto &d : doors) {
           const float a = std::min(d.u0, d.u1) - .3f, b = std::max(d.u0, d.u1) + .3f;
           if (!shut(a + .31f, b - .31f, w)) continue;
@@ -582,6 +587,7 @@ struct LookArt {
   inline static std::vector<vec4> plate;  // by row of HALL_LOOK
   inline static vec4 map[2], ways, ren, wells, tube, gaps, channel, sickle, rivets, box, long_, letters[2], vend, door, red, papers, potato[2], plant, field, foil[2], fan, warn, alarm, spots, arch, stele, mural[3], garden[3], holes, light, scenes, blue[2], screen[2], memorial, disks, threes, sparks, rings, leaves[3];
   inline static vec4 wing, strips, tray, arm;  // see metro_vaults.inc
+  inline static vec4 railing, gate_;
   inline static vec4 oval, slatted, wheels[2], mesh, patchwork, bird[3], signed_[4], teal;  // see metro_left.inc
   inline static vec4 studs, port, scene[12], gear[2], points, script[3], bust, cloth, plates;
   inline static std::vector<vec4> under;  // by row of HALL_LOOK: the strip under the name
@@ -1421,7 +1427,7 @@ struct HallDress {
     if (h.wide && g < 0) return -ISLE_MID;
     return h.wall(g, 3.3f) - g * (k.lamp == 'a' ? 1.45f : k.lamp == 'm' ? 1.0f : 1.3f);
   }
-  static float lampY(const HallLook &k) { return k.vault == 'M' ? 3.6f : k.lamp == 'b' ? 3.05f : k.lamp == 'a' ? 2.95f : k.lamp == 'o' ? 2.85f : k.lamp == 'c' ? (k.vault == 'T' ? 3.45f : 3.05f) : k.lamp == 't' || k.lamp == 'p' ? 3.05f : k.lamp == 's' ? 3.02f : strchr("ji", k.lamp) ? 3.34f : k.lamp == 'k' ? 3.30f : strchr("xy", k.lamp) ? 3.12f : k.lamp == 'd' ? 3.0f : k.lamp == 'm' ? 3.1f : k.vault == 'U' ? 3.45f : 3.32f; }  // their lower edge
+  static float lampY(const HallLook &k) { return k.vault == 'M' ? 3.6f : k.lamp == 'b' ? 3.05f : k.lamp == 'a' ? 2.95f : k.lamp == 'o' ? 2.85f : k.lamp == 'c' ? (k.vault == 'T' ? 3.45f : 3.05f) : k.lamp == 't' || k.lamp == 'p' ? 3.05f : k.lamp == 's' ? 3.02f : strchr("jiz", k.lamp) ? 3.34f : k.lamp == 'k' ? 3.30f : strchr("xy", k.lamp) ? 3.12f : k.lamp == 'd' ? 3.0f : k.lamp == 'm' ? 3.1f : k.vault == 'U' ? 3.45f : 3.32f; }  // their lower edge
   float lampV(float g) const { return lampV(k, h, g); }
   float lampY() const { return lampY(k); }
   // Where the board with the minutes hangs on that side: across, how high its middle, and how much further up its rods go.
@@ -1520,7 +1526,7 @@ struct HallDress {
     }
     if (k.lamp == 'p') tray(g, v, y, vec2{a, b});
     if (k.lamp == 'g') globes(g);
-    if (strchr("jik", k.lamp)) lampLeft(g, v, y, vec2{a, b});
+    if (strchr("jikz", k.lamp)) lampLeft(g, v, y, vec2{a, b});
     if (k.lamp == 's') {  // along the wall, thrown down on it
       const float V_ = V(g, 3);
       const vec2 r = row(V_ - g * .3f, 3.1f);
@@ -1564,6 +1570,7 @@ struct HallDress {
         static const vec3 many[] = {{.90f, .97f, 1.10f}, {1.05f, 1, .84f}, {.92f, 1.04f, .93f}, {1.06f, .97f, .88f}}, blue[] = {{.86f, .94f, 1.12f}, {.97f, .99f, 1.03f}};
         c = k.vault == 'C' ? vec3{1.16f, .90f, .66f} * 1.12f : c * (colours(k) ? many[(i + (g < 0 ? 2 : 0)) & 3] : blue[i & 1]);
       }
+      if (k.lamp == 'z') c = vec3{1.02f, 1, .96f} * 1.5f, r = 7.5f, y_ = 3.0f, v_ = v + g * .30f;  // hard patches with dusk between them
       if (k.vault == 'L') y_ = 2.6f, v_ = v - g * .5f;
       if (h.mod) y_ = std::min(4.2f, h.CROWN - .75f), c = NEON * (h.CROWN > 6 ? 1.45f : 1.3f);  // high up, for the whole room
       if (k.lamp == 'd') c = vec3{1.10f, .90f, .62f} * 1.25f;
@@ -1714,6 +1721,9 @@ struct HallDress {
   void partition(float g, bool fine) const;
   void granite(Dig &d, float x, float g) const;
   void mosaics() const;
+  inline static const vec2 GATES[] = {{3.42f, 3.72f}, {5.42f, 7.2f}};  // from where to where across: a post near the edge, and all that stands along the wall
+  void ramp() const;
+  void across() const;
   void blind(Dig &d, float at, float hw, float sill, float top, float round, char back) const;
   void netting() const;
   void sheets9() const;

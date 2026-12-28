@@ -27,6 +27,8 @@ static const std::vector<QuayBox> &quayBoxes(int stn) {
   if (k && strchr(k->has, 'j'))  // the pillars under a low deck
     for (float u : HallDress::pillars9(s.half))
       for (float g : {-1.f, 1.f}) o.push_back({u - .18f, u + .18f, g * (s.edge() + PILLAR9) - .18f, g * (s.edge() + PILLAR9) + .18f});
+  if (k && strchr(k->has, '7'))  // the gates on the platform
+    for (vec2 g : HallDress::GATES) o.push_back({QUAY_GATE - .75f, QUAY_GATE + .75f, g.x, g.y});
   const bool wide = k && k->vault == 'W';  // seats down the middle of the platform on the left
   if (!s.island && !twin && !wide) return o;
   const float L = k ? (k->row - 1) * hallPitch(*k) * .5f + .32f : 1.2f, P = std::max((twin ? 2.94f : k ? k->pw : 0) * .5f + .12f, 1.42f) + .06f;

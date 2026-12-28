@@ -222,6 +222,22 @@ void LookArt::left(const std::function<void(vec4 &, int, int, const std::functio
       for (int j = 0; j < 4; j++) p.fill(0x8f8a7c, x + 15, 32 + j * 5.5f, 58, 2);
     }
   });
+  add(railing, 512, 128, [](Paint &p) {  // 4 m of an iron railing: long loops between two bars
+    const unsigned c = 0x1c1d1f;
+    p.fill(c, 0, 116, 512, 9), p.fill(c, 0, 8, 512, 6);
+    for (int i = 0; i < 16; i++) {
+      const float x = i * 32.f + 16;
+      std::vector<vec2> q;
+      for (int k = 0; k <= 20; k++) q.push_back({x + 12.5f * cosf(TAU * k / 20), 64 + 50 * sinf(TAU * k / 20)});
+      for (int k = 0; k < 20; k++) p.line(c, q[k].x, q[k].y, q[k + 1].x, q[k + 1].y, 4);
+    }
+    for (int i = 0; i < 2; i++) p.fill(c, i * 256.f, 0, 9, 128);
+  });
+  add(gate_, 160, 200, [](Paint &p) {  // the front of a turnstile: steel, a hand on a dark plate, a green arrow, and the number of the line
+    p.all(0xb4b8ba), p.fill(0x8d9193, 0, 0, 160, 8), p.fill(0xd6dadc, 0, 192, 160, 8), p.fill(0x2a2d30, 18, 96, 124, 78);
+    p.fill(0x3fae52, 36, 126, 28, 9), p.poly(0x3fae52, {{62, 116}, {62, 145}, {80, 130}}), p.disc(0xe3b32a, 112, 131, 16), p.text("10", F_HELV, 19, 112, 131, 0x101010);
+    for (int i = 0; i < 5; i++) p.fill(0x84888a, 24, 22 + i * 12.f, 112, 4);
+  });
 }
 
 // ---- things along the walls ----
@@ -358,6 +374,21 @@ void HallDress::lampLeft(float g, float v, float y, vec2 r) const {
       d.deck(-.06f, .06f, std::min(v0 - g * .25f, v0 - g * .13f), std::max(v0 - g * .25f, v0 - g * .13f), 3.122f, S(0xfffaf0, M_GLOW, .4f, .4f));
     }
   }
+  if (k.lamp == 'z') {
+    w.bar(along(r.x, r.y), v, 0, UP + y + .10f, UP + y + .15f, .03f, iron, true);
+    hung(v, y + .15f, 9.5f, .014f, black);
+    const Finish spot = S(0x18191b, M_PLAIN, .35f), shine = S(0xfffaf0, M_GLOW, .4f, .5f);
+    for (int i = 0, n = (int)roundf((r.y - r.x) / 3.5f); i < n; i++) {
+      Dig d = here(lerp(r.x, r.y, (i + .5f) / n));
+      d.block({-.07f, y + .05f, v - .80f}, {.07f, y + .10f, v + .80f}, iron);
+      for (vec2 q : {vec2{-.13f, 1}, vec2{.13f, 1}, vec2{0, -1}}) {  // two that look at the wall, one that looks up at the vault
+        const vec3 a{q.x, y - .03f, v + g * q.y * .70f}, to = q.y > 0 ? vec3{0, -.05f, g * .16f} : vec3{0, .10f, -g * .13f};
+        d.m.st = spot, d.m.cyl(a, a + to, .055f, .070f, 6, true);
+        const vec3 n_ = norm(to), e1{1, 0, 0}, e2 = cross(n_, e1), c = a + to * 1.03f;
+        d.face(c - e1 * .05f - e2 * .05f, c + e1 * .05f - e2 * .05f, c + e1 * .05f + e2 * .05f, c - e1 * .05f + e2 * .05f, n_, shine);
+      }
+    }
+  }
 }
 // ---- O: blocks of stone on top of the walls carry the beams, and under every third of those lies a tray of blue metal for what drips ----
 void HallDress::stones() const {
@@ -470,6 +501,61 @@ void HallDress::mosaics() const {
     d.face({-.75f, A, a}, {-.75f, B, b}, {.75f, B, b}, {.75f, A, a}, {0, -1, 0}, f);
   }
 }
+// ---- N: the last platform before the loop. Trains the other way do not stop: their track lies behind a wall that rises along the hall, with a railing on it ----
+void HallDress::ramp() const {
+  static constexpr float T = .08f;
+  const float foot = RAIL_BED - RAIL_UP;
+  const HallSkin t = hallSkin(k.tile, k.wall);
+  const Finish red = S(0x8a2f2a, M_TILE, .14f, 0, TI_FLAT / 8.f), green = S(0x2f6046, M_TILE, .14f, 0, TI_FLAT / 8.f), pale = S(0xb9bbb6, M_PLAIN, .5f), cap = S(0xd3cfc4, M_PLAIN, .5f);
+  auto top = [&](float u) { return lerp(.86f, -.78f, sat((u + half) / (2 * half))); };  // of the wall: high at the near end, at the height of the rails before the way out
+  const int n = (int)roundf(2 * half / 4);
+  for (int i = 0; i < n; i++) {
+    const float x = -half + (i + .5f) * 2 * half / n, X = half / n, a = top(x - X), b = top(x + X);
+    Dig d = here(x);
+    laid(d.m, t.k, [&] {
+      for (float g : {-1.f, 1.f}) d.face({-X, foot, g * T}, {X, foot, g * T}, {X, b, g * T}, {-X, a, g * T}, {0, 0, g}, t.f);
+    });
+    d.face({-X, a, -T}, {X, b, -T}, {X, b, T}, {-X, a, T}, {0, 1, 0}, cap);
+    auto band = [&](float a0, float b0, float high, const Finish &f, float out) { d.face({-X, a0, T + out}, {X, b0, T + out}, {X, b0 + high, T + out}, {-X, a0 + high, T + out}, {0, 0, 1}, f); };
+    if (std::min(a, b) > -.70f) band(-.86f, -.86f, .15f, red, .004f);
+    band(a - .24f, b - .24f, .15f, green, .008f);
+    if (const float y = std::min(a, b) - .34f, r = .42f; y - r > -.62f) {  // a blind arch, as high as the wall leaves room for
+      const float spring = y - r;
+      for (float s : {-1.f, 1.f}) {
+        const float c = s * X * .5f;
+        d.along(c - r, c + r, T + .006f, -.62f, spring, 1, pale);
+        d.m.st = pale;
+        const uint32_t m = d.m.vert({c, spring, T + .006f}, {0, 0, 1}, {0, 0});
+        for (int j = 0; j <= 6; j++) d.m.vert({c + r * cosf(PI * j / 6), spring + r * sinf(PI * j / 6), T + .006f}, {0, 0, 1}, {0, 0});
+        for (uint32_t j = 0; j < 6; j++) d.m.tri(m, m + 1 + j, m + 2 + j);
+      }
+    }
+    const vec4 uv = LookArt::railing;
+    d.m.st = print(.02f, .8f), d.m.quadUV({-X, a - .01f, 0}, {X, b - .01f, 0}, {X, b + .97f, 0}, {-X, a + .97f, 0}, uv);
+    d.hard({-X, foot - .3f, -T}, {X, std::max(a, b), T}, SF_BRICK), d.hard({-X, std::min(a, b), -.03f}, {X, std::max(a, b) + .95f, .03f}, SF_METAL);
+  }
+}
+// ---- 7: one track, and posters on the wall behind it. The gates of the ticket line stand on the platform itself ----
+void HallDress::across() const {
+  int ad = 24;
+  for (float u : {-31.f, -20.2f, -16.0f, -4.6f, 6.4f, 10.6f, 21.5f, 32.f}) poster(u, 0, -1, Posters::wideAt(stn, ad++), 4, 3, .50f, k.frame);
+  Dig d = here(QUAY_GATE);
+  const Finish case_ = S(0xb9bdc0, M_METAL, .3f, 0, .75f), dark = S(0x2a2d30, M_PLAIN, .3f);
+  for (vec2 q : {vec2{GATES[0].x, GATES[0].y}, vec2{GATES[1].x, GATES[1].x + .30f}}) {  // a case on either side of the way through
+    d.block({-.75f, .06f, q.x}, {.75f, .98f, q.y}, case_, 4), d.block({-.70f, 0, q.x + .04f}, {.70f, .06f, q.y - .04f}, black, 4 | 8);
+    for (float e : {-1.f, 1.f}) d.sign({e * .758f, .56f, (q.x + q.y) * .5f}, q.y - q.x, .80f, {e, 0, 0}, LookArt::gate_, .10f);
+    d.deck(-.55f, .55f, q.x + .05f, q.y - .05f, .985f, dark);
+    d.hard({-.75f, 0, q.x}, {.75f, .98f, q.y}, SF_METAL);
+  }
+  const float a = GATES[1].x + .30f, b = V(1, 1) - .02f;  // and from there to the wall glass in a frame
+  d.g.st = S(0xcfe4e0, M_PANE, .08f, 0, .04f), d.g.bbox({-.02f, .10f, a}, {.02f, 1.75f, b});
+  d.m.st = case_;
+  for (float v : {a + .03f, (a + b) * .5f, b - .05f}) Kit::strut(d.m, {0, 0, v}, {0, 1.80f, v}, .06f, .06f);
+  for (float y : {.10f, 1.78f}) Kit::strut(d.m, {0, y, a}, {0, y, b}, .06f, .06f);
+  d.hard({-.05f, 0, a}, {.05f, 1.80f, b + .2f}, SF_METAL);
+  for (float v : {GATES[0].y, GATES[1].x})  // its two wings, which stand open
+    d.g.bbox({-.03f, .25f, std::min(v, v + (v < 4.5f ? .16f : -.16f))}, {.03f, 1.25f, std::max(v, v + (v < 4.5f ? .16f : -.16f))});
+}
 
 // What a hall has besides, by the letters of HallLook::has that only this file knows.
 void HallDress::extrasLeft() {
@@ -502,4 +588,6 @@ void HallDress::extrasLeft() {
   if (has('V')) slabs();
   if (has('O')) stones();
   if (has('M')) mosaics();
+  if (has('N')) ramp();
+  if (has('7')) across();
 }
