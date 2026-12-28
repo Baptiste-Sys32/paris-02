@@ -554,9 +554,10 @@ struct HallModern {
   }
   void red() {  // over a door that waits for a repair: a red disc and its light on the floor
     for (float g : {-1.f, 1.f}) {
-      const float u = g * 17.5f, v = g * (GATE + .17f);
+      const float u = g * 17.5f, v = g * (GATE + .17f), y = HEAD + .16f, v0 = v - g * .11f;
+      d.block({u - .05f, HEAD - .01f, v0 - .04f}, {u + .05f, HEAD + .08f, v0 + .04f}, S(0x232426, M_PLAIN, .4f));  // it stands on the beam
       d.m.st = S(0xff1424, M_GLOW, .4f, .22f);
-      d.m.cyl({u, 2.83f, v - g * .02f}, {u, 2.83f, v + g * .03f}, .11f, .11f, 12);
+      d.m.cyl({u, y, v0 - g * .03f}, {u, y, v0 + g * .03f}, .11f, .11f, 12);
       d.lamp({u, 2.6f, v + g * .55f}, vec3{1.5f, .06f, .08f}, 4.6f);
     }
   }
