@@ -216,6 +216,29 @@ inline void WalkNet::build() {
     if (node[e.first].out.size() < 2)
       if (const int a = meet(e.second, 14); a >= 0 && a != e.first && !blocked(e.second, {node[a].p.x, node[a].p.z})) join(e.first, a, PATH, -.6f, .6f);
   aroundOpenings();
+  for (int i = 0; i < (int)link.size(); i++) {  // the ways round openings and halls may have come to lie over a line in a cutting: nobody walks out there
+    Link &l = link[i];
+    if (l.rev <= i || l.kind == DECK) continue;
+    bool by = false, over = false;
+    for (float s = 0; s < l.len + 4 && !by; s += 4)
+      for (int k = 0; k < 4 && !by; k++) by = gMetro.bits(l.p.x + l.d.x * s + (k & 1 ? 3 : -3), l.p.z + l.d.z * s + (k & 2 ? 3 : -3)) & 16;
+    for (float s = 0; by && !over && s < l.len + .4f; s += .4f) {
+      const vec3 p = l.p + l.d * std::min(s, l.len), r = side(l.d);
+      auto pit = [&](float w) { return gMetro.dugOut(p.x + r.x * w, p.z + r.z * w, false); };
+      over = pit(clampf(0, l.lo, l.hi));
+      while (l.hi > std::max(0.f, l.lo) && pit(l.hi + .2f)) l.hi = std::max({0.f, l.lo, l.hi - .2f});
+      while (l.lo < std::min(0.f, l.hi) && pit(l.lo - .2f)) l.lo = std::min({0.f, l.hi, l.lo + .2f});
+    }
+    if (!by) continue;
+    const int j = l.rev;
+    link[j].lo = -l.hi, link[j].hi = -l.lo;
+    if (!over) continue;
+    for (int k : {i, j}) {
+      auto &v = node[link[k].a].out;
+      v.erase(std::remove(v.begin(), v.end(), k), v.end());
+    }
+    link[i].rev = link[j].rev = -1;
+  }
   cell.assign((size_t)CX * CZ, {});
   for (int i = 0; i < (int)link.size(); i++)
     if (link[i].rev > i) {

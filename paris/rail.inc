@@ -163,5 +163,14 @@ void MetroMap::paris() {
         }
     }
   }
+  for (auto &l : line)  // into a cutting one looks from the street as well, however deep it is: Bastille. settle() did not know them yet
+    if (l.trains)
+      for (auto &g : l.leg) {
+        const float more = l.length() * .5f, L = g.ds * (g.v.size() - 1) + more;
+        for (float s = -more; s < L && !g.air; s += 8) {
+          const vec3 p = l.tr.at(g.s0 + s);
+          g.air = dugOut(p.x, p.z, false);
+        }
+      }
   roomPits(*this);
 }

@@ -77936,8 +77936,13 @@ struct MetroArt {
     static std::vector<MetroNow::Car> car;
     static std::vector<MetroNow::Gate> gates;
     MetroNow::around(s.metro, eye, in && sky > 200 ? 170 : 1300, car, !in);
-    if (!in || sky <= 200)  // of what passes below nothing can be seen from the street, but for the ends of the tunnels
-      car.erase(std::remove_if(car.begin(), car.end(), [&](const MetroNow::Car &c) { return gMetro.under(c.P.p + vec3{0, 1, 0}) && !(in ? len(c.P.p - eye) < 170 : hole && len(c.P.p - hole->p) < 90); }), car.end());
+    if (!in || sky <= 200)  // of what passes below nothing can be seen from the street, but for the ends of the tunnels and what runs in a cutting (Bel-Air, Bastille)
+      car.erase(std::remove_if(car.begin(), car.end(),
+                               [&](const MetroNow::Car &c) {
+                                 const vec3 p = c.P.p;
+                                 return gMetro.under(p + vec3{0, 1, 0}) && !(in ? len(p - eye) < 170 : (hole && len(p - hole->p) < 90) || (!NEW_YORK && len(p - eye) < 170 && gMetro.dugOut(p.x, p.z, false)));
+                               }),
+                car.end());
     if (!NEW_YORK && in) {  // of the other lines at the same place nothing is in sight
       gSight.look(eye);
       car.erase(std::remove_if(car.begin(), car.end(), [&](const MetroNow::Car &c) { const float a = gMetro.line[c.line].at(c.train, s.metro).s; return !gSight.sees(c.line, a, a, -1, -1); }), car.end());
@@ -79208,10 +79213,10 @@ struct Riders {
   struct Road {  // a way on foot
     std::vector<vec3> p;
     std::vector<float> t, d;
-    std::vector<uint8_t> k;  // t, d: seconds and steps up to a point; k: how he got there, 0 walking, 1 on stairs, 2 carried
+    std::vector<uint8_t> k;  // t, d: seconds and steps up to a point; k: how he got there, 0 walking, 1 on stairs, 2 carried, 3 on the ground of the street
     float pace = 1.35f;
     void to(vec3 q, int kind = 0) {
-      const float L = p.empty() ? 0 : len(flat(q - p.back())), v = kind == 2 ? Escalator::V : kind ? pace * .62f : pace;
+      const float L = p.empty() ? 0 : len(flat(q - p.back())), v = kind == 2 ? Escalator::V : kind == 1 ? pace * .62f : pace;
       t.push_back(p.empty() ? 0 : t.back() + L / v);
       d.push_back(p.empty() ? 0 : d.back() + (kind == 2 ? 0 : L));
       p.push_back(q);
@@ -79410,6 +79415,12 @@ struct Riders {
       int who;
       float at;
     };
+    auto go = [&](Road &o, float u, float v) {  // on along the platform, round what stands there
+      if (NEW_YORK) stroll(s, u, u, v, o);
+      else Quay(s).go(u, v, o);
+    };
+    auto free_ = [&](float u, float v) { return NEW_YORK ? vec2{u, v} : Quay(s).clear({u, v}); };
+    const bool lanes = s.bend != 0 || (s.island && !NEW_YORK);  // he keeps to one lane as far as his way out
     std::vector<Leaves> file[2], comes[2];  // who walks along the platform to either end, and when he would be there; and who comes from there
     for (int c = 0; c < car.cars; c++) {
       const bool tail = c == car.cars - 1;
@@ -79419,6 +79430,16 @@ struct Riders {
       int in[8] = {}, out[8] = {};
       std::vector<std::pair<int, uint32_t>> on;
       auto doorOf = [&](float x) { return car.nth(x, (c == 0) - tail); };
+      auto usable = [&](float x) {  // where stairs go down right behind the edge they take the next door
+        if (NEW_YORK || quayBoxes(here.station).empty()) return x;
+        float o = x, best = 1e9f;
+        for (int i = 0; i < car.doors; i++) {
+          const float d = car.door(i, (c == 0) - tail);
+          const vec3 e = P.at({d, F, side * (edge + .5f)});
+          if (fabsf(d - x) < best && !Quay(s).shut(MetroMap::local(s, e.x, e.z))) best = fabsf(d - x), o = d;
+        }
+        return fabsf(o - x) < .1f ? x : o;
+      };
       auto round_ = [&](Road &o, const Place &q, float side_, const CarPose *W_) {  // where two poles stand in the doorway: past them on the side he goes to
         if (car.kind != CK_MF67 || q.way.empty()) return;
         const vec3 at{f * (q.door + sgn(q.way[0].x - q.door) * .38f), F, side_ * .64f};
@@ -79430,12 +79451,13 @@ struct Riders {
         if (is && is != was) on.push_back({z, is});
         if (!was || was == is) continue;
         const Place &q = pl[z];
-        const float x = f * q.door, lat = .24f * (part(mix(was, 9, 1)) * .4f + .8f);
+        const float x0 = f * q.door, x = usable(x0), lat = .24f * (part(mix(was, 9, 1)) * .4f + .8f);
         Person w{was, false, c, z, 0, 0, 0, {}, {}};
         w.go = 2.0f + .75f * out[doorOf(x)]++;
         w.a.pace = NEW_YORK ? 1.25f + .3f * part(mix(was, 1, 1)) : 1.4f;
         for (size_t n = q.way.size(); n-- > 0;) w.a.to(P.at({f * q.way[n].x, q.way[n].y, f * q.way[n].z}));
-        round_(w.a, q, side, &P);
+        if (x == x0) round_(w.a, q, side, &P);
+        else w.a.to(P.at({x0, F, 0})), w.a.to(P.at({x, F, 0}));
         w.a.to(P.at({x + lat, F, side * .7f}));
         w.a.to(P.at({x + lat, F, side * (edge + .5f)}));
         Road r;
@@ -79444,25 +79466,34 @@ struct Riders {
         r = turned(r);
         const vec3 e = P.at({x + lat, F, 0});
         const float u = MetroMap::local(s, e.x, e.z).x, v_ = l.plat(here, lane > 0 ? lane + .4f * part(mix(was, 3, 3)) : 2.1f + .6f * part(mix(was, 3, 3))), far_ = MetroMap::local(s, r.p[0].x, r.p[0].z).x, u1 = u + (far_ > u ? 1.2f : -1.2f);
-        stroll(s, u1, u1, v_, w.a);
+        const vec2 l1 = free_(u1, v_);
+        go(w.a, l1.x, l1.y);
         file[far_ > u].push_back({(int)v.who.size(), w.go + w.a.time() + (far_ > u ? s.half - u1 : s.half + u1) / w.a.pace});
-        if (s.bend != 0) stroll(s, u1, far_, v_, w.a);
-        for (size_t n = 0; n < r.p.size(); n++) w.a.to(r.p[n], r.k[n]);
+        if (lanes) go(w.a, far_, v_);
+        if (!NEW_YORK) go(w.a, far_, MetroMap::local(s, r.p[0].x, r.p[0].z).y);
+        for (size_t n = NEW_YORK ? 0 : 1; n < r.p.size(); n++) w.a.to(r.p[n], r.k[n]);
         v.who.push_back(std::move(w));
       }
       for (auto &q_ : on) {
         const Place &q = pl[q_.first];
         const uint32_t h = q_.second;
-        const float x = f * q.door;
+        const float x0 = f * q.door, x = usable(x0);
         const int d = doorOf(x), n = in[d]++;
         const float g = n & 1 ? 1.f : -1.f, off = part(mix(h, 4, 4));
         Person w{h, true, c, q_.first, 0, 0, 0, {}, {}};
-        const vec3 spot{x + g * (car.dw + .42f + .56f * (n / 2) + .1f * off), F, side * (edge + .95f + .45f * off)};
+        vec3 spot{x + g * (car.dw + .42f + .56f * (n / 2) + .1f * off), F, side * (edge + .95f + .45f * off)};
+        if (!NEW_YORK) {  // where stairs go down behind him he stands nearer to the edge
+          const vec3 e = P.at(spot);
+          const vec2 q = MetroMap::local(s, e.x, e.z), c = free_(q.x, q.y), g = MetroMap::place(s, c.x, c.y);
+          if (len(c - q) > .01f) spot = P.in({g.x, e.y, g.y});
+        }
         w.a.pace = w.b.pace = NEW_YORK ? 1.25f + .3f * part(mix(h, 1, 1)) : 1.4f;
         wayIn(s, dir, mix(h, 2, 2), w.a, true);
         if (w.a.p.empty()) continue;
         const vec3 to = P.at(spot);
         const float u = MetroMap::local(s, to.x, to.z).x, v_ = l.plat(here, lane > 0 ? lane + .35f * off : 2.3f + .5f * off), far_ = MetroMap::local(s, w.a.p.back().x, w.a.p.back().z).x, u1 = u + (far_ > u ? .9f : -.9f);
+        const vec2 l1 = free_(u1, v_), at = MetroMap::local(s, to.x, to.z);
+        auto in0 = [&](float x) { return far_ + clampf(x - far_, -3.f, 3.f); };  // a few steps on he is in his lane
         const float early = 4 + 58 * part(mix(h, 6, 6));  // so long before the train he is there
         const float in_ = w.a.time();
         if (early > 21 && part(mix(h, 6, 9)) < .8f) {     // time enough to sit down, if there is a free seat not far from his door
@@ -79476,10 +79507,13 @@ struct Riders {
             const HallSeat &q_ = seat[w.seat];
             const vec2 f = MetroMap::place(s, q_.u, q_.v + q_.to * .55f);
             const Road was = w.a;
-            stroll(s, s.bend != 0 ? far_ : q_.u, q_.u, v_, w.a);
-            w.a.to({f.x, s.y, f.y}), w.c.pace = w.a.pace, w.c.to({f.x, s.y, f.y});
-            stroll(s, q_.u, u1, v_, w.c);
-            w.c.to(to);
+            const float vs = s.island ? q_.to * fabsf(v_) : v_;  // on an island he comes along the side on which the seat is
+            if (lanes) go(w.a, s.island ? far_ : in0(q_.u), vs);
+            const vec2 l0 = free_(q_.u, vs);
+            go(w.a, l0.x, l0.y);
+            go(w.a, q_.u, q_.v + q_.to * .55f), w.c.pace = w.a.pace, w.c.to({f.x, s.y, f.y});
+            go(w.c, l1.x, l1.y);
+            go(w.c, at.x, at.y);
             w.up = -w.c.time() - 7 - 4 * off;
             if (w.up > 4 - early)
               taken[w.seat] = 1;
@@ -79488,8 +79522,9 @@ struct Riders {
           }
         }
         if (w.seat < 0) {
-          stroll(s, s.bend != 0 ? far_ : u1, u1, v_, w.a);
-          w.a.to(to);
+          if (lanes) go(w.a, s.island ? far_ : in0(u1), v_);
+          go(w.a, l1.x, l1.y);
+          go(w.a, at.x, at.y);
         }
         w.go = std::min(13.4f, std::min(8.f, 3.2f + .75f * out[d]) + .8f * n);
         w.from = -early - w.a.time();
@@ -79498,7 +79533,8 @@ struct Riders {
         w.b.to(spot);
         w.b.to({x + lat, F, side * (edge + .42f)});
         w.b.to({x + lat, F, side * .7f});
-        round_(w.b, q, side, nullptr);
+        if (x == x0) round_(w.b, q, side, nullptr);
+        else w.b.to({x, F, 0}), w.b.to({x0, F, 0});
         for (auto &p : q.way) w.b.to({f * p.x, p.y, f * p.z});
         w.sat_ = w.go + w.b.time();
         v.who.push_back(std::move(w));
@@ -79528,6 +79564,7 @@ struct Riders {
     float d;
   };
   std::vector<Body> body;
+  RoomCrowd<Road> crowd;  // those on their way through the rooms
   void walk(NpcS &n, const Road &r, float t, const CarPose *P, const Look &l) const {
     float d;
     int k;
@@ -79537,9 +79574,9 @@ struct Riders {
     const vec3 a = at(t - .22f), b = at(t + .22f), e = flat(b - a);
     if (len(e) > .01f) n.yaw = atan2f(e.z, e.x);
     n.phase = d * 4.75f / l.scale;
-    n.speed = k == 2 || len(e) < .01f ? 0 : r.pace * (k ? .62f : 1.f);
-    if (k == 1)
-      if (const float g = W.ground(n.p.x, n.p.z, n.p.y + .8f).y; fabsf(g - n.p.y) < .8f) n.p.y = g;
+    n.speed = k == 2 || len(e) < .01f ? 0 : r.pace * (k == 1 ? .62f : 1.f);
+    if (k == 1 || k == 3)
+      if (const float g = W.ground(n.p.x, n.p.z, n.p.y + .8f).y; fabsf(g - n.p.y) < (k == 3 ? 1.3f : .8f)) n.p.y = g;  // some doors have steps in front of them
   }
   void draw(MB &b, const Snap &s, const View &v) {
     const vec3 eye = v.eye;
@@ -79574,11 +79611,15 @@ struct Riders {
       o.d = len(e);
       if (o.d > 62 || fabsf(e.y) > 3.4f + .62f * L) return;
       if (!NEW_YORK && gMetro.under(o.n.p))  // in a room that is out of sight
-        if (const auto h = roomGraph().find(o.n.p); h.kind >= 0 && !W.roomSight.has(h.kind, h.i)) return;
+        if (const auto h = roomGraph().find(o.n.p); h.kind >= 0 && !W.roomSight.has(h.kind, h.i) && (in || h.kind != RoomNode::PLATFORM || !gMetro.stn[h.i].outside())) return;  // platforms in a cutting lie in the open
       if (L < (!gEye.eyes() ? .75f : gEye.sits && o.n.pose != PK_SIT ? .55f : .3f) && e.y < .2f && e.y > -2.1f) return;  // not through the camera
       if (!gEye.sits && (walks || (gEye.eyes() && o.n.pose != PK_SIT)))  // they step round the player
         if (const vec3 g = o.n.p - s.pos; fabsf(g.y) < 1.2f)
-          if (const float q = len(flat(g)); q < .62f && q > .01f) o.n.p += flat(g) * ((.62f - q) / q);
+          if (const float q = len(flat(g)); q < .62f && q > .01f) {
+            const vec3 was = o.n.p;
+            o.n.p += flat(g) * ((.62f - q) / q);
+            if (!NEW_YORK) Quay::keep(was, o.n.p);
+          }
       body.push_back(o);
     };
     auto seat = [&](uint32_t h, const MetroLine &l, const CarPose &P, bool tail, const Place &q, float a) {
@@ -79608,7 +79649,7 @@ struct Riders {
     static std::vector<MetroNow::Car> car;
     MetroNow::around(s.metro, eye, 46, car, !in && s.ride < 0);
     for (auto &c : car) {
-      if (!in && gMetro.under(c.P.p + vec3{0, 1, 0})) continue;
+      if (!in && gMetro.under(c.P.p + vec3{0, 1, 0}) && (NEW_YORK || !gMetro.dugOut(c.P.p.x, c.P.p.z, false))) continue;
       if (hidden(c.line, gMetro.line[c.line].at(c.train, s.metro).s)) continue;
       const MetroLine &l = gMetro.line[c.line];
       const int n = (int)l.stop.size(), j = (l.at(c.train, s.metro).next + n - 1) % n;
@@ -79707,7 +79748,6 @@ struct Riders {
       }
     }
     if (!NEW_YORK && (in || foot < 45)) {  // on their way through the rooms
-      static RoomCrowd<Road> crowd;
       crowd.around(s.metro, late, [&](uint32_t h, const Road &r, float u) {
         if (len(r.at(u) - eye) > 60) return;
         Body o = person(h, false);
@@ -79873,7 +79913,12 @@ struct Riders {
           const vec3 push = r * (.25f * (1 - D / .6f) * smooth(16, 12, std::max(p.d, q.d)) * clampf(dot(d, r) / .08f + 1, -1, 1));
           way[turn ? i : j] = way[turn ? i : j] + push, way[turn ? j : i] = way[turn ? j : i] - push;
         }
-      for (size_t i = 0; i < body.size(); i++) body[i].n.p += way[i] * std::min(1.f, .3f / std::max(.3f, len(way[i])));
+      for (size_t i = 0; i < body.size(); i++)
+        if (dot(way[i], way[i]) > 0) {
+          const vec3 was = body[i].n.p;
+          body[i].n.p += way[i] * std::min(1.f, .3f / std::max(.3f, len(way[i])));
+          Quay::keep(was, body[i].n.p);
+        }
     }
     const vec3 f = norm(v.at - eye), rt = norm(cross(f, vec3{0, 1, 0})), up = cross(rt, f);
     const float ty = tanf(v.fov * .5f), tx = ty * R.W / std::max(1, R.H), zoom = ty / tanf(.5f);
