@@ -249,11 +249,11 @@ void HallDress::tray(float g, float v, float y, vec2 r) const {
 
 // ---- V: four seats before a coloured panel that is narrow behind them and opens above them like a pair of wings, with the name on it ----
 void HallDress::wing(Dig &d, float u, float g, float out) const {
-  const float X = wingWide(k) * .5f;
+  const float X = wingWide(k) * .5f, low = std::min(k.low, 2.44f - k.ph);  // the name lies under the rivets along the upper edge
   Hung(w, g, u, -X, X, .10f, 2.66f, .02f).picture(.055f, LookArt::wing, S(k.wing, M_SIGN, .45f, .02f));
-  slab(u, 0, g, k.pw, k.low, k.low + k.ph, out + .05f, name, .05f, LookArt::rim(k));
+  slab(u, 0, g, k.pw, low, low + k.ph, out + .05f, name, .05f, LookArt::rim(k));
   const float sw = std::min(k.pw, 2.3f), sh = sw * 58 / 560;
-  paper(u, 0, g, sw, k.low - .04f - sh, k.low - .04f, .075f, LookArt::strips, print(.05f));
+  paper(u, 0, g, sw, low - .04f - sh, low - .04f, .075f, LookArt::strips, print(.05f));
   seats(d, 0, g);
 }
 
