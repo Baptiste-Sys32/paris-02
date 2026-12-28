@@ -9177,7 +9177,7 @@ struct LiftSigns {
 struct CarSigns {
   static const int NUMBERS = 20, MOVIE = NEW_YORK ? 16 : NUMBERS * 2, PLATES = MOVIE + 1;  // in Paris so many different numbers, each in white and in yellow; the last one is the number everybody knows
   inline static vec4 plate[PLATES], cabDoor, cabRoof[2], cabMedal, cabAd[3], copDoor, copRear, copRoof, truck[4], truckRear, van[4], ambulance, post, police, medics, doctor, slanted[2], parcel, busAd[4], busDest[3],
-      busFront[4], busPlate[4], busTail[4], busNum, dials, radio, crack, shard, badge[8];
+      busFront[4], busPlate[4], busTail[4], fire, fireLong, fireCall, busNum, dials, radio, crack, shard, badge[8];
   static std::string serial(Rng &r, const char *f) {
     std::string s;
     for (; *f; f++) s += *f == 'A' ? (char)"ABCDEFGHJKLMNPRSTUVWXYZ"[r.i(23)] : *f == '0' ? (char)('0' + r.i(10)) : *f;
@@ -9506,6 +9506,48 @@ struct CarSigns {
       p.all(0x080808);
       p.text(NEW_YORK ? "M104  BROADWAY - 41 ST" : "72  HOTEL DE VILLE", F_VCR, 34, 260, 37, 0xffa81c, 500);
     });
+    if (!NEW_YORK) {  // for the fire engine
+      fire = A.add(480, 124, [&](Paint &p) { p.text("POMPIERS", F_COPPER, 104, 240, 62, 0xf4f4f0, 470, 0, 0x141414, 5); });
+      fireLong = A.add(1000, 66, [&](Paint &p) { p.text("SAPEURS-POMPIERS DE PARIS", F_COPPER, 64, 500, 33, 0xf4f4f0, 980, 0, 0x141414, 4); });
+      fireCall = A.add(160, 152, [&](Paint &p) {
+        p.all(0xf2f2ee), p.fill(0xb3122a, 8, 8, 144, 136), p.fill(0xf2f2ee, 14, 14, 132, 124);
+        p.text("CALL", F_HELV, 34, 80, 112, 0xb3122a, 120), p.text("18", F_HELV, 74, 80, 58, 0xb3122a, 120);
+      });
+    }
+    if (!NEW_YORK) {  // the four lines whose buses are about: over the windscreen, on the long plates under the windows and at the back
+      static const struct {
+        const char *no, *to, *via, *stops[8];
+        unsigned ground, ink;
+      } line[4] = {{"38", "PORTE D'ORLEANS", "Chatelet - Denfert", {"Gare du Nord", "Gare de l'Est", "Chatelet", "St-Michel", "Luxembourg", "Port-Royal", "Denfert-Rochereau", "Porte d'Orleans"}, 0x2f5fa8, 0xffffff},
+                   {"96", "MONTPARNASSE", "Oberkampf - Odeon", {"Porte des Lilas", "Menilmontant", "Oberkampf", "Turenne", "Hotel de Ville", "St-Michel", "Odeon", "Montparnasse"}, 0xe8b53a, 0x18181a},
+                   {"72", "HOTEL DE VILLE", "Alma - Concorde", {"Porte de St-Cloud", "Pont Mirabeau", "Bir-Hakeim", "Alma-Marceau", "Concorde", "Palais-Royal", "Louvre-Rivoli", "Hotel de Ville"}, 0xc6d840, 0x18181a},
+                   {"63", "PORTE DE LA MUETTE", "Invalides - Trocadero", {"Gare de Lyon", "Maubert", "Odeon", "Solferino", "Invalides", "Alma-Marceau", "Trocadero", "La Muette"}, 0xb9d7ea, 0x18181a}};
+      for (int i = 0; i < 4; i++) {
+        const auto &l = line[i];
+        busFront[i] = A.add(784, 104, [&](Paint &p) {
+          p.all(0x07080a);
+          p.fill(l.ground, 4, 4, 180, 96);
+          p.text(l.no, F_HELV, 96, 94, 52, l.ink, 170);
+          p.text(l.to, F_VCR, 48, 488, 76, 0xc3cb5e, 580);
+          p.text(l.via, F_VCR, 34, 488, 28, 0xc3cb5e, 580);
+        });
+        busPlate[i] = A.add(800, 88, [&](Paint &p) {
+          p.all(l.ground);
+          for (float x : {52.f, 748.f}) p.text(l.no, F_HELV, 78, x, 44, l.ink, 96);
+          p.line(l.ink, 130, 44, 670, 44, 3);
+          for (int k = 0; k < 8; k++) {
+            const float x = 138 + k * 75;
+            p.disc(l.ink, x, 44, 6);
+            p.text(l.stops[k], F_HELV, 15, x, k & 1 ? 20 : 68, l.ink, 146);
+          }
+        });
+        busTail[i] = A.add(340, 80, [&](Paint &p) {
+          p.all(l.ground);
+          p.text(l.no, F_HELV, 72, 52, 40, l.ink, 92);
+          p.text(l.to, F_COND, 38, 220, 42, l.ink, 226);
+        });
+      }
+    }
     busNum = A.add(330, 74, [&](Paint &p) {
       if (NEW_YORK) p.text("METRO TRANSIT", F_HELV, 36, 165, 50, 0x14357a, 320);
       p.text("5127", F_COND, 28, 165, 16, 0x14357a, 100);
@@ -44862,6 +44904,11 @@ static bool truckLike(int k) { return oldKind(k) == VK_TRUCK || k == VK_TANKER |
 static bool busLike(int k) { return oldKind(k) == VK_BUS; }
 static const vec3 AMBULANCE = rgb(0xf3f4ef);  // a van in this white is one, see CarArt::draw
 static bool policeCar(int k) { return oldKind(k) == VK_POLICE; }  // a car or the van
+static bool fireEngine(int k) {
+  static const int it = kitWith("A FIRE ENGINE", -1);
+  return k == it && k >= 0;
+}
+static bool hasSiren(int k) { return policeCar(k) || fireEngine(k); }
 static bool vanLike(int k) { return oldKind(k) == VK_VAN || oldKind(k) == VK_EDV || (policeCar(k) && kitCar(k) && kitOf(k).doors < 3); }  // the van of the police too: it has their duties, but the body of a van
 static bool openBed(int k) { return oldKind(k) == VK_R1T; }  // a pick-up: its tailgate falls open downwards
 static bool hatchback(int k) { return kitCar(k) ? kitOf(k).gate : k == VK_COMPACT || k == VK_SUV || k == VK_TESLAY || k == VK_TESLAX || k == VK_CIVIC || k == VK_PRIUS || k == VK_DOLPHIN; }  // the rear window belongs to the lid
@@ -65904,10 +65951,10 @@ inline void Garage::draw(const Snap &s, const View &vw) {
       lit(LT_BLUE, row);
       for (float q : {1.f, -1.f}) R.light(o.p + fwd * (sp.half.x * q) + up * .7f, vec3{.25f, .60f, 1} * (lerp(1.6f, 3.4f, night) * (.8f + .2f * osc(s.t * 1.6f))), 12);
     }
-    if (L & VL_SIREN && policeCar(k) && flashes < 5) {
+    if (L & VL_SIREN && hasSiren(k) && flashes < 5) {
       flashes++;
       if (strobe)
-        R.light(o.p + up * (sp.cy * 2 + .35f) + rt * (fl < .5f ? -.35f : .35f), (NEW_YORK && fl < .5f ? vec3{1, .08f, .06f} : vec3{.10f, .22f, 1}) * lerp(1.2f, 5.f, night),
+        R.light(o.p + up * (sp.cy * 2 + .35f) + rt * (fl < .5f ? -.35f : .35f) + fwd * (fireEngine(k) ? 3.2f : 0.f), (NEW_YORK && fl < .5f ? vec3{1, .08f, .06f} : vec3{.10f, .22f, 1}) * lerp(1.2f, 5.f, night),
                 17);
     }
     if (night > .15f && D < 130 && beams < 12 && L & VL_HEAD && (lampL || lampR)) {
@@ -71401,6 +71448,7 @@ struct Traffic {
   std::vector<int> cand;
 
   void clearKerbs();
+  void fireStands();
   void init();
   void step(float dt, vec3 c);
   void drawSignals(MB &b, vec3 eye);
@@ -75002,8 +75050,8 @@ struct Player {
     k.steer = axis(in, K_RIGHT, K_LEFT);
     k.hand |= in.down[K_OLLIE] || parked;
     k.jump = in.down[K_OLLIE];
-    k.horn = in.down[K_HORN] && !policeCar(c.kind);
-    if (in.hit[K_HORN] && policeCar(c.kind)) c.siren = !c.siren;
+    k.horn = in.down[K_HORN] && !hasSiren(c.kind);
+    if (in.hit[K_HORN] && hasSiren(c.kind)) c.siren = !c.siren;
     if (k.horn && in.hit[K_HORN]) gEvents.push(EV_HORN, c.p, 1, c.id, 0);
     if (!two) {
       if (in.hit[K_Q]) signal(VL_LEFT);
@@ -84361,6 +84409,32 @@ inline void Traffic::clearKerbs() {
     if (!bad[i]) spot[n++] = spot[i];
   spot.resize(n);
 }
+// A fire engine stands before the barracks of the brigade, over two spaces at the kerb
+inline void Traffic::fireStands() {
+  const int kind = kitWith("A FIRE ENGINE", -1);
+  static const double at[][2] = {{2.3432, 48.8634}, {2.3325, 48.8668}, {2.3322, 48.8797}, {2.3627, 48.8848}, {2.3625, 48.8549}, {2.3530, 48.8474}, {2.3305, 48.8522}, {2.2925, 48.8851}, {2.2925, 48.8470},
+                                 {2.2790, 48.8680}, {2.3330, 48.8895}, {2.4040, 48.8725}, {2.3850, 48.8478}, {2.3785, 48.8620}, {2.2745, 48.8490}, {2.3445, 48.8380}, {2.3190, 48.8330}, {2.3640, 48.8265}};
+  if (kind < 0) return;
+  for (auto &q : at) {
+    const vec2 c = parisAt(q[0], q[1]);
+    float best = 160;  // no two spaces nearer than that: none stands there
+    Spot o;
+    for (auto &row : parisBays())
+      for (size_t i = 0; i + 1 < row.size(); i++) {
+        const ParisBay &a = row[i], &b = row[i + 1];
+        const float d = len(vec2{a.p.x, a.p.z} - c);
+        if (d > best || a.side != b.side || len(a.p - b.p) > ParisBay::L + .4f || fabsf(sinf(a.yaw - b.yaw)) > .03f) continue;
+        best = d;
+        const vec3 f = yawDir(a.yaw), out = vec3{f.z, 0, -f.x} * a.side;  // from the kerb to the road: it is broader than a car
+        o.p = (a.p + b.p) * .5f + out * .32f, o.yaw = a.yaw, o.kind = (int16_t)kind;
+      }
+    if (best >= 160) continue;
+    const vec3 f = yawDir(o.yaw);
+    for (auto &p : spot)
+      if (fabsf(p.p.y - o.p.y) < 3 && fabsf(dot(p.p - o.p, f)) < VEH[kind].half.x + 2.8f && fabsf(dot(p.p - o.p, vec3{f.z, 0, -f.x})) < 1.8f) p.kind = -1;
+    spot.push_back(o);
+  }
+}
 inline void Traffic::init() {
   survey();
   const int nb = NEW_YORK ? (int)gMap.block.size() : (int)paris().street.size();
@@ -84587,7 +84661,7 @@ inline void Traffic::init() {
     o.kind = (int8_t) std::array<int, 4>{VK_SCOOTER, VK_SPORTBIKE, VK_CHOPPER, VK_BMX}[u.i(4)];
     spot.push_back(o);
   }
-  if (!NEW_YORK) clearKerbs();
+  if (!NEW_YORK) fireStands(), clearKerbs();
   for (auto &o : spot)
     if (o.medic) o.kind = (int16_t)kitWith("AN AMBULANCE", VK_VAN);
     else if (o.kind >= 0) o.kind = (int16_t)newer(o.kind, (uint32_t)(int)floorf(o.p.x * 3) * 31u + (uint32_t)(int)floorf(o.p.z * 3));
@@ -84664,7 +84738,8 @@ inline int Traffic::kindFor(int id) {
   for (float x : w) sum += x;
   float f = r.f() * sum;
   for (int k = 0; k < VK_N; k++)
-    if ((f -= w[k]) < 0) return newer(k == VK_DELOREAN && r.chance(.12f) ? (int)VK_TIMECAR : k, (uint32_t)(f * -1e4f));  // one in eight of an already rare car
+    if ((f -= w[k]) < 0 && !NEW_YORK && k == VK_TRUCK && r.chance(.045f)) return kitWith("A FIRE ENGINE", VK_TRUCK);
+    else if (f < 0) return newer(k == VK_DELOREAN && r.chance(.12f) ? (int)VK_TIMECAR : k, (uint32_t)(f * -1e4f));  // one in eight of an already rare car
   return VK_CAB;
 }
 // Could the player notice something appearing at p? Behind him, round a corner or beyond reach he could not.
@@ -85821,7 +85896,7 @@ inline void Traffic::move(int i, float dt) {
   a.late = a.late ? a.acc < -.25f || a.v < .25f : a.acc < -.9f || a.v < .02f;
   const bool dark = gEnv.lamps() || gEnv.rain > .3f || sp.cls == VC_MOTO;
   a.lights = s | (a.late && sp.cls != VC_BICYCLE ? VL_BRAKE : 0) | (dark && sp.cls != VC_BICYCLE ? VL_HEAD : 0) | (a.vacant ? VL_TAXI : 0) |
-             (a.honk > 0 ? VL_HORN : 0);
+             (a.honk > 0 ? VL_HORN : 0) | (fireEngine(a.kind) && a.gen % 5 < 3 && a.drv >= 0 && !a.limp ? VL_SIREN : 0);  // three in five are called out
 }
 // Hands the agent's state to its vehicle.
 inline void Traffic::sync(int i, float dt) {
@@ -85987,7 +86062,7 @@ inline void Traffic::ponder(int i, float dt) {
         a.halt = H_NONE, a.haltLane = -1;
       else
         a.haltT = r.r(4, 9), a.haltLat = l.phase == 1 ? .32f : .9f, a.vacant = !a.vacant;
-    } else if ((vanLike(a.kind) || truckLike(a.kind)) && l.right < 0 && l.left >= 0 && l.spd < 16 && a.age > 5 && gEnv.hour > 6 && gEnv.hour < 21 &&
+    } else if ((vanLike(a.kind) || (truckLike(a.kind) && !fireEngine(a.kind))) && l.right < 0 && l.left >= 0 && l.spd < 16 && a.age > 5 && gEnv.hour > 6 && gEnv.hour < 21 &&
                r.chance(.028f * dt / .27f)) {
       int n = 0;
       for (auto &o : ag)
@@ -86086,7 +86161,7 @@ inline void Traffic::hear(vec3) {
   if (tick % 15 == 0)
     for (auto &v : cars.v)
       if (v.on &&
-          ((v.siren && len(v.v) > 4) ||
+          (((v.siren || v.lights & VL_SIREN) && len(v.v) > 4) ||
            (v.id == hero.veh && hero.heat > 1 &&
             len(v.v) >
                 8))) {  // sirens, and whoever they are after: out to the sides, over the crossing if that is close, and nobody drives in from the side streets
