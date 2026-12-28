@@ -829,7 +829,10 @@ void WayKit::hall() {
         }
         if (a.size() > 1) sweep(c, a, {C, UP + SP, 0}, false, kit.wall, true);
         if (e.size() > 1) sweep(c, e, {C, UP + SP, 0}, false, kit.wall, true);
-        if (b.size() > 1 && !(fine && look->lamp == 'm')) sweep(c, b, {C, UP + SP, 0}, false, hallSkin('p', look->arch ? look->arch : 0xf1eee6, look->worn).f, true);  // under blue light HallDress::coloured puts it up
+        if (b.size() > 1 && !(fine && look->lamp == 'm')) {  // under blue light HallDress::coloured puts it up
+          const HallSkin s_ = hallSkin(look->tile == 'c' ? 'v' : 'p', look->arch ? look->arch : 0xf1eee6, look->worn);  // over walls of metal it is of panels
+          laid(m, s_.k, [&] { sweep(c, b, {C, UP + SP, 0}, false, s_.f, true); });
+        }
         return;
       }
       laid(m, laid_, [&] { sweep(c, p, {C, UP + SP, 0}, false, kit.wall, !kit.flat); });

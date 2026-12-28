@@ -348,6 +348,11 @@ void HallDress::work(Dig &d, float u, char what, float g, float out, int nth) co
     case 'K': chest(d, 0, g, .98f, 2.42f, k.vault == 'L' ? .26f : .50f, LookArt::screen[nth & 1], night, .20f); break;
     case 'Q': slab(u, 0, g, 4.05f, .85f, .85f + 4.05f * 176 / 400, out, LookArt::blue[nth & 1], .12f, night); break;
     case 'V': wing(d, u, g, out); break;
+    case 'h': bust(d, g); break;
+    case 'Y': case 'y':
+      paper(u, 0, g, 8.0f, .30f, w.face[g < 0].up(.30f, 3.45f), .02f, LookArt::script[nth % 3], print(.02f));
+      if (what == 'y') seats(d, 0, g);
+      break;
     case 'O': porthole(u, g, nth); break;
     case 'R': {  // and a bright line of light at the foot of the wall shows between their feet
       const float X = ((k.row - 1) * hallPitch(k) + 1.30f) * .5f - .24f, v = V(g, .4f) - g * .27f;

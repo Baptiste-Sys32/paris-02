@@ -4,6 +4,62 @@
 //     seats, trays with bare tubes, ribs across the vault, a hall all of
 //     copper. Included by metro_looks.inc, whose codes and tools are used here.
 // ============================================================================
+// A line of joined handwriting, white of nothing round it. S: how high a small letter without a stem is; x, y: where its line begins.
+static void write(Paint &p, const char *say, float S, float x, float y) {
+  struct Letter {
+    char c;
+    float next;           // where the following one begins, in heights of a small letter as all of this
+    std::vector<vec2> p;  // the pen goes through these; {9, 0}: it is lifted
+  };
+  static const std::vector<Letter> all{
+      {'a', 1.12f, {{0, .02f}, {.2f, .35f}, {.62f, .92f}, {.86f, .92f}, {.5f, 1}, {.16f, .55f}, {.26f, .06f}, {.56f, .14f}, {.86f, .95f}, {.8f, .3f}, {.92f, .02f}, {1.12f, .12f}}},
+      {'d', 1.12f, {{0, .02f}, {.2f, .35f}, {.62f, .92f}, {.84f, .9f}, {.5f, 1}, {.16f, .55f}, {.26f, .06f}, {.56f, .14f}, {.95f, 2.2f}, {.8f, .3f}, {.92f, .02f}, {1.12f, .12f}}},
+      {'e', .86f, {{0, .12f}, {.42f, .48f}, {.62f, .82f}, {.42f, 1}, {.14f, .6f}, {.24f, .08f}, {.55f, .02f}, {.86f, .12f}}},
+      {'f', .7f, {{0, .12f}, {.4f, 1.3f}, {.56f, 2.2f}, {.4f, 2.35f}, {.24f, 1.2f}, {.1f, -1.1f}, {.28f, -1.05f}, {.26f, -.05f}, {.7f, .12f}}},
+      {'g', 1.12f, {{0, .02f}, {.2f, .35f}, {.62f, .92f}, {.86f, .92f}, {.5f, 1}, {.16f, .55f}, {.26f, .06f}, {.56f, .14f}, {.88f, .95f}, {.78f, -.4f}, {.45f, -1.15f}, {.18f, -.9f}, {.6f, -.25f}, {1.12f, .12f}}},
+      {'h', 1.05f, {{0, .12f}, {.42f, 1.3f}, {.55f, 2.2f}, {.38f, 2.35f}, {.24f, 1.2f}, {.18f, 0}, {9, 0}, {.2f, .35f}, {.5f, .95f}, {.74f, .85f}, {.7f, .25f}, {.82f, .02f}, {1.05f, .12f}}},
+      {'i', .62f, {{0, .12f}, {.28f, .95f}, {.24f, .25f}, {.38f, .02f}, {.62f, .12f}, {9, 0}, {.36f, 1.42f}, {.4f, 1.5f}}},
+      {'l', .66f, {{0, .12f}, {.42f, 1.3f}, {.55f, 2.2f}, {.38f, 2.35f}, {.24f, 1.2f}, {.24f, .25f}, {.4f, .02f}, {.66f, .12f}}},
+      {'m', 1.5f, {{0, .12f}, {.24f, .95f}, {.18f, 0}, {9, 0}, {.2f, .35f}, {.46f, .95f}, {.66f, .85f}, {.58f, 0}, {9, 0}, {.62f, .35f}, {.9f, .95f}, {1.14f, .85f}, {1.1f, .25f}, {1.24f, .02f}, {1.5f, .12f}}},
+      {'n', 1.05f, {{0, .12f}, {.24f, .95f}, {.18f, 0}, {9, 0}, {.2f, .35f}, {.5f, .95f}, {.74f, .85f}, {.7f, .25f}, {.82f, .02f}, {1.05f, .12f}}},
+      {'o', .96f, {{0, .12f}, {.25f, .7f}, {.45f, 1}, {.14f, .55f}, {.3f, .03f}, {.68f, .35f}, {.62f, .92f}, {.42f, 1}, {.62f, .78f}, {.96f, .86f}}},
+      {'p', 1, {{0, .12f}, {.26f, .95f}, {.1f, -1.15f}, {9, 0}, {.18f, .45f}, {.5f, 1}, {.76f, .7f}, {.58f, .08f}, {.22f, .1f}, {.6f, -.02f}, {1, .12f}}},
+      {'r', .8f, {{0, .12f}, {.26f, 1.08f}, {.32f, .86f}, {.58f, .88f}, {.48f, .25f}, {.6f, .02f}, {.8f, .12f}}},
+      {'s', .8f, {{0, .12f}, {.4f, 1.05f}, {.44f, .82f}, {.6f, .35f}, {.4f, 0}, {.12f, .12f}, {.5f, .02f}, {.8f, .12f}}},
+      {'t', .76f, {{0, .12f}, {.36f, 1}, {.48f, 1.75f}, {.3f, .6f}, {.36f, .05f}, {.55f, .03f}, {.76f, .12f}, {9, 0}, {.05f, 1.18f}, {.82f, 1.3f}}},
+      {'w', 1.3f, {{0, .12f}, {.2f, .95f}, {.18f, .2f}, {.34f, .02f}, {.58f, .4f}, {.62f, .95f}, {.6f, .2f}, {.76f, .02f}, {1.02f, .45f}, {1, .98f}, {1.12f, .78f}, {1.3f, .86f}}},
+      {'y', 1.1f, {{0, .12f}, {.22f, .95f}, {.2f, .25f}, {.4f, .06f}, {.68f, .4f}, {.84f, .95f}, {.74f, -.4f}, {.42f, -1.15f}, {.16f, -.9f}, {.6f, -.25f}, {1.1f, .12f}}},
+  };
+  for (; *say; say++) {
+    const Letter *l = nullptr;
+    for (auto &q : all)
+      if (q.c == *say) l = &q;
+    if (!l) {
+      x += S * .55f;
+      continue;
+    }
+    for (size_t a = 0; a < l->p.size();) {
+      size_t b = a;
+      while (b < l->p.size() && l->p[b].x < 8) b++;
+      vec2 last{};
+      float was = S * .08f;
+      for (size_t j = 0; j <= (b - a - 1) * 8; j++) {
+        const size_t i = std::min(a + j / 8, b - 2);
+        const float f = j / 8.f - (i - a);
+        const vec2 A = l->p[i > a ? i - 1 : a], B = l->p[i], C = l->p[i + 1], D = l->p[std::min(i + 2, b - 1)];
+        const vec2 q = (B * 2.f + (C - A) * f + (A * 2.f - B * 5.f + C * 4.f - D) * (f * f) + (B * 3.f - A - C * 3.f + D) * (f * f * f)) * .5f, e{x + (q.x + .30f * q.y) * S, y + q.y * S};
+        if (j) {  // down the pen presses, up it hardly touches
+          const vec2 d = norm(e - last);
+          const float w = S * (.055f + .20f * powf(std::max(0.f, -d.y), 1.2f) + .05f * fabsf(d.x));
+          p.line(0x18161a, last.x, last.y, e.x, e.y, (w + was) * .5f), was = w;
+        }
+        last = e;
+      }
+      a = b + 1;
+    }
+    x += S * l->next;
+  }
+}
 void LookArt::deep(const std::function<void(vec4 &, int, int, const std::function<void(Paint &)> &)> &add) {
   add(wing, 256, 184, [](Paint &p) {  // narrow behind the seats, wide above them, with round corners; it takes the colour of the row
     auto shape = [&](float in, unsigned c) {
@@ -46,6 +102,36 @@ void LookArt::deep(const std::function<void(vec4 &, int, int, const std::functio
   });
   add(points, 512, 12, [](Paint &p) {
     for (int i = 0; i < 16; i++) p.disc(0xfff6e0, i * 32 + 16, 6, 5);
+  });
+  // ---- handwriting, a bust and a printed cloth ----
+  for (int i = 0; i < 3; i++) add(script[i], 800, 345, [i](Paint &p) { write(p, i == 0 ? "words fly" : i == 1 ? "all night" : "the poem", i == 0 ? 92 : 95, 26, 116); });
+  add(LookArt::bust, 176, 224, [](Paint &p) {  // the back of the niche: an old theatre, painted dark, and four small drawings
+    for (int y = 0; y < 56; y++) p.fill(Kit::hex(lerp(vec3{.20f, .06f, .06f}, vec3{.52f, .24f, .17f}, y / 55.f)), 0, y * 4.f, 176, 4.4f);
+    for (int k = 0; k < 9; k++) p.poly(k & 1 ? 0x6a2620 : 0x4a1614, {{k * 20.f - 2, 224}, {k * 20.f + 18, 224}, {k * 20.f + 15, 96}, {k * 20.f + 2, 96}});
+    for (int k = 0; k < 7; k++) p.disc(0xc9a050, 14 + k * 25.f, 92, 3);
+    for (int k = 0; k < 4; k++) {
+      const float x = 118 + (k & 1) * 28.f, y = 24 + (k >> 1) * 32.f;
+      p.fill(0xe6d8b8, x, y, 23, 27), p.disc(0x6a5844, x + 11, y + 17, 5), p.fill(0x6a5844, x + 4, y + 4, 14, 8);
+    }
+  });
+  add(cloth, 920, 236, [](Paint &p) {  // night blue, and on it loose flowers and sparks in orange and red
+    p.all(0x141d3c);
+    Rng r(2024);
+    for (int k = 0; k < 26; k++) p.poly(k & 1 ? 0x1c2a55 : 0x101730, {{r.r(-40, 900), r.r(-20, 236)}, {r.r(0, 960), r.r(0, 236)}, {r.r(0, 960), r.r(0, 256)}}, .8f);
+    static const unsigned c[] = {0xe2702a, 0xc8362c, 0xf0a040, 0x8a2440, 0xf4d8a0};
+    for (int k = 0; k < 30; k++) {
+      const float x = 14 + k * 30.4f + r.r(-10, 10), y = r.r(16, 220), s = r.r(8, 27);
+      const unsigned q = c[r.i(4)];
+      if (k % 3) {
+        const int n = 5 + r.i(3);
+        for (int j = 0; j < n; j++) {
+          const float a = TAU * j / n + k, b = .32f;
+          p.poly(q, {{x, y}, {x + s * cosf(a - b), y + s * sinf(a - b)}, {x + s * 1.35f * cosf(a), y + s * 1.35f * sinf(a)}, {x + s * cosf(a + b), y + s * sinf(a + b)}});
+        }
+        p.disc(c[(k + 2) % 5], x, y, s * .26f);
+      } else
+        for (int j = 0; j < 9; j++) p.disc(q, x + r.r(-22, 22), y + r.r(-26, 26), r.r(1.2f, 3.4f));
+    }
   });
   // ---- the hall of copper ----
   add(studs, 1024, 20, [](Paint &p) {  // a strap with one row of rivets, in the colour of what it lies on
@@ -176,6 +262,8 @@ struct HallRib {
 static const HallRib HALL_RIB[] = {
     {"4", "Montparnasse - Bienvenue", 9.5f, 1.30f, .62f, 0},
     {"4", "Barbes - Rochechouart", -17, 1.60f, 0, 3.95f},
+    {"4", "Gare de l'Est", -7.7f, .40f, 0, 3.74f},
+    {"4", "Gare de l'Est", 7.7f, .40f, 0, 3.74f},
     {"11", "Chatelet", -13, 1.10f, .60f, 0},
     {"11", "Republique", 29, 1.50f, 0, 3.75f},
     {"11", "Jourdain", 26, 1.30f, 0, 3.80f},
@@ -330,6 +418,48 @@ void HallDress::divide(bool fine) {
     for (float e : {-1.f, 1.f}) w.curtain(w.cut(part(e * (half - .02f))), 0, -2.6f, 2.6f, {0}, [&](float, float v) { return vec2{UP + h.top(v) - .02f, std::max(UP + h.top(v) - .02f, w.tube.crown + .1f)}; }, e, tiles(TI_BORE, BORE_COL, .92f));
   else  // a white beam along the heads of the doors
     for (float g : {-1.f, 1.f}) w.bar(along(-half + .3f, half - .3f), g * (E + .52f), 0, UP + 3.22f, UP + 3.60f, .20f, S(0xe9e7e0, M_PLAIN, .35f), true);
+}
+
+// ---- h: the bust of a speaker of 1792 behind glass, in a niche lit from above ----
+void HallDress::bust(Dig &d, float g) const {
+  const float b = V(g, .5f) - g * .04f, f = b - g * .46f, X = .98f;
+  const Finish frame = S(0xa9adb0, M_METAL, .35f, 0, .7f), step = S(0x19191b, M_PLAIN, .3f), stone = S(0x8b8f92, M_METAL, .5f, 0, .25f), shirt = S(0xa9adb0, M_METAL, .45f, 0, .25f);
+  d.m.st = print(.20f);
+  pane(d.m, {g * X, .34f, b}, {-g * X, .34f, b}, {-g * X, 2.42f, b}, {g * X, 2.42f, b}, {0, 0, -g}, LookArt::bust);
+  d.block({-X - .10f, 0, f}, {X + .10f, .34f, b}, step, 4);
+  for (float e : {-X - .05f, X + .05f}) d.block({e - .05f, .34f, f}, {e + .05f, 2.46f, b}, frame, 4 | 8);
+  d.block({-X - .10f, 2.42f, f}, {X + .10f, 2.72f, b}, frame);
+  for (int i = 0; i < 9; i++) d.along(-.80f + i * .19f, -.68f + i * .19f, f - g * .003f, 2.52f, 2.62f, -g, step);  // slits for the air
+  d.block({-.55f, .34f, f + g * .10f}, {.05f, 1.02f, b - g * .06f}, S(0x9a3526, M_PLAIN, .4f), 4);
+  const vec3 c{-.25f, 1.02f, f + g * .23f};
+  auto P = [&](float x, float y, float z) { return c + vec3{x, y, -g * z}; };
+  static const float R[][4] = {{0, .11f, .08f, 0}, {.05f, .20f, .11f, 0}, {.15f, .245f, .125f, 0}, {.22f, .15f, .10f, .01f}, {.27f, .085f, .085f, .02f}, {.33f, .075f, .08f, .03f}};
+  Ring q[6];
+  for (int i = 0; i < 6; i++) q[i] = {P(0, R[i][0], R[i][3]), vec3{R[i][1], 0, 0}, vec3{0, 0, R[i][2]}, stone.col, M_METAL, .5f};
+  d.m.st = stone, d.m.loft(q, 6, 9);
+  orb(d.m, P(0, .43f, .035f), {.095f, .125f, .105f}, 8, 3), orb(d.m, P(0, .47f, -.02f), {.125f, .115f, .12f}, 8, 3);
+  for (float e : {-1.f, 1.f}) orb(d.m, P(e * .115f, .41f, -.02f), {.04f, .055f, .05f}, 5, 2);
+  d.m.st = shirt, orb(d.m, P(0, .27f, .075f), {.075f, .06f, .05f}, 6, 2);
+  Kit::strut(d.m, P(-.04f, .25f, .11f), P(-.06f, .12f, .135f), .05f, .02f), Kit::strut(d.m, P(.04f, .25f, .11f), P(.05f, .10f, .135f), .05f, .02f);
+  d.g.st = S(0xcfe4e0, M_PANE, .08f, 0, .04f), d.g.quad({-X, .34f, f + g * .02f}, {X, .34f, f + g * .02f}, {X, 2.42f, f + g * .02f}, {-X, 2.42f, f + g * .02f});
+  d.m.st = S(0xffe6b8, M_GLOW, .4f, .22f), d.m.quad({-.7f, 2.41f, f + g * .10f}, {.7f, 2.41f, f + g * .10f}, {.7f, 2.41f, f + g * .16f}, {-.7f, 2.41f, f + g * .16f});
+  d.hard({-X - .1f, 0, f}, {X + .1f, 2.72f, V(g, 1)}, SF_METAL);
+}
+
+// ---- G: beside every row of seats two pale frames that rise from the floor along the wall and bend out over the platform ----
+void HallDress::frames(float g) const {
+  const Finish f = S(0xe6dfcc, M_PLAIN, .3f);
+  for (auto &q : set.side[g < 0]) {
+    if (!strchr("AVN", q.what)) continue;
+    const float X = q.len * .5f - .12f;
+    for (float e : {-X, X}) {
+      Dig d = here(q.u + e);
+      const vec3 p[] = {{0, 0, V(g, 0) - g * .14f}, {0, 2.30f, V(g, 2.3f) - g * .26f}, {0, 2.86f, V(g, 2.3f) - g * .62f}, {0, 3.0f, g * (E + 1.0f)}};
+      d.m.st = f;
+      for (int i = 0; i < 3; i++) Kit::strut(d.m, p[i], p[i + 1], .10f, .14f, i == 2);
+      d.hard({-.05f, 0, V(g, 0) - g * .30f}, {.05f, 2.2f, V(g, 0)}, SF_METAL, true);
+    }
+  }
 }
 
 void HallDress::vaults() {
