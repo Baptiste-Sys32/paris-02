@@ -268,6 +268,8 @@ static const HallLook HALL_LOOK[] = {
     {"8", "Strasbourg - Saint-Denis", 'D', 'b', .08f, 0, 0, 0, 0x4a4c4e, 'c', 'e', 1.40f, .52f, 1.95f, "Strasbourg|Saint-Denis", 'm', 0x2f3032, 'a', 0x8cc21f, 4, 'w', 0x9a9da0, 'a', 0xb9bda2, {"n s n p n s n B n s n p n s n v n s n b n s n", "n p n s n s n v n s n B n s n p n s n b n s n"}, 0, TILE_WHITE, "r"},
     {"=8", "Strasbourg - Saint-Denis", 'D', 'b', 0, 0, 0, 0, 0, '-', '-', 1, 1, 1, nullptr, 'l', 0x8a6c40, '-', 0, 0, 'w', 0, 'a', 0, {"", ""}},
     {"8", "Republique", 'D', 'b', 0, 0, 0, 0, 0, '-', 'e', 1.95f, .40f, 1.97f, nullptr, 'm', 0xdad7cc, 'm', 0xf4c51e, 5, 't', 0xe09a2c, 'a', 0xd9a22a, {"n s n s n p n B n s n s n v v n s n p n s n", "n p n s n s n v n s n p n s n B n s n s n p n"}, 0, TILE_WHITE, "red"},
+    {"8", "Lourmel", 'W', 'b', .1f, 0, 0x1a2870, 0, 0x343436, '-', 't', 2.40f, .66f, 1.95f, "LOURMEL", 'l', 0xb8862e, 'm', 0xe9e8e3, 4, 'b', 0x1b1b1d, 'r', 0xe8e8e2, {"n s n p n s n v n s n p n s n b n s n p n s n", "n p n p n p p n p n p p n p n p n p n"}, 0, TILE_WHITE, "r", 0, 0, nullptr, 8},
+    {"8", "Balard", 'W', 'b', 0, 0, 0x1a2870, 0, 0x5a3a26, 'c', 't', 2.10f, .62f, 1.95f, "BALARD", 'l', 0x774b32, 'a', 0xfac721, 4, 'b', 0x8d9092, 'c', 0xb9bcbe, {"n p p p n s n Z n p p n s n v n p p n s n", "n n n n n n n"}, 0, TILE_WHITE, "rK", 0, 0, nullptr, 8},
 };
 static const HallLook *hallLook(int stn, bool left = false) {  // left: what its left side has of its own, mostly nothing
   static const std::vector<const HallLook *> all = [] {
@@ -1906,7 +1908,9 @@ void HallDress::islands() {
       const float pitch = hallPitch(k), L = (k.row - 1) * pitch;
       for (int i = 0; i < k.row; i++) {
         const float x = i * pitch - L * .5f;
-        if (k.seat == 'a') bowl(d.m, {x, .61f, v}, g), d.m.st = S(k.base, M_METAL, .4f, 0, .5f), Kit::strut(d.m, {x, 0, v - g * .06f}, {x, .40f, v - g * .06f}, .09f, .09f);
+        if (k.seat == 'a' && h.wide)
+          for (float to : {1.f, -1.f}) bowl(d.m, {x, .61f, v + to * .30f}, to), d.m.st = S(k.base, M_METAL, .4f, 0, .5f), Kit::strut(d.m, {x, .20f, v + to * .05f}, {x, .40f, v + to * .22f}, .06f, .06f);
+        else if (k.seat == 'a') bowl(d.m, {x, .61f, v}, g), d.m.st = S(k.base, M_METAL, .4f, 0, .5f), Kit::strut(d.m, {x, 0, v - g * .06f}, {x, .40f, v - g * .06f}, .09f, .09f);
         else if (h.wide)
           for (float to : {1.f, -1.f}) shell(d.m, x, .44f, v + to * .10f, to);
         else if (k.seat != 'b') shell(d.m, x, .44f, v + g * .12f, -g);
@@ -1915,7 +1919,7 @@ void HallDress::islands() {
         for (float e : {-1.f, 1.f}) long_(d, 0, v - e * .02f, e);
         continue;
       }
-      if (k.seat == 'm') d.block({-L * .5f - .28f, .20f, v - .20f}, {L * .5f + .28f, .38f, v + .20f}, S(k.base, M_PLAIN, .4f)), d.block({-L * .4f - .12f, 0, v - .12f}, {-L * .4f + .12f, .20f, v + .12f}, S(k.base, M_PLAIN, .4f)), d.block({L * .4f - .12f, 0, v - .12f}, {L * .4f + .12f, .20f, v + .12f}, S(k.base, M_PLAIN, .4f));
+      if (k.seat == 'm' || h.wide) d.block({-L * .5f - .28f, .20f, v - .20f}, {L * .5f + .28f, .38f, v + .20f}, S(k.base, M_PLAIN, .4f)), d.block({-L * .4f - .12f, 0, v - .12f}, {-L * .4f + .12f, .20f, v + .12f}, S(k.base, M_PLAIN, .4f)), d.block({L * .4f - .12f, 0, v - .12f}, {L * .4f + .12f, .20f, v + .12f}, S(k.base, M_PLAIN, .4f));
       d.hard({-L * .5f - .32f, 0, v - (h.wide ? .55f : .30f)}, {L * .5f + .32f, .46f, v + (h.wide ? .55f : .30f)}, SF_METAL, true);
     }
     const float wide = h.twin ? 2.94f : k.pw, high = h.twin ? .43f : k.ph;
