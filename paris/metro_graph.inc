@@ -1018,7 +1018,7 @@ struct RoomGraph {
         else if (d.wall > 1) hi = std::min(hi, d.at - d.hw - .95f), street[d.wall - 2] = true;
       for (int k = 0; k < 2; k++) {  // one side may have a walk of its own
         const float other = std::max(lo, side[1 - k] + .95f), V = h.hw - HWALL, s = outOf(2 + k).y;
-        if (std::max(other, side[k] + .95f) <= std::min(gate[i], U - 3.2f) || other > hi || street[k] || side[k] + .30f > U - .1f || lo > -U + 3.3f || h.hw < 6) continue;
+        if (side[k] + .95f <= std::max(other, std::min(hi, U - 3.2f)) || other > hi || street[k] || side[k] + .30f > U - .1f || lo > -U + 3.3f || h.hw < 6) continue;
         aside[i] = {s, side[k] + .30f}, lo = other;
         break;
       }
