@@ -376,7 +376,11 @@ struct CarKit {
     for (int i = 0; i <= (int)deck(); i++) {
       End &e = end[i];
       const float x = i ? c.cornerR : c.corner;
-      e.u0 = nearest({x, .7f}, [&](float a) { const vec3 t = tub(a, top()); return vec2{t.x, t.z > .3f ? .7f : 0.f}; });
+      float w = 0;  // how wide the car is up to there: a corner is never near the middle, but the nose of an old car may be narrow altogether
+      for (auto &q : c.plan)
+        if (i ? q.x <= x : q.x >= x) w = std::max(w, fabsf(q.y));
+      w = std::min(.3f, w * .8f);
+      e.u0 = nearest({x, .7f}, [&](float a) { const vec3 t = tub(a, top()); return vec2{t.x, t.z > w ? .7f : 0.f}; });
       e.u1 = nearest({e.edge.back().y, e.edge.back().x}, [&](float a) { const vec3 t = tub(a, top()); return vec2{t.x, t.z}; });
       const vec3 on = tub(e.u1, top());  // the corner given is never quite on the skin: a gap would stand open there
       e.edge.back() = {on.z, on.x};
@@ -1207,7 +1211,9 @@ struct CarKit {
               const Finish rim = S(0x1a1b1c, M_PLAIN, .7f);
               wall(h, p[i], p[j], p[i] - n[i] * .017f, p[j] - n[j] * .017f, paint ? rim : dim(own, .40f), paint ? dim(rim, .3f) : dim(own, .04f), li, lj, true);
             }
-            if (!inside) wall(h, p[i] - n[i] * .017f, p[j] - n[j] * .017f, p[i] - n[i] * .018f + li * .012f, p[j] - n[j] * .018f + lj * .012f, black, black, n[i], n[j], false);
+            // the lip under the other side of the gap. None at the foot of the windscreen, where the metal bends up and it would stick out; round a bonnet it hangs lower, for the same reason
+            const vec3 low{0, what == CarShape::BONNET ? .012f : 0, 0};
+            if (!inside && q.sheet != COWL) wall(h, p[i] - n[i] * .017f, p[j] - n[j] * .017f, p[i] - n[i] * .018f + li * .012f - low, p[j] - n[j] * .018f + lj * .012f - low, black, black, n[i], n[j], false);
           } else if (what == CarShape::ARCH) {
             if (inside) continue;
             const vec3 a1 = p[i] - vec3{0, 0, .022f}, b1 = p[j] - vec3{0, 0, .022f};
