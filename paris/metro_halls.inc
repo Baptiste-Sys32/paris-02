@@ -255,6 +255,7 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Palais Royal - Musee du Louvre", 3, -1, MS_DERVAUX, 0},
     {"Palais Royal - Musee du Louvre", 4, -1, MS_CAST, MF_RED},
     {"Palais Royal - Musee du Louvre", 5, -1, MS_BEADS, 0},
+    {"Palais Royal - Musee du Louvre", 6, -1, MS_STONE, MF_SLAB},
     {"Palais Royal - Musee du Louvre", -1, -1, MS_GUIMARD, 0},
     {"Tuileries", 1, 0, MS_GUIMARD, MF_ARCH},
     {"Tuileries", -1, -1, MS_GUIMARD, 0},

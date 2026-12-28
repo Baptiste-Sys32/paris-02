@@ -631,15 +631,35 @@ class Town:
             open_ = {k['own'] for k in t.w.way if k['kind'] == 'street'}; t.dig(group, 'change', f, f['a'][4], f['b'][4], line={i}, gate=int(bool({f['a'][4], f['b'][4]} & open_))); t.log[group].append('line %s alone: a passage of %.0f m' % (t.N.line[t.N.stn[i].line].name, length(f['pts'])))
     def shared(t, group):
         """Openings that belong to a hall of another line and are too fine to stay shut till that one runs: a passage from that hall, within its gates, to the rooms of the first line."""
-        for name, line, no in (('Palais Royal - Musée du Louvre', '1', 5),):   # the canopy of glass beads on Place Colette
+        for name, line, no in (('Palais Royal - Musée du Louvre', '1', 5), ('Concorde', '1', 1), ('Concorde', '1', 4)):   # the canopy of glass beads on Place Colette; the stairs in the wall of the Tuileries, which lead to line 12 only
             if name != group: continue
-            m = next((m for m in t.mouths if m.group == group and m.kind == 0 and m.ent and m.ent.no == no), None); i = next(i for i in t.g[group] if t.N.line[t.N.stn[i].line].name == line)
+            i = next(i for i in t.g[group] if t.N.line[t.N.stn[i].line].name == line)
             A = t.together(group, {h['own'] for h in t.halls if h['group'] == group and h['stn'] == i})
-            if m is None or 30000 + m.way in A: continue
-            far = t.together(group, {30000 + m.way}); ports = lambda S: [p for h in t.halls if h['own'] in S and not h.get('kind') for p in doors(h, 'change', TUBE)]
-            f = t.w.find(ports(far), ports(A) + [p for p in t.w.joints(group, ('change',), TUBE) if p[4] in A], TUBE, most=6000000)
-            if f: t.dig(group, 'change', f, f['a'][4], f['b'][4], line={i}, gate=0); t.log[group].append('opening %d for line %s: a passage of %.0f m' % (no, line, length(f['pts'])))
+            m = next((m for m in t.mouths if m.group == group and m.kind == 0 and m.ent and m.ent.no == no and 30000 + m.way not in A), None)
+            if m is None: continue
+            far = t.together(group, {30000 + m.way}); ports = lambda S: [p for h in t.halls if h['own'] in S and not h.get('kind') for p in doors(h, 'change', TUBE)]; gate = 0
+            to = ports(A) + [p for p in t.w.joints(group, ('change',), TUBE) if p[4] in A]; f = t.w.find(ports(far), to, TUBE, most=6000000)
+            if not f: f = t.w.find([p for p in t.w.joints(group, ('street',), TUBE) if p[4] in far], to, TUBE, most=6000000); gate = 1   # from its way down, before the gates of that hall: then the passage has gates of its own
+            if f: t.dig(group, 'change', f, f['a'][4], f['b'][4], line={i}, gate=gate); t.log[group].append('opening %d for line %s: a passage of %.0f m' % (no, line, length(f['pts'])))
             else: t.log[group].append('opening %d stays without line %s' % (no, line))
+    def late(t, group):
+        """Entrances that `openings` left out only because it did not look far enough for the way down: the one in the Carrousel."""
+        for name, no in (('Palais Royal - Musée du Louvre', 6),):
+            e = next((e for e in t.ent if name == group and house(e.sign) == name and e.no == no), None)
+            if e is None or any(m.ent is e or m.ent and m.group == group and m.ent.no == no for m in t.mouths): continue
+            G, w = t.G, t.w; good = []; B = [p for h in t.halls if h['group'] == group and not h.get('kind') and not h.get('drop') for p in doors(h, 'street', TUBE)] + w.joints(group, ('street',), TUBE)
+            for s in sorted(t.spot.get(e.k, []), key=lambda s: s.cost)[:60]:
+                for bit, a in ((1, s.a), (2, s.a + math.pi)):
+                    if len(good) > 3 or not s.ways & bit or not t.roomy(s, a) or any(hyp(m.x - s.x, m.z - s.z) < 8.5 for m in t.mouths) or any(hyp(g[1].x - s.x, g[1].z - s.z) < 2.2 for g in good): continue
+                    m = Mouth(G, s.x, s.z, a, 0.); own = 50000 + len(t.mouths)
+                    if m.blocked(G) is not None or not G.w.w_floor(TUBE, GAP, w.base, *m.out, round(m.floor * 10.), *G.ints(())): continue
+                    for b in m.boxes(): G.add(b, own)
+                    f = w.find([(m.foot, m.out, round(m.floor * 10), 0., own)], B, TUBE, most=6000000); G.w.w_drop(own)
+                    if f: good.append((s.cost + .1 * f['cost'], s, m, f))
+            if not good: t.log[group].append('entrance %d: no way down' % no); continue
+            _, s, m, f = min(good, key=lambda q: q[0]); own = 50000 + len(t.mouths)
+            for b in m.boxes(): G.add(b, own)
+            k = t.dig(group, 'street', f, own, f['b'][4], gate=0); m.way = k['id']; m.own = own; m.ent = e; m.spot = s; m.group = group; m.kind = 0; t.mouths.append(m); t.log[group].append('entrance %d: a way down of %.0f m' % (no, length(f['pts'])))
     def eased(t, group):
         """Ways from the street whose last stairs end so near another passage that the game has to squeeze them into what is left (`lay` in metro_graph.inc): they look for another place to join."""
         def steep(k):   # the steepest of its stairs, once the end in the middle of the other passage and half of every bend are taken off
@@ -966,7 +986,7 @@ def main(res, town, ground, out, what='', a='0', b='1', only=''):
         for m in t.mouths:
             if m.kind == 0:
                 for q in m.boxes(): t.G.add(q, m.own)
-        for n in only.split('+'): t.level(n); t.alone(n); t.shared(n); t.eased(n); print(n, *t.log.get(n, []), sep=' | ')
+        for n in only.split('+'): t.level(n); t.alone(n); t.shared(n); t.late(n); t.eased(n); print(n, *t.log.get(n, []), sep=' | ')
         write(t, town, os.path.join(HERE, 'rooms.inc')); keep(t, J('all.pkl'), list(t.g))
     print('%s %d: %.0f s' % (what, a, time.time() - t0))
 if __name__ == '__main__': main(*sys.argv[1:])
