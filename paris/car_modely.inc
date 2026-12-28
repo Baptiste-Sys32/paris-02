@@ -59,7 +59,7 @@ static CarShape modelYShape() {
 
   // ---- finishes ----
   const Finish paint = S(0xffffff, M_CARPAINT, .22f), gloss = S(0x07080a, M_PLAIN, .07f), satin = S(0x16181a, M_PLAIN, .42f), black = S(0x08090a, M_PLAIN, .9f), under = S(0x111214, M_PLAIN, .8f), edge = S(0x3a3d41, M_PLAIN, .30f),
-               roof = S(0x0a0d12, M_PANE, .03f, 0, .74f), pale = S(0xe6ecf0, M_PLAIN, .10f, .05f), glass = S(0x2c3436, M_PANE, .05f, 0, .20f);
+               roof = S(0x0a0d12, M_PANE, .03f, 0, .74f), pale = S(0xe6ecf0, M_PLAIN, .10f, .05f), glass = S(0x2c3436, M_PANE, .05f, 0, .20f), tint = S(0x14181b, M_PANE, .05f, 0, .50f);
   const int TUB = CarKit::TUB, UPPER = CarKit::UPPER, ROOF = CarKit::ROOF;
   // ---- moving parts ----
   c.cut.push_back({C::DOOR_F, C::SIDE, q.side({{1452, 1034, 0}, {1398, 988, -1}, {1364, 902, -1}, {1354, 792, -1}, {1344, 621, -1}, {1334, 484, -1}, {1340, 391, -1}, {1386, 266, 12}, {1900, 272, -1}, {2537, 278, 0}, {2538, 374, -1}, {2533, 468, -1}, {2550, 576, -1}, {2566, 757, -1}, {2576, 905, -1}, {2605, 1008, -1}, {2634, 1112, 0},
@@ -83,8 +83,8 @@ static CarShape modelYShape() {
   c.cut.push_back({C::LAYER, C::SIDE, q.side({{1452, 1034, 0}, {1639, 1040, -1}, {1916, 1056, -1}, {2235, 1079, -1}, {2640, 1108, -1}, {2913, 1127, -1}, {3170, 1138, -1}, {3420, 1159, -1}, {3661, 1193, -1}, {3805, 1226, -1}, {3919, 1274, -1}, {4018, 1337, 6}, {3870, 1390, -1}, {3691, 1442, -1}, {3354, 1497, -1},
                                              {3064, 1529, -1}, {2804, 1541, -1}, {2598, 1538, -1}, {2405, 1523, -1}, {2196, 1490, -1}, {1996, 1418, -1}, {1786, 1317, -1}, {1598, 1198, -1}, {1506, 1127, -1}, {1430, 1056, 0}}), 0, gloss, {}, {}, 1});
   c.cut.push_back({C::PANE, C::SIDE, q.side({{1660, 1064, 10}, {1900, 1077, 0}, {2235, 1098, 0}, {2583, 1123, 10}, {2636, 1310, 0}, {2694, 1516, 10}, {2560, 1514, -1}, {2428, 1497, -1}, {2173, 1442, -1}, {1966, 1366, -1}, {1796, 1280, 14}}), -.004f, glass, {}, {}, 1});
-  c.cut.push_back({C::PANE, C::SIDE, q.side({{2738, 1134, 10}, {3000, 1149, 0}, {3250, 1162, 0}, {3500, 1181, 0}, {3626, 1204, 10}, {3608, 1424, 12}, {3343, 1475, -1}, {3069, 1506, -1}, {2808, 1516, 10}}), -.004f, glass, {}, {}, 1});
-  c.cut.push_back({C::PANE, C::SIDE, q.side({{3664, 1213, 10}, {3775, 1236, -1}, {3872, 1277, -1}, {3950, 1330, 10}, {3774, 1386, -1}, {3646, 1417, 10}}), -.003f, glass, {}, {}, 1});
+  c.cut.push_back({C::PANE, C::SIDE, q.side({{2738, 1134, 10}, {3000, 1149, 0}, {3250, 1162, 0}, {3500, 1181, 0}, {3626, 1204, 10}, {3608, 1424, 12}, {3343, 1475, -1}, {3069, 1506, -1}, {2808, 1516, 10}}), -.004f, tint, {}, {}, 1});
+  c.cut.push_back({C::PANE, C::SIDE, q.side({{3664, 1213, 10}, {3775, 1236, -1}, {3872, 1277, -1}, {3950, 1330, 10}, {3774, 1386, -1}, {3646, 1417, 10}}), -.003f, tint, {}, {}, 1});
   // from far off all of it is dark
   c.cut.push_back({C::LAYER, C::SIDE, q.side({{1440, 1040, 0}, {1800, 1052, 0}, {3500, 1168, 0}, {4018, 1337, 0}, {3100, 1525, 0}, {2300, 1510, 0}}), -.002f, gloss, {}, {}, 2, 0, 255, 2});
   c.cut.push_back({C::LAYER, C::TOP, {{q.x(2300), 0, -.05f, 0}, {q.x(2300), 0, .59f, 0}, {q.x(4450), 0, .44f, 0}, {q.x(4450), 0, -.05f, 0}}, 0, gloss, {}, {}, 2, 0, UPPER | ROOF, 2});
@@ -150,12 +150,12 @@ static CarShape modelYShape() {
   c.glow.push_back({LT_IND_R, C::CORNER_B, q.corner({{4518, 1062, 735, 0}, {4508, 1062, 742, 0}, {4484, 1015, 772, 0}, {4494, 1015, 764, 0}}), 0xff9a1e, .34f});
   c.glow.push_back({LT_REV, C::CORNER_B, q.corner({{4545, 1088, 698, 0}, {4500, 1010, 765, 0}, {4498, 994, 765, 0}, {4540, 994, 712, 0}, {4562, 1060, 696, 0}}), 0xf4f8ff, .26f});
   // ---- fitted to it ----
-  c.mirror = {q.x(1715), 1.132f, .972f}, c.mirrorHalf = {.075f, .062f, .096f};
+  c.mirror = {q.x(1715), 1.132f, .972f}, c.mirrorHalf = {.084f, .064f, .100f}, c.mirrorFlat = true;
   c.mirrorF = paint;
   c.plateF = {.520f, .012f}, c.plateR = {.478f, .010f}, c.plateOnR = VP_BUMP_R;
   c.aerial = {0, 0, 2};
   C::Rim helix, photon;  // twenty inch in silver, five pairs of broad blades that lean; nineteen inch, dark
-  helix.n = 5, helix.pair = .62f, helix.in = .060f, helix.out = .098f, helix.twist = -.36f, helix.rim = .760f, helix.dome = -.12f, helix.nuts = 5, helix.capR = .17f, helix.f = S(0xb4b9be, M_METAL, .24f, 0, .85f), helix.cap = S(0x1a1c1e, M_PLAIN, .35f);
+  helix.n = 5, helix.pair = .62f, helix.in = .060f, helix.out = .098f, helix.twist = -.36f, helix.rim = .760f, helix.dome = -.12f, helix.nuts = 5, helix.capR = .17f, helix.f = S(0xd2d6da, M_METAL, .28f, 0, .55f), helix.disc = photon.disc = S(0x2b2d30, M_METAL, .55f, 0, .4f), helix.cap = S(0x1a1c1e, M_PLAIN, .35f);
   photon.n = 5, photon.in = .13f, photon.out = .36f, photon.twist = -.18f, photon.rim = .722f, photon.dome = .05f, photon.nuts = 0, photon.capR = .13f, photon.f = S(0x34383c, M_METAL, .42f, 0, .45f), photon.cap = S(0x1a1c1e, M_PLAIN, .35f);
   c.rims = {helix, photon, helix};
   c.engine = C::NO_ENGINE;
@@ -166,7 +166,7 @@ static CarShape modelYShape() {
   i.floor = .225f, i.firewall = 1.09f;
   i.dash = {{1.06f, 1.040f}, {.92f, 1.045f}, {.765f, 1.033f}, {.728f, 1.010f}, {.728f, .955f}, {.740f, .885f}, {.765f, .815f}, {.830f, .750f}, {.98f, .680f}};
   i.brow = 2;
-  i.plain = true;
+  i.plain = i.whole = true;
   i.rear = {-.82f, .67f, 0};
   i.shelf = 1.060f, i.shelfX0 = -1.28f, i.shelfX1 = -1.90f;
   i.screen = {.668f, 1.066f, .186f, .122f}, i.screenZ = 0;
