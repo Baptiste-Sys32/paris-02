@@ -156,15 +156,15 @@ enum MouthStyle : uint8_t {
   MS_PLAIN,     // a stone parapet with an iron railing: whatever has no row
   MS_GUIMARD,   // cast iron of 1900 with shields; MF_ARCH: with the two lamps on stalks and the sign between them
   MS_DERVAUX,   // upright bars, two rails on top, ends that curl like a lyre; MF_MAST: with its post, globe and red sign
-  MS_CAST,      // the same of the 1920s with knobs and scrolls between the bars
+  MS_CAST,      // the older one of the 1920s with knobs and scrolls between the bars, two are left; MF_DARK: the nearly black fence beside the town hall
   MS_NORDSUD,   // iron lattice between posts of glazed tiles, a red sign with the whole word over the map: the entrances of the old north-south company
   MS_MODERN,    // thin bars on a pale kerb; MF_MAST: with the steel mast and its M in two rings; MF_GREY: in grey steel, MF_BAND: with braces from post to post
   MS_STEEL,     // a closed parapet of brushed sheets
   MS_STONE,     // a balustrade; MF_ROUND: round posts, MF_BAND: a white band over the stairs, MF_LAMP: a cast lamp post
-  MS_SPEARS,    // the black fence of a palace; MF_ARCH: with a sign on scrolls and a globe
+  MS_SPEARS,    // the black fence of a palace; MF_ARCH: with a sign on scrolls and a globe, MF_GREY: a grey one on low walls of pale stone
   MS_FLANKS,    // an escalator between stone parapets with cut corners, a short grey railing behind it, no map; MF_GREY: boxes of steel instead of stone
   MS_LENS,      // a low oval of glass: a thick silver edge, black ribs that cross
-  MS_GLASS,     // frosted glass on steel posts, beside the newest lines
+  MS_GLASS,     // frosted glass on steel posts, beside the newest lines; MF_DARK: with a wall of dark granite on the side of the road
   MS_BEADS,     // two crowns of coloured glass beads on silver posts, silver rings between them for a railing
   MS_SHELTER,   // the cast iron of 1900 under a glass roof that opens to the street like a fan
   MS_BOW,       // a wall of frosted glass as high as the chest, round at its back; MF_HOLES: white with round holes that glow, and slats of turquoise overhead
@@ -187,7 +187,10 @@ enum : uint32_t {
   MF_DARK = 32768,  // stone: its coping is dark metal
   MF_FLAG = 65536,  // a bent mast with a turquoise drop for a flag
   MF_HOLES = 131072,  // the bow: a white sheet with round holes in place of the glass, and a roof of slats
-  MF_BARE = 1 << 18  // no map on the railing: where one only comes out
+  MF_BARE = 1 << 18,  // no map on the railing: where one only comes out
+  MF_TEAL = 1 << 19,  // a mast of two dark tubes, its M turquoise in a white ring
+  MF_WAVE = 1 << 20,  // the railing of thin bars swings in and out on a broad white kerb
+  MF_RUBBLE = 1 << 21  // on the side of the houses a low wall of rough stones in place of the railing
 };
 struct MouthLook {
   const char *name;
@@ -284,7 +287,7 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Saint-Paul", -1, -1, MS_DERVAUX, MF_BARE},
     {"Hotel de Ville", 3, -1, MS_MODERN, MF_MAST},
     {"Hotel de Ville", 5, -1, MS_DERVAUX, 0},
-    {"Hotel de Ville", 6, -1, MS_CAST, MF_M},
+    {"Hotel de Ville", 6, -1, MS_CAST, MF_M | MF_DARK},
     {"Hotel de Ville", 7, -1, MS_MODERN, MF_RED},
     {"Hotel de Ville", -1, -1, MS_DERVAUX, MF_MAST},
     {"Chatelet", 10, -1, MS_SHELTER, 0},
@@ -363,8 +366,8 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Place d'Italie", 1, -1, MS_DERVAUX, MF_BARE},
     {"Place d'Italie", 2, -1, MS_GUIMARD, MF_ARCH},
     {"Place d'Italie", -1, -1, MS_DERVAUX, 0},
-    {"Bercy", 1, -1, MS_GLASS, MF_M},
-    {"Bercy", 3, -1, MS_MODERN, MF_MAST | MF_GREY},
+    {"Bercy", 1, -1, MS_GLASS, MF_TEAL},
+    {"Bercy", 3, -1, MS_MODERN, MF_GREY | MF_TEAL},
     {"Bercy", 4, -1, MS_GLASS, MF_M},
     {"Bercy", -1, -1, MS_GLASS, 0},
     {"Dugommier", 1, -1, MS_MODERN, MF_MAST},
@@ -389,11 +392,11 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Gare du Nord", 0, 0, MS_GLASS, MF_TOTEM},
     {"Gare du Nord", 1, -1, MS_DERVAUX, MF_MAST},
     {"Gare du Nord", -1, -1, MS_GLASS, 0},
-    {"Gare de l'Est", 5, -1, MS_DERVAUX, MF_MAST},
+    {"Gare de l'Est", 3, -1, MS_SPEARS, MF_GREY | MF_BARE},
+    {"Gare de l'Est", 4, -1, MS_DERVAUX, 0},
     {"Gare de l'Est", 6, -1, MS_DERVAUX, MF_M},
     {"Gare de l'Est", 7, -1, MS_STONE, MF_ROUND},
-    {"Gare de l'Est", 8, -1, MS_DERVAUX, MF_MAST},
-    {"Gare de l'Est", -1, -1, MS_DERVAUX, 0},
+    {"Gare de l'Est", -1, -1, MS_DERVAUX, MF_MAST},
     {"Chateau d'Eau", 1, -1, MS_GUIMARD, MF_ARCH},
     {"Chateau d'Eau", -1, -1, MS_DERVAUX, MF_MAST},
     {"Strasbourg - Saint-Denis", 1, 0, MS_DERVAUX, MF_MAST},
@@ -457,8 +460,8 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Madeleine", 1, -1, MS_GLASS, 0},
     {"Madeleine", 2, -1, MS_DERVAUX, MF_MAST},
     {"Madeleine", 3, -1, MS_DERVAUX, MF_MAST},
-    {"Madeleine", -1, -1, MS_MODERN, MF_MAST},
-    {"Pyramides", 0, -1, MS_MODERN, MF_BAND},
+    {"Madeleine", -1, -1, MS_MODERN, MF_TEAL},
+    {"Pyramides", 0, -1, MS_GLASS, MF_DARK},
     {"Pyramides", -1, -1, MS_DERVAUX, 0},
     {"Cour Saint-Emilion", 3, -1, MS_GLASS, MF_LINE},
     {"Cour Saint-Emilion", -1, -1, MS_GLASS, MF_LINE | MF_FLAG},
@@ -482,7 +485,7 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Chaussee d'Antin - La Fayette", -1, -1, MS_DERVAUX, MF_MAST},
     {"Jussieu", 1, -1, MS_DERVAUX, MF_MAST},
     {"Jussieu", -1, -1, MS_DERVAUX, 0},
-    {"Porte de Charenton", 1, -1, MS_MODERN, MF_MAST},
+    {"Porte de Charenton", 1, -1, MS_MODERN, MF_MAST | MF_RUBBLE},
     {"Porte de Charenton", 2, -1, MS_DERVAUX, MF_MAST},
     {"Porte de Charenton", 4, -1, MS_MODERN, 0},
     {"Porte de Charenton", -1, -1, MS_DERVAUX, 0},
@@ -522,7 +525,7 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Lourmel", 1, -1, MS_DERVAUX, MF_MAST},
     {"Lourmel", -1, -1, MS_MODERN, MF_BARE},
     {"Balard", 5, -1, MS_DERVAUX, MF_BARE},
-    {"Balard", 6, 0, MS_GLASS, MF_M},
+    {"Balard", 6, 0, MS_GLASS, MF_DARK | MF_TEAL},
     {"Balard", 6, -1, MS_GLASS, MF_BARE},
     {"Balard", -1, -1, MS_DERVAUX, MF_MAST},
     {"Jasmin", 1, -1, MS_DERVAUX, MF_MAST},
@@ -539,8 +542,8 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Alma - Marceau", -1, -1, MS_DERVAUX, MF_MAST | MF_TWO},
     {"Saint-Philippe du Roule", 1, -1, MS_DERVAUX, MF_M},
     {"Saint-Philippe du Roule", -1, -1, MS_DERVAUX, 0},
-    {"Miromesnil", 2, -1, MS_MODERN, MF_MAST | MF_GREY},
-    {"Miromesnil", -1, -1, MS_MODERN, MF_GREY},
+    {"Miromesnil", 2, -1, MS_MODERN, MF_MAST | MF_GREY | MF_WAVE},
+    {"Miromesnil", -1, -1, MS_MODERN, MF_GREY | MF_WAVE},
     {"Saint-Augustin", 0, -1, MS_FLANKS, 0},
     {"Saint-Augustin", -1, -1, MS_DERVAUX, MF_MAST},
     {"Saint-Ambroise", 1, -1, MS_DERVAUX, MF_MAST},
@@ -2170,8 +2173,8 @@ struct RoomPieces {
   static void keep(Dig &d, float low, float top = 1.02f, int surf = SF_METAL) {  // nobody gets through
     d.hard({-A - T, low - .3f, -W - T}, {A, top, -W}, surf, true), d.hard({-A - T, low - .3f, W}, {A, top, W + T}, surf, true), d.hard({-A - T, low - .3f, -W}, {-A, top, W}, surf, true);
   }
-  static void sheetOf(Dig &d, vec3 a, vec3 b, vec3 out, float y0, float y1, float off, vec4 uv) {  // cut-out ironwork from a to b, both sides of it
-    d.m.st = S(0xffffff, M_SIGN, .7f);
+  static void sheetOf(Dig &d, vec3 a, vec3 b, vec3 out, float y0, float y1, float off, vec4 uv, unsigned tint = 0xffffff) {  // cut-out ironwork from a to b, both sides of it
+    d.m.st = S(tint, M_SIGN, .7f);
     const vec3 lo{0, y0, 0}, hi{0, y1, 0}, o = out * off;
     const bool turn = dot(cross(b - a, vec3{0, 1, 0}), out) < 0;
     const vec3 p = turn ? b : a, q = turn ? a : b;
@@ -2203,10 +2206,13 @@ struct RoomPieces {
     turned(d.m, p, {{.05f, 4.20f}, {.03f, 4.24f}, {.0f, 4.34f}}, 6);
     lineBoard(d, p + vec3{0, 2.68f, 0}, l);
   }
-  void ringMast(Dig &d, vec3 p, const std::vector<int> &l) {  // the steel mast: an M in two rings that glows
-    const Finish steel = S(0xb4babd, M_METAL, .35f, 0, .7f), glow = S(0xffd21c, M_GLOW, .4f, .07f);
+  void ringMast(Dig &d, vec3 p, const std::vector<int> &l, bool teal = false) {  // the steel mast: an M in two rings that glows; teal: two dark tubes, the M turquoise
+    const Finish steel = teal ? S(0x3d4447, M_METAL, .4f, 0, .5f) : S(0xb4babd, M_METAL, .35f, 0, .7f), glow = teal ? S(0x35c5d2, M_GLOW, .4f, .06f) : S(0xffd21c, M_GLOW, .4f, .07f);
     d.m.st = steel;
-    turned(d.m, p, {{.12f, -.05f}, {.12f, .03f}, {.05f, .05f}, {.045f, 3.42f}}, 10);
+    if (teal)
+      for (float z : {-.075f, .075f}) turned(d.m, p + vec3{0, 0, z}, {{.07f, -.05f}, {.07f, .03f}, {.034f, .05f}, {.032f, 3.42f}}, 8);
+    else
+      turned(d.m, p, {{.12f, -.05f}, {.12f, .03f}, {.05f, .05f}, {.045f, 3.42f}}, 10);
     d.hard(p - vec3{.07f, .1f, .07f}, p + vec3{.07f, 2.4f, .07f}, SF_METAL, true);
     const vec3 c = p + vec3{0, 4.05f, 0};
     for (float R : {.635f, .52f}) {
@@ -2222,7 +2228,7 @@ struct RoomPieces {
       for (float w : {-1.f, 1.f}) { const vec3 q = w < 0 ? a : b; d.face(q - s - x, q + s - x, q + s + x, q - s + x, e * w, glow); }
     };
     bar(-.24f, -.30f, -.24f, .32f), bar(.24f, -.30f, .24f, .32f), bar(-.20f, .30f, 0, -.04f), bar(.20f, .30f, 0, -.04f);
-    k.lights.push_back({xform(d.m.X, c - vec3{0, .3f, 0}), vec3{1.5f, 1.2f, .5f}, 7, {0, 0, 0}, 0});
+    k.lights.push_back({xform(d.m.X, c - vec3{0, .3f, 0}), teal ? vec3{.4f, 1.2f, 1.25f} : vec3{1.5f, 1.2f, .5f}, 7, {0, 0, 0}, 0});
     lineBoard(d, p + vec3{0, 3.34f, 0}, l);
   }
   void mapCase(Dig &d, unsigned frame_, vec4 plate, float up = 0) {  // on the railing behind the stairs: the name and its lines, the plan of the quarter, to be read from the pavement and from the stairs
@@ -2243,6 +2249,43 @@ struct RoomPieces {
     }
     d.hard({x - .06f, y0, -w}, {x + .06f, y1, w}, SF_METAL, true);
   }
+  void rubble(Dig &d, float low, float s) {  // rough stones in three rows, none like the next
+    static const unsigned C[] = {0x9d927c, 0xb0a48a, 0x8a806d, 0xa89a80, 0x7f7768};
+    for (int j = 0; j < 3; j++) {
+      const int n = 7 + (j & 1) * 2;
+      float u = -A - T;
+      for (int i = 0; i < n; i++) {
+        const int q = i * 7 + j * 3;
+        const float e = i == n - 1 ? A : lerp(-A - T, A, (i + 1 + (q % 5 - 2) * .11f) / n), y = .16f + j * .27f;
+        d.block({u + .008f, j ? y : low - .3f, s * W}, {e - .008f, y + .262f + (j == 2 ? (q % 4) * .025f : 0), s * (W + T + (q % 3) * .018f)}, S(C[q % 5], M_STONE, .95f, 0, .35f), 4);
+        u = e;
+      }
+    }
+    d.block({-A - T, low - .3f, s * W}, {A - .02f, .93f, s * (W + T - .02f)}, S(0x6f6859, M_STONE, .95f), 4);  // the mortar behind them
+  }
+  void wave(Dig &d, Finish f) {  // on both long sides the railing swings out and in again, in the shape of an S; behind the stairs it is straight
+    const Finish white = S(0xe4e2da, M_STONE, .8f, 0, .15f);
+    const int n = 16;
+    auto at = [&](float t, float s) { return vec3{lerp(-A - T * .5f, A, t), 0, s * (W + T * .5f + .11f * sinf(PI * t) * (1 + .9f * sinf(TAU * t)))}; };
+    for (float s : {-1.f, 1.f}) {
+      std::vector<vec3> top, foot;
+      for (int i = 0; i <= n; i++) {
+        const vec3 p = at((float)i / n, s);
+        top.push_back(p + vec3{0, 1.03f, 0}), foot.push_back(p + vec3{0, .30f, 0});
+        if (i == n) break;
+        const vec3 q = at((i + 1.f) / n, s), w{0, 0, s * .10f}, y{0, .20f, 0}, z{p.x, 0, s * W}, r{q.x, 0, s * W}, g{0, -.35f, 0};
+        d.face(z + y, r + y, q + w + y, p + w + y, {0, 1, 0}, white), d.face(p + w + g, q + w + g, q + w + y, p + w + y, {0, 0, s}, white);
+        for (int j = 0; j < 3; j++) {
+          const vec3 e = at((i + (j + .5f) / 3) / n, s);
+          d.block(e + vec3{-.006f, .20f, -.02f}, e + vec3{.006f, 1.02f, .02f}, f, 12);
+        }
+      }
+      d.m.st = f, rod(d.m, top, .028f, .028f, 6), rod(d.m, foot, .014f, .014f, 4);
+    }
+    const float u = -A - T * .5f;
+    d.block({u - .02f, 1.0f, -W}, {u + .02f, 1.055f, W}, f), d.block({u - .015f, .28f, -W}, {u + .015f, .32f, W}, f, 4);
+    for (int j = 1; j < 18; j++) d.block({u - .02f, .20f, lerp(-W, W, j / 18.f) - .006f}, {u + .02f, 1.0f, lerp(-W, W, j / 18.f) + .006f}, f, 12);
+  }
   void lyre(Dig &d, Finish f, float r) {  // where the railing ends at the stairs it is bent outwards
     d.m.st = f;
     for (float s : {-1.f, 1.f}) {
@@ -2252,8 +2295,9 @@ struct RoomPieces {
       rod(d.m, {P(.0f, 1.0f, 0), P(.03f, .92f, .05f), P(.05f, .72f, .16f), P(.04f, .55f, .22f), P(.02f, .46f, .16f)}, r, r * .7f, 5);
     }
   }
-  void bars(Dig &d, Finish f, const std::vector<vec2> &rails, float y0, float y1, float gap, float r, float post, float every) {  // rails: height and thickness
-    runs([&](vec3 a, vec3 b, vec3) {
+  void bars(Dig &d, Finish f, const std::vector<vec2> &rails, float y0, float y1, float gap, float r, float post, float every, float without = 0) {  // rails: height and thickness; without: the long side that has none
+    runs([&](vec3 a, vec3 b, vec3 out) {
+      if (out.z * without > 0) return;
       const vec3 e = norm(b - a), n{-e.z, 0, e.x};
       const float L = len(b - a);
       for (vec2 q : rails) {
@@ -2511,13 +2555,20 @@ struct RoomPieces {
     for (int j = 0; j < 2; j++) disc(d.m, {j ? 1.5f : -1.5f, y(0) - .075f, 0}, .13f, 9, S(0xfff0d0, M_GLOW, .4f, .15f));
     d.lamp({1.0f, 2.35f, 0}, vec3{1.4f, 1.2f, .85f}, 7);
   }
-  void glassRail(Dig &d, float low, uint32_t more) {  // frosted panes between posts of steel
+  void glassRail(Dig &d, float low, uint32_t more, float s) {  // s: the side of the road  // frosted panes between posts of steel
     const Finish steel = S(0xb2b8ba, M_METAL, .34f, 0, .7f);
     kerb(d, low, .16f, S(0xaaa69c, M_STONE, .7f, 0, .2f)), keep(d, low);
     runs([&](vec3 a, vec3 b, vec3 out) {
       const vec3 e = norm(b - a);
       const float L = len(b - a);
       const int c = std::max(1, (int)roundf(L / 1.18f));
+      if (more & MF_DARK && out.z * s > 0) {  // polished granite in large slabs, a tube of steel to hold on to
+        const Finish granite = S(0x3a3c40, M_STONE, .25f, 0, .1f);
+        d.block({-A - T, .1f, s * W}, {A, 1.02f, s * (W + T)}, granite, 4);
+        for (int j = 1; j < c; j++) d.block(a + e * (L * j / c - .005f) + vec3{0, .12f, 0} + out * (T * .5f), a + e * (L * j / c + .005f) + vec3{0, 1.0f, 0} + out * (T * .5f + .004f), S(0x1d1e20, M_STONE, .6f), 12);
+        d.m.st = steel, rod(d.m, {{-A, .92f, s * (W - .07f)}, {A, .92f, s * (W - .07f)}}, .022f, .022f, 6);
+        return;
+      }
       for (int j = 0; j < c; j++) {
         const vec3 p = a + e * (L * j / c + .045f) + vec3{0, .24f, 0} - out * .009f, q = a + e * (L * (j + 1) / c - .045f) + vec3{0, .96f, 0} + out * .009f;
         d.block(p, q, S(0xc9d8d6, M_PLAIN, .22f, .006f));
@@ -2701,16 +2752,18 @@ struct RoomPieces {
     d.lamp({u1 + .6f, 2.5f, 0}, NEON * .9f, 6);
   }
   void spears(Dig &d, float low, uint32_t more) {
-    const Finish iron = S(0x1b1d20, M_METAL, .45f, 0, .25f);
-    kerb(d, low, .16f, S(0xb3aca0, M_STONE, .8f, 0, .3f)), keep(d, low, 1.4f);
-    bars(d, iron, {{.24f, .016f}, {1.14f, .016f}, {1.26f, .016f}}, .14f, 1.40f, .135f, .012f, .030f, 1.95f);
+    const bool grey = more & MF_GREY;
+    const Finish iron = grey ? S(0x8f9598, M_METAL, .45f, 0, .4f) : S(0x1b1d20, M_METAL, .45f, 0, .25f);
+    const float y0 = grey ? .46f : .14f;  // how high the stone below it is
+    kerb(d, low, y0 + .02f, S(grey ? 0xcfc5b0 : 0xb3aca0, M_STONE, .8f, 0, .3f)), keep(d, low, 1.4f);
+    bars(d, iron, {{y0 + .10f, .016f}, {1.14f, .016f}, {1.26f, .016f}}, y0, 1.40f, .135f, .012f, .030f, 1.95f);
     runs([&](vec3 a, vec3 b, vec3) {
       const vec3 e = norm(b - a);
       const float L = len(b - a);
       const int c = (int)(L / .135f), p = std::max(1, (int)roundf(L / 1.95f));
       d.m.st = iron;
       for (int j = 1; j < c; j++) d.m.cyl(a + e * (L * j / c) + vec3{0, 1.40f, 0}, a + e * (L * j / c) + vec3{0, 1.54f, 0}, .024f, .0f, 4, false);
-      d.m.st = S(0xc79a3a, M_METAL, .35f, 0, .7f);
+      d.m.st = grey ? iron : S(0xc79a3a, M_METAL, .35f, 0, .7f);
       for (int j = 0; j <= p; j++) turned(d.m, a + e * (L * j / p), {{.03f, 1.28f}, {.05f, 1.36f}, {.03f, 1.44f}, {.0f, 1.62f}}, 6);
     });
     const float o = W + T * .5f;
@@ -2923,7 +2976,8 @@ struct RoomPieces {
         break;
       }
       case MS_CAST: {
-        const Finish iron = S(0x4d7f63, M_METAL, .5f, 0, .2f);
+        const bool dark = l.more & MF_DARK;
+        const Finish iron = S(dark ? 0x2a3330 : 0x4d7f63, M_METAL, .5f, 0, .2f);
         kerb(d, low, .13f, S(0xb3aca0, M_STONE, .8f, 0, .3f)), keep(d, low);
         runs([&](vec3 a, vec3 b, vec3 out) {
           const vec3 e = norm(b - a);
@@ -2932,7 +2986,7 @@ struct RoomPieces {
           for (int j = 0; j <= c; j++) {
             const vec3 p = a + e * (L * j / c);
             if (j & 1 || !j || j == c) d.m.st = iron, turned(d.m, p, {{.045f, .12f}, {.028f, .20f}, {.026f, .92f}, {.045f, .98f}, {.05f, 1.06f}, {.0f, 1.12f}}, 6);
-            if (j < c) sheetOf(d, p, p + e * (L / c), out, .15f, .95f, .010f, RoomArt::cast);
+            if (j < c) sheetOf(d, p, p + e * (L / c), out, .15f, .95f, .010f, RoomArt::cast, dark ? 0x6c5f66 : 0xffffff);
           }
           d.m.st = iron, rod(d.m, {a + vec3{0, .98f, 0}, b + vec3{0, .98f, 0}}, .026f, .026f, 6);
         });
@@ -2943,7 +2997,12 @@ struct RoomPieces {
       case MS_MODERN: {
         const Finish iron = l.more & MF_GREY ? S(0xa4aaad, M_METAL, .4f, 0, .5f) : S(0x46573f, M_METAL, .5f, 0, .15f);
         kerb(d, low, .18f, pale), keep(d, low);
-        bars(d, iron, {{.27f, .012f}, {.93f, .012f}, {1.02f, .020f}}, .18f, 1.0f, .125f, .010f, .026f, 1.47f);
+        const float wall = q.side > 0 ? 1.f : -1.f;  // the side of the houses
+        if (l.more & MF_WAVE)
+          wave(d, iron);
+        else
+          bars(d, iron, {{.27f, .012f}, {.93f, .012f}, {1.02f, .020f}}, .18f, 1.0f, .125f, .010f, .026f, 1.47f, l.more & MF_RUBBLE ? wall : 0);
+        if (l.more & MF_RUBBLE) rubble(d, low, wall);
         if (!bare) mapCase(d, l.more & MF_GREY ? 0x6a7073 : 0x2c3a2a, {});
         if (l.more & MF_MAST) ringMast(d, mast, on);
         if (l.more & MF_BAND)
@@ -2974,12 +3033,13 @@ struct RoomPieces {
         if (!bare) mapCase(d, 0x3a4038, {}, l.more & MF_LAMP ? 0.f : .06f);
         break;
       case MS_SPEARS:
-        spears(d, low, l.more), mapCase(d, 0x17191c, {}, .5f);
+        spears(d, low, l.more);
+        if (!bare) mapCase(d, 0x17191c, {}, .5f);
         if (l.more & MF_ARCH) column(d, mast, 3.4f, S(0x1b1d20, M_METAL, .45f, 0, .25f)), globe(d, mast, 3.62f, .22f), lineBoard(d, mast + vec3{0, 2.9f, 0}, on);
         break;
       case MS_FLANKS: flanks(d, low, l.more); break;
       case MS_LENS: lens(d, low, 6.6f, 2.75f, 2.95f, 4.3f); break;
-      case MS_GLASS: glassRail(d, low, l.more); break;
+      case MS_GLASS: glassRail(d, low, l.more, s); break;
       case MS_BEADS: beads(d, low); break;
       case MS_SHELTER: shelter(d, low); break;
       case MS_BOW: bow(d, low, l.more, !housesBy(RoomGraph::world(q, -A - T - .5f, 0), 1.2f)); break;
@@ -2990,7 +3050,7 @@ struct RoomPieces {
       case MS_BLOCKS: blocks(d, low); break;
       default: break;
     }
-    if (l.more & MF_M) ringMast(d, mast, on);
+    if (l.more & (MF_M | MF_TEAL)) ringMast(d, mast, on, l.more & MF_TEAL);
     if (l.more & MF_RED) redMast(d, mast, on);
     if (l.more & MF_RED && l.more & MF_TWO) redMast(d, other, on);
     if (l.more & MF_TOTEM) totem(d, mast + vec3{0, 0, s * .10f}, on);
@@ -3019,7 +3079,7 @@ struct RoomPieces {
     if (l.style == MS_PLAIN) return false;
     const float s = q.side > 0 ? -1.f : 1.f;
     const Finish dark = S(0x26282a, M_PLAIN, .9f);
-    const unsigned c = l.style == MS_GUIMARD ? 0x55806c : l.style == MS_DERVAUX || l.style == MS_CAST || l.style == MS_NORDSUD ? 0x5a7364 : l.style == MS_MODERN ? (l.more & MF_GREY ? 0x9aa0a2 : 0x6a7362) : l.style == MS_STEEL || (l.style == MS_FLANKS && l.more & MF_GREY) ? 0xa8aeb0 : l.style == MS_GLASS ? 0xb9c6c5 : l.style == MS_BEADS ? 0xb0b5b8 : l.style == MS_SHELTER ? 0x55806c : l.style == MS_SPEARS ? 0x3a3c40 : l.style == MS_BOW ? 0xc2cfcd : l.style == MS_BLOCKS ? 0xc6cccb : 0xc4bba6;
+    const unsigned c = l.style == MS_GUIMARD ? 0x55806c : l.style == MS_DERVAUX || l.style == MS_CAST || l.style == MS_NORDSUD ? 0x5a7364 : l.style == MS_MODERN ? (l.more & MF_GREY ? 0x9aa0a2 : 0x6a7362) : l.style == MS_STEEL || (l.style == MS_FLANKS && l.more & MF_GREY) ? 0xa8aeb0 : l.style == MS_GLASS ? 0xb9c6c5 : l.style == MS_BEADS ? 0xb0b5b8 : l.style == MS_SHELTER ? 0x55806c : l.style == MS_SPEARS ? (l.more & MF_GREY ? 0x8f9598 : 0x3a3c40) : l.style == MS_BOW ? 0xc2cfcd : l.style == MS_BLOCKS ? 0xc6cccb : 0xc4bba6;
     const bool roofed = l.style >= MS_HOUSE;
     const float h = l.style == MS_HOUSE ? 2.9f : l.style == MS_PORTAL ? 3.5f : l.style == MS_PILLARS ? 3.05f : l.style == MS_BAY ? 3.9f : l.style == MS_BLOCKS ? 2.85f : l.style == MS_BOW ? 1.30f : l.style == MS_STONE || l.style == MS_FLANKS ? .95f : .72f, v = W + (roofed ? .4f : T);
     const Finish f = S(c, l.style == MS_STONE || roofed ? M_STONE : M_METAL, .7f, 0, .2f);
@@ -3054,13 +3114,13 @@ struct RoomPieces {
     if (l.more & MF_FLAG) d.block({A + .11f, 0, s * (W + .30f) - .05f}, {A + .21f, 4.3f, s * (W + .30f) + .05f}, S(0xaab0b2, M_METAL, .45f), 4), d.block({A + .75f, 3.5f, s * (W + .30f) - .28f}, {A + .81f, 4.35f, s * (W + .30f) + .28f}, S(0x35c5d2, M_GLOW, .4f, .03f));
     if (l.more & MF_TOTEM) d.block({A + .09f, 0, s * (W + .40f) - .25f}, {A + .23f, 4.3f, s * (W + .40f) + .25f}, S(0x35c8c6, M_GLOW, .4f, .030f));
     if (l.more & MF_GLOBE) d.block({A + .11f, 0, s * (W + .30f) - .05f}, {A + .21f, 3.3f, s * (W + .30f) + .05f}, S(0x25282b, M_METAL, .45f), 4), d.m.st = S(0xfff0d2, M_GLOW, .4f, .14f), d.m.box({A + .16f, 3.5f, s * (W + .30f)}, {.17f, .17f, .17f});
-    if (l.more & (MF_MAST | MF_M | MF_RED)) {
+    if (l.more & (MF_MAST | MF_M | MF_RED | MF_TEAL)) {
       const bool red = l.more & MF_RED || (l.style == MS_DERVAUX && !(l.more & MF_M));
       for (int j = 0; j < (l.more & MF_TWO ? 2 : 1); j++) {
         const float z = (j ? -s : s) * (W + .30f);
         d.block({A + .11f, 0, z - .05f}, {A + .21f, red ? 3.8f : 3.5f, z + .05f}, S(red ? 0x2f4a3a : 0xaab0b2, M_METAL, .45f), 4);
         if (red) d.block({A + .11f, 2.78f, z - .66f}, {A + .21f, 3.42f, z + .66f}, S(0x9c1a20, M_METAL, .4f)), d.m.st = S(0xfff0d2, M_GLOW, .4f, .14f), d.m.box({A + .16f, 4.0f, z}, {.19f, .19f, .19f});
-        else d.m.st = S(0xffd21c, M_GLOW, .4f, .07f), d.m.box({A + .16f, 4.05f, z}, {.05f, .34f, .30f});
+        else d.m.st = S(l.more & MF_TEAL ? 0x35c5d2 : 0xffd21c, M_GLOW, .4f, .07f), d.m.box({A + .16f, 4.05f, z}, {.05f, .34f, .30f});
       }
     }
     if (l.style == MS_LENS) {
