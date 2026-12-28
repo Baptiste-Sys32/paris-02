@@ -663,6 +663,8 @@ void WayKit::hall() {
           if (fabsf(F - v) < .5f) continue;
           bar(c, v, 0, UP - THICK, UP + 1.0f, .06f, par);
           wall(r, {v - in * .06f, 0}, in, .12f, UP - THICK, UP + 1.0f, SF_CONCRETE);
+          const WayCut e = cut(part(h->u0));  // its end beside the first step
+          Dig::face(m, at(e, v - .06f, UP), at(e, v + .06f, UP), at(e, v + .06f, UP + 1.0f), at(e, v - .06f, UP + 1.0f), e.ahead() * -sgn(h->u1 - h->u0), par);
         }
         const float g = sgn(h->u1 - h->u0);
         const WayCut x = cut(part(h->u1));
