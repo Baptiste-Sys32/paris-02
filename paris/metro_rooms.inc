@@ -134,12 +134,12 @@ static HallPlan planHall(int i) {
     furnish(*q, seed, U, V, s0, s1, place, stand);
     for (size_t k = 0, n_ = o.thing.size(); k < n_; k++) {  // who waits his turn at the office and the machines
       const HallPlan::Thing t = o.thing[k];
-      if (t.what != 'o' && t.what != 'T') continue;
+      if ((t.what != 'o' && t.what != 'T') || (!t.in && U - GATE_ < 3.8f)) continue;  // no queue where there is hardly room to walk by
       const vec2 n = t.wall < 0 ? vec2{1, 0} : RoomGraph::outOf(t.wall) * -1.f, r = RoomGraph::right(n) * -1.f;
       const vec2 at = t.wall == -1 ? vec2{t.at + .95f, t.kind * (V - t.len * .5f)} : t.wall < 2 ? vec2{-n.x * U, t.at} : vec2{t.at, -n.y * V};
       for (int l = 0; l < (t.what == 'T' ? 2 : 1); l++)
         for (int j = 1; j < 1 + (q->busy + 1) / 2; j++) {
-          const vec2 p = at + r * (t.what == 'T' ? (l ? .80f : -.80f) : t.len * .14f) + n * ((t.wall < 0 ? .60f : t.deep + .62f) + j * .68f);
+          const vec2 p = at + r * (t.what == 'T' ? (l ? .80f : -.80f) : t.len * .14f) + n * ((t.wall < 0 ? .60f : t.deep + .62f) - .27f + j * .95f);
           if (!stand('x', 2, p.x, p.y, .22f, .35f, atan2f(-n.y, -n.x))) break;
         }
     }

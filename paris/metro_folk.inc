@@ -156,6 +156,14 @@ template <class F> static void hallFolk(int i, double now, const F &fn) {
     x = (x ^ x >> 15) * 0x85EBCA6Bu;
     return ((x ^ x >> 13) >> 8 & 65535) / 65536.f;
   };
+  vec3 there[40];
+  int some = 0;
+  auto say = [&](vec3 p, float yaw, int hold, float up, int who) {  // nobody stands in somebody else
+    for (int k = 0; k < some; k++)
+      if (len(flat(p - there[k])) < .80f) return;
+    if (some < 40) there[some++] = p;
+    fn(p, yaw, hold, up, who);
+  };
   int n = 0;
   for (auto &t : hallPlan(i).thing) {
     n++;
@@ -166,13 +174,13 @@ template <class F> static void hallFolk(int i, double now, const F &fn) {
       if (m > (t.kind == 2 ? .55f : .80f)) continue;
       const vec2 p = RoomGraph::world(h, t.at, t.len);
       const int hold = t.kind ? HD_NONE : m < .22f ? HD_TEXT : m < .32f ? HD_PAPER : HD_NONE;
-      fn(vec3{p.x, h.y, p.y}, h.yaw + t.deep, hold, hold ? 1.f : 0.f, 'x' + (turn * 64 + n) * 256);
+      say(vec3{p.x, h.y, p.y}, h.yaw + t.deep, hold, hold ? 1.f : 0.f, 'x' + (turn * 64 + n) * 256);
       continue;
     }
     const vec2 w = t.wall < 0 ? vec2{0, 0} : RoomGraph::outOf(t.wall), at = t.wall < 0 ? vec2{t.at, t.kind * (V - t.len * .5f)} : t.wall < 2 ? vec2{w.x * U, t.at} : vec2{t.at, w.y * V};
     const float out = h.yaw + (t.wall < 0 ? 0 : atan2f(-w.y, -w.x));  // from the wall into the hall
     const vec2 o = RoomGraph::world(h, at.x, at.y), z = RoomGraph::dirOf(out), x = RoomGraph::right(z) * -1.f;
-    auto put = [&](float a, float b, bool in, int hold, float up, int who) { fn(vec3{o.x + x.x * a + z.x * b, h.y, o.y + x.y * a + z.y * b}, in ? out + PI : out, hold, up, who); };  // in: he looks at the wall
+    auto put = [&](float a, float b, bool in, int hold, float up, int who) { say(vec3{o.x + x.x * a + z.x * b, h.y, o.y + x.y * a + z.y * b}, in ? out + PI : out, hold, up, who); };  // in: he looks at the wall
     const int turn = (int)(now / 43 + n * .37f);
     const float m = part(n * 8 + 1, turn);
     if (t.what == 'o') {
