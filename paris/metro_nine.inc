@@ -405,6 +405,7 @@ static const struct {
     {"Havre - Caumartin", 8, 3.8f, 1.7f, 1.4f, 0},     {"Havre - Caumartin", 12, -3.4f, 2.8f, 1.5f, -.08f}, {"Havre - Caumartin", 21, .2f, 2.0f, 2.2f, .05f},   {"Havre - Caumartin", 30, -2.8f, 2.4f, 1.3f, 0},
     {"Alma - Marceau", -43, 1.2f, 2.4f, 1.3f, 0},      {"Alma - Marceau", -39.6f, .4f, 2.4f, 1.3f, 0},
     {"Vaneau", -21, .5f, 2.4f, 1.2f, 0}, {"Vaneau", -8, -1.0f, 2.6f, 1.1f, 0}, {"Vaneau", -7.2f, .6f, 1.1f, 2.3f, 0}, {"Vaneau", 6, 1.8f, 1.8f, 1.2f, 0}, {"Vaneau", 19, -.6f, 2.4f, 1.3f, .04f},
+    {"Javel - Andre Citroen", 26, .8f, 2.4f, 1.3f, 0}, {"Javel - Andre Citroen", 29.2f, -.9f, 2.0f, 1.3f, 0},
 };
 void HallDress::sheets9() const {
   const Finish f = strcmp(k.line, "9") ? S(0x9da1a2, M_PLAIN, .55f) : S(!strcmp(k.name, "Alma - Marceau") ? 0xc9ccca : 0xe0d8c4, M_PLAIN, .6f);

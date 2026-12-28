@@ -80,7 +80,7 @@ static constexpr unsigned SK_BLACK = 0x232325, SK_GREEN = 0x4a654b, SK_BLUEGREY 
 // q seats under a poster, and beside them a shelf of steel to lean on,
 // H a poster in a steel frame that leans out over the platform, two short tubes over it, J the same with seats before it,
 // w three show cases in a hall of steel, z the same with seats before them, k lockers with a map,
-// 2 white tubes to lean on, bent like the backs of two chairs, 8 a long low box in the tiles of the wall,
+// 4 a long wall of pictures about cars, on a foot of steel, 2 white tubes to lean on, bent like the backs of two chairs, 8 a long low box in the tiles of the wall,
 // 6 the name over an oval board that tells of the old frames, 3 a white door with slats in a shallow niche with a round head
 // In the halls of M every letter has a bay of 5 m from door to door for itself, and a dot leaves one bare. There T is two tall posters in lit frames, U one of them and a post to call for help, G a wide one that glows, on a field of grey
 static const HallLook HALL_LOOK[] = {
@@ -250,6 +250,11 @@ static const HallLook HALL_LOOK[] = {
     {"8", "Bastille", 'B', 'f', 0, 0, 0, 0, 0, '-', 'e', 1.60f, .39f, 1.97f, nullptr, 'm', 0x9a9c9e, 'm', 0xf58220, 6, 't', 0xc0622f, 'a', 0xbd5c2c, {"n s n p n s n b n s n p n s n v n s n p n", "n p n s n s n v n s n p n b n s n s n p n"}, 0, TILE_WHITE, "reV1R", 0, 0xa5382a},
     {"10", "Gare d'Austerlitz", 'B', 'f', 0, 0, 0, 0, 0x6d7672, '-', 'e', 2.05f, .27f, 2.0f, "GARE D'AUSTERLITZ", 'm', 0x2b2c2f, 'm', 0xc9433a, 4, 'b', 0x2b2d30, 'a', 0x93383c, {"n D p n s n B n p D n s n v n p s n", "n s p n D n v n p s n B n p n D n s n"}, 0, TILE_WHITE, "eqR", 0, 0xa5302a},
     {"10", "Jussieu", 'B', 'f', 0, 0, 0, 0, 0x77797a, '-', 'e', 1.35f, .40f, 1.99f, nullptr, 'm', 0x3a3c3f, 'm', 0x3f78c4, 4, 'f', 0x9a9da0, 'a', 0x2c55a8, {"n s 2 n p n s n 8 n s 2 n p n v v n s n", "n p n s 2 n B n s n p n v n s 2 n p n s n"}, 'f', TILE_WHITE, "eR", 0, 0x2b4fa3, nullptr, 4, 0x2b4fa3},
+    {"8", "Felix Faure", 'B', 'b', 0, 0, 0x22307e, 0, 0x6b3a28, '-', 't', 2.20f, .62f, 1.95f, "F\303\211LIX FAURE", 'l', 0x774b32, 'a', 0xacced0, 5, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n s n p n s n v v n s n p n s n s n p n s n", "s n p n s n s n b n s n p n s n v n s n p n s"}, 0, TILE_WHITE, "rF", 0, 0, nullptr, 8},
+    {"8", "La Tour Maubourg", 'B', 'b', 0, 0, 0, 0, 0x77797a, '-', 'e', 2.45f, .42f, 1.97f, "La Tour-Maubourg", 'm', 0x7a3a2c, 'm', 0xf68029, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n s n E n s n p n 3 n s n p n s n", "n s n p n 3 n s n v n s n p n s n i n"}, 0, TILE_WHITE, "r"},
+    {"8", "Opera", 'P', 'b', 0, 3.05f, 0, 0xefeade, 0x2f5a3c, 'c', 'e', 1.30f, .44f, 1.97f, nullptr, 'm', 0x3a3c3f, 'a', 0xf3832e, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n D n p n s n v v n D n p n b n D n p n s n D n", "n s n D n b n p n D n s n p n D n v n s n p n D n"}, 0, TILE_WHITE, "r"},
+    {"8", "Reuilly - Diderot", 'B', 'b', .04f, 0, 0, 0, 0x1f5a3e, 'c', 'e', 2.10f, .36f, 1.98f, nullptr, 'c', 0, 'a', 0x86bd1c, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n s n p n s n Z n s n d n s n v n s n p n s n", "s n d n s n b n s n p n s n v n s n p n s n p"}, 0, TILE_WHITE, "rd"},
+    {"10", "Javel - Andre Citroen", 'B', 'b', 0, 0, 0, 0, 0x3f8058, '-', 'e', 2.40f, .30f, 2.0f, nullptr, 'm', 0x2b2c2f, 'm', 0xcbc4b6, 5, 'b', 0x8d9092, 'r', 0xe8e8e2, {"4 n s p n s n 3 n p s n v n s n", "4 n s n p n s n v n s 3 n p n s"}, 0, TILE_WHITE, "3rBv"},
 };
 static const HallLook *hallLook(int stn, bool left = false) {  // left: what its left side has of its own, mostly nothing
   static const std::vector<const HallLook *> all = [] {
@@ -385,6 +390,7 @@ static float hallLen(const HallLook &k, char c) {
     case '6': return std::max(k.pw, 1.75f) + .1f;
     case '3': return 1.9f;
     case '2': return 2.6f;
+    case '4': return 14.1f;
     case '8': return 7.2f;
     case 'n': return std::max(k.pw, strchr(k.has, '3') ? 4.25f : k.pw >= 2.35f ? 2.85f : 1.42f) + (k.vault == 'L' ? .1f : .16f);
     case 'l': return std::max(k.pw, 1.75f) + .1f;
@@ -550,7 +556,7 @@ struct LookArt {
   inline static std::vector<vec4> plate;  // by row of HALL_LOOK
   inline static vec4 map[2], ways, ren, wells, tube, gaps, channel, sickle, rivets, box, long_, letters[2], vend, door, red, papers, potato[2], plant, field, foil[2], fan, warn, alarm, spots, arch, stele, mural[3], garden[3], holes, light, scenes, blue[2], screen[2], memorial, disks, threes, sparks, rings, leaves[3];
   inline static vec4 wing, strips, tray, arm;  // see metro_vaults.inc
-  inline static vec4 oval, slatted;  // see metro_left.inc
+  inline static vec4 oval, slatted, wheels[2];  // see metro_left.inc
   inline static vec4 studs, port, scene[12], gear[2], points, script[3], bust, cloth, plates;
   inline static std::vector<vec4> under;  // by row of HALL_LOOK: the strip under the name
   inline static vec4 clay, crest, cabin[2];  // see metro_nine.inc
@@ -1302,7 +1308,7 @@ struct HallDress {
         gap.push_back({q.u - q.len, q.u - X}), gap.push_back({q.u + X, q.u + q.len});
       }
     for (auto &q : set.side[g < 0])
-      if (strchr("vbBLigtSCKZE328", q.what)) gap.push_back({q.u - q.len * .5f - .02f, q.u + q.len * .5f + .02f});
+      if (strchr("vbBLigtSCKZE3248", q.what)) gap.push_back({q.u - q.len * .5f - .02f, q.u + q.len * .5f + .02f});
     for (auto &d : hallDoors(stn))
       if (d.kind == (g > 0 ? HallDoor::RIGHT : HallDoor::LEFT)) gap.push_back({d.u0 - .15f, d.u1 + .15f});
     gap.push_back({half - .35f, 1e9f});
@@ -1564,7 +1570,7 @@ struct HallDress {
     for (float x : {-3.2f, half * .72f}) {
       float off = 1e9f, to = x;  // not before a name: over the gap between two things on the wall
       for (size_t i = 0; i + 1 < side.size(); i++)
-        if (strchr("bBLvtgSCMWQPeZEkwz38", side[i].what) || strchr("bBLvtgSCMWQPeZEkwz38", side[i + 1].what)) continue;  // nor inside a box
+        if (strchr("bBLvtgSCMWQPeZEkwz348", side[i].what) || strchr("bBLvtgSCMWQPeZEkwz348", side[i + 1].what)) continue;  // nor inside a box
         else if (const float q = (side[i].u + side[i].len * .5f + side[i + 1].u - side[i + 1].len * .5f) * .5f; fabsf(q - x) < off) off = fabsf(q - x), to = q;
       if (h.wide && g < 0) to = x < 0 ? -11.8f : 11.8f;  // between the seats and the names in the middle of the island
       Dig d = here(to);
@@ -1790,7 +1796,7 @@ void HallDress::wallThings(float g) {
       case 'a':
         slab(q.u, 0, g, k.pw, k.low, k.low + k.ph, out, name, .05f, LookArt::rim(k)), maps(q.u, 0, g, out);
         break;
-      case '2': case '8': case '3': case '6': itemLeft(d, q.u, q.what, g, out, ad); break;
+      case '2': case '4': case '8': case '3': case '6': itemLeft(d, q.u, q.what, g, out, ad); break;
       case 'r': poster(q.u, 0, g, LookArt::red, 4, 3, foot, k.frame), seats(d, 0, g); break;
       case 'X': deepCase(d, q.u, g, Posters::wideAt(stn, ad++)); break;
       case 'x': case 'Z': case 'E': item9(d, q.u, q.what, g, ad); break;

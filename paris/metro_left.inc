@@ -85,6 +85,37 @@ void LookArt::left(const std::function<void(vec4 &, int, int, const std::functio
       }
     p.fill(0x3a3c3d, 74, 112, 5, 18), p.fill(0x3a3c3d, 90, 112, 5, 18);
   });
+  for (int i = 0; i < 2; i++)
+    add(wheels[i], 1024, 146, [i](Paint &p) {  // fourteen panels about cars, on a foot of drilled steel: no make, only years and shapes
+      static const char *const year[2][7] = {{"1919", "1922", "1928", "1934", "1939", "1948", "1955"}, {"1978", "1982", "1989", "1993", "1998", "2006", "2014"}};
+      static const unsigned field[] = {0xf2f0ea, 0xe8782a, 0x2f6fb0, 0xf2f0ea, 0x8d9396, 0xf2f0ea, 0x2f6fb0};
+      p.all(0xf2f0ea), p.fill(0x7f8487, 0, 0, 1024, 26);
+      for (int x = 0; x < 128; x++) p.disc(0x4a4e51, 4 + x * 8.f, 9 + (x & 1) * 8.f, 2);
+      for (int j = 0; j < 14; j++) {
+        const float x = j * 73.14f;
+        const unsigned c = field[(j * 3 + i) % 7];
+        p.fill(c, x + 1.5f, 28, 70, 116);
+        if (j & 1) {  // a large number, and three lines about it
+          p.text(year[i][j / 2], F_COND, 29, x + 36, 100, c == 0xf2f0ea ? 0xe8782a : 0xffffff, 64);
+          for (int k = 0; k < 4; k++) p.fill(c == 0xf2f0ea ? 0x9a9c9c : 0xe9e8e2, x + 8, 70 - k * 7.f, 50 - (k == 3 ? 20 : 0), 2.4f);
+        } else {  // an old photograph: a car from the side, or a wheel, or the two lamps
+          p.fill(0xdad9d4, x + 6, 48, 61, 74), p.fill(0x6b6c6c, x + 6, 48, 61, 20);
+          const int what = (j / 2 + i) % 3;
+          if (what == 0) {
+            const float r = i ? 0 : 5;
+            p.poly(0x2a2b2c, {{x + 9, 68}, {x + 9, 82 + r}, {x + 22, 85 + r}, {x + 30, 100 + r}, {x + 50, 100 + r}, {x + 56, 85 + r}, {x + 65, 82}, {x + 65, 68}});
+            p.poly(0xb9bcbd, {{x + 26, 87 + r}, {x + 32, 97 + r}, {x + 39, 97 + r}, {x + 39, 87 + r}}), p.poly(0xb9bcbd, {{x + 41, 87 + r}, {x + 41, 97 + r}, {x + 48, 97 + r}, {x + 53, 87 + r}});
+            for (float w : {20.f, 54.f}) p.disc(0x111213, x + w, 68, 8), p.disc(0x9a9c9c, x + w, 68, 3.6f);
+          } else if (what == 1) {
+            p.disc(0x1c1d1e, x + 36, 85, 31), p.disc(0xc9cbcb, x + 36, 85, 21), p.disc(0x55585a, x + 36, 85, 6);
+            for (int k = 0; k < 10; k++) p.line(0x55585a, x + 36, 85, x + 36 + 20 * cosf(TAU * k / 10), 85 + 20 * sinf(TAU * k / 10), 2);
+          } else
+            for (float w : {21.f, 51.f}) p.disc(0x3a3c3d, x + w, 86, 13), p.disc(0xf4f4ee, x + w, 86, 10), p.disc(0xb9bcbd, x + w - 2, 88, 4);
+        }
+      }
+      p.fill(0x2f6fb0, 0, 133, 1024, 2.4f);  // a line like that of a metro map joins them
+      for (int j = 0; j < 14; j++) p.disc(0xffffff, j * 73.14f + 36, 134, 4.4f), p.ring(0x2f6fb0, j * 73.14f + 36, 134, 4.4f, 2);
+    });
 }
 
 // ---- things along the walls ----
@@ -137,6 +168,7 @@ void HallDress::itemLeft(Dig &d, float u, char what, float g, float out, int &ad
       d.hard({-X, 0, v}, {X, y, V(g, 0) + g * .2f}, SF_BRICK);
       break;
     }
+    case '4': chest(d, 0, g, 14.0f, 2.02f, .55f, LookArt::wheels[g < 0], S(0xc9ccce, M_METAL, .4f, 0, .4f), .04f); break;
   }
 }
 
