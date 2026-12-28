@@ -1155,8 +1155,7 @@ struct RoomGraph {
   void reach(vec3 p, bool in, float most, Reach &o) const {
     if (o.in == in && len(p - o.p) < 1.5f) return;
     o.p = p, o.in = in, o.room.clear();
-    if (in) {
-      const Here h = find(p);
+    if (const Here h = find(p); in || overStairs(h)) {
       const int gi = groupOf(h);
       if (gi < 0) {  // in a tunnel: the ways that leave the platforms before and behind him
         for (int s = 0; s < NS; s++) {
@@ -1324,13 +1323,17 @@ struct RoomGraph {
         on(v, i * 2 + (d > 0), p - c.v * c.w, p + c.v * c.w);
     }
   }
+  bool overStairs(const Here &h) const {  // on a platform in the open, or on its stairs: at Bel-Air it lies so little below the street that his eyes are above it, and yet he looks down the stairs
+    auto open_ = [&](int v) { return RoomNode::of(v).kind == RoomNode::PLATFORM && RAIL_STN[RoomNode::of(v).i].air && RAIL_STN[RoomNode::of(v).i].air != 6; };  // what hangs from a viaduct is always drawn
+    return h.kind == RoomNode::WAY ? !airy[h.i] && (open_(ROOM_WAY[h.i].a) || open_(ROOM_WAY[h.i].b)) : h.kind == RoomNode::PLATFORM && RAIL_STN[h.i].air && RAIL_STN[h.i].air != 6;
+  }
   void sight(vec3 eye, bool in, Sight &o) const {
     if (len(eye - o.eye) < .02f) return;
     o.eye = eye, o.rails = o.room = false, o.seen.clear(), o.lit.clear();
     const vec2 e{eye.x, eye.z};
     const Wedge all{{1, 0}, {1, 0}, true};
-    if (in) {
-      const Here h = find(eye - vec3{0, 1.f, 0});
+    const Here h = find(eye - vec3{0, 1.f, 0});
+    if (in || overStairs(h)) {
       if (h.kind >= 0) {
         o.room = true;
         auto from = [&](int i, float more) {
@@ -1362,7 +1365,8 @@ struct RoomGraph {
         for (int i = 0; i < NS; i++)
           if (const RailStnRow &s = RAIL_STN[i]; fabsf(s.x - e.x) + fabsf(s.z - e.y) < 260 && fabsf(s.y - eye.y) < 14 && runs(i)) look(o, e, RoomNode::PLATFORM * 1000000 + i, -1, all, 30);
       }
-    } else
+    }
+    if (!in)
       for (int c = 0; c < 9; c++) {  // down the openings near him
         const int a = (int)((e.x + 5120) / MetroRooms::C) + c % 3 - 1, b = (int)((e.y + 4416) / MetroRooms::C) + c / 3 - 1;
         if (a < 0 || b < 0 || a >= MetroRooms::NX || b >= MetroRooms::NZ) continue;
