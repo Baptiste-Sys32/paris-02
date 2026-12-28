@@ -173,6 +173,7 @@ struct HallRib {
 static const HallRib HALL_RIB[] = {
     {"4", "Montparnasse - Bienvenue", 9.5f, 1.30f, .62f, 0},
     {"4", "Barbes - Rochechouart", -17, 1.60f, 0, 3.95f},
+    {"11", "Chatelet", -13, 1.10f, .60f, 0},
 };
 
 // ---- the hall that is a ship of copper: straps with rivets on its sheets, round windows with a small scene behind each, a light along the foot of the walls, and wheels that hang out of a slit in its crown ----
@@ -250,6 +251,80 @@ void HallDress::copper() const {
       d.face({r * cosf(a), c + r * sinf(a), z - .05f}, {r * cosf(b), c + r * sinf(b), z - .05f}, {r * cosf(b), c + r * sinf(b), z + .05f}, {r * cosf(a), c + r * sinf(a), z + .05f}, {cosf((a + b) * .5f), sinf((a + b) * .5f), 0}, even ? S(0xb08a48, M_METAL, .4f, 0, .5f) : S(0x3a2a1c, M_METAL, .5f, 0, .3f));
     }
   }
+}
+
+// ---- W and the vault D: a wall between the two tracks, with openings through which one sees the other platform ----
+struct HallMid {
+  const char *line, *name;
+  int bays, n;                          // so many equal stretches, and openings in each of them
+  float at[2], hw, sill, top, round;    // where they lie, half their width, from where to where, how round their upper corners are: as much as hw makes an arch of it
+  bool ads;                             // posters where the stretches meet
+};
+static const HallMid HALL_MID[] = {
+    {"4", "Les Halles", 13, 1, {0, 0}, 2.60f, -.62f, 2.62f, .55f, false},
+    {"11", "Telegraphe", 11, 2, {-.95f, .95f}, .62f, -.62f, 1.78f, .62f, true},
+};
+void HallDress::divide(bool fine) {
+  static constexpr float T = .09f;  // half as thick as that: trains pass close by on either side
+  const HallMid *q = nullptr;
+  for (auto &r : HALL_MID)
+    if (!strcmp(r.line, k.line) && !strcmp(r.name, k.name)) q = &r;
+  if (!q) return;
+  const float roof = h.split ? 2 * h.SP : h.CROWN, foot = RAIL_BED - RAIL_UP, step = 2 * half / q->bays, a = -step * .5f, b = step * .5f;
+  const HallSkin t = h.split ? hallSkin(k.tile, k.wall, k.worn) : HallSkin{S(0xe6e4dc, M_PLAIN, .32f), {1, 1}};
+  std::vector<vec2> o;  // the upper outline of an opening, from its left side to the right one
+  for (int e = 0, N = fine ? 4 : 1; e < 2; e++)
+    for (int i = 0; i <= N; i++) {
+      const float w_ = PI * .5f * (e + (float)i / N), x = (e ? 1 : -1) * (q->hw - q->round) - q->round * cosf(w_);
+      if (o.empty() || x > o.back().x + .001f) o.push_back({x, q->top - q->round + q->round * sinf(w_)});
+    }
+  for (int j = 0; j < q->bays; j++) {
+    Dig d = here(-half + (j + .5f) * step);
+    laid(d.m, t.k, [&] {
+      for (float g : {-1.f, 1.f}) {
+        const float z = g * T;
+        d.along(a, b, z, foot, q->sill, g, t.f), d.along(a, b, z, q->top - .006f, roof, g, t.f);
+        float x = a;
+        for (int i = 0; i < q->n; i++) {
+          d.along(x, q->at[i] - q->hw, z, q->sill, q->top, g, t.f), x = q->at[i] + q->hw;
+          for (size_t p = 0; p + 1 < o.size(); p++)
+            if (o[p].y < q->top - .01f || o[p + 1].y < q->top - .01f) d.face({q->at[i] + o[p].x, o[p].y, z}, {q->at[i] + o[p + 1].x, o[p + 1].y, z}, {q->at[i] + o[p + 1].x, q->top, z}, {q->at[i] + o[p].x, q->top, z}, {0, 0, g}, t.f);
+        }
+        d.along(x, b, z, q->sill, q->top, g, t.f);
+      }
+      if (!fine) return;
+      for (int i = 0; i < q->n; i++) {  // the returns
+        const float c = q->at[i];
+        for (size_t p = 0; p + 1 < o.size(); p++) d.face({c + o[p].x, o[p].y, -T}, {c + o[p + 1].x, o[p + 1].y, -T}, {c + o[p + 1].x, o[p + 1].y, T}, {c + o[p].x, o[p].y, T}, {-(o[p].x + o[p + 1].x), -1, 0}, t.f);
+        for (float e : {-1.f, 1.f}) d.across(-T, T, c + e * q->hw, q->sill, q->top - q->round, -e, t.f);
+        d.deck(c - q->hw, c + q->hw, -T, T, q->sill, t.f);
+      }
+    });
+    if (!fine) continue;
+    if (!h.split)
+      for (float g : {-1.f, 1.f}) d.along(-q->hw, q->hw, g * (T + .004f), -.98f, -.80f, g, S(0x17181a, M_PLAIN, .6f));  // a slit for the air
+    d.hard({a, foot - .3f, -T}, {b, q->sill, T}, SF_BRICK), d.hard({a, q->top, -T}, {b, roof, T}, SF_BRICK);
+    float x = a;
+    for (int i = 0; i <= q->n; i++) {
+      const float to = i < q->n ? q->at[i] - q->hw : b;
+      d.hard({x, q->sill, -T}, {to, q->top, T}, SF_BRICK), x = i < q->n ? q->at[i] + q->hw : b;
+    }
+  }
+  if (!fine) return;
+  for (int j = 1; j < q->bays && q->ads; j++) {
+    Dig d = here(-half + j * step);
+    static constexpr float X = 1.42f, y0 = -.02f, y1 = 2.11f, r = .055f;
+    for (float g : {-1.f, 1.f}) {
+      const float z = g * (T + .004f);
+      std::vector<Knot> e;
+      for (vec2 c : {vec2{1, -1}, vec2{1, 1}, vec2{-1, 1}, vec2{-1, -1}}) e.push_back({{c.x * (X + r), c.y > 0 ? y1 + r : y0 - r, z}, {c.x, c.y, 0}, {0, 0, g}});
+      bead(d.m, e, r, S(k.rim, M_PLAIN, .2f)), d.sign({0, (y0 + y1) * .5f, z + g * .006f}, 2 * X, y1 - y0, {0, 0, g}, Posters::wideAt(stn, 40 + j * 2 + (g > 0)), .15f);
+    }
+  }
+  if (h.split)  // what a driver would see over the two vaults out of the tunnel
+    for (float e : {-1.f, 1.f}) w.curtain(w.cut(part(e * (half - .02f))), 0, -2.6f, 2.6f, {0}, [&](float, float v) { return vec2{UP + h.top(v) - .02f, std::max(UP + h.top(v) - .02f, w.tube.crown + .1f)}; }, e, tiles(TI_BORE, BORE_COL, .92f));
+  else  // a white beam along the heads of the doors
+    for (float g : {-1.f, 1.f}) w.bar(along(-half + .3f, half - .3f), g * (E + .52f), 0, UP + 3.22f, UP + 3.60f, .20f, S(0xe9e7e0, M_PLAIN, .35f), true);
 }
 
 void HallDress::vaults() {

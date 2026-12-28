@@ -545,6 +545,7 @@ void WayKit::hall() {
   const vec2 laid_ = look ? hallSkin(look->tile, 0).k : vec2{1, 1};  // how large its tiles are
   const auto &doors = hallDoors(stn);
   const bool rer = l.wide(), isle = s.form == 1, one = s.form >= 2, twin = shape.twin, upright = shape.up;  // one: a platform on the right only
+  const bool split = shape.split, wide = shape.wide;                                                         // see HallShape
   const float half = s.half, G = s.gap * .5f, E = s.edge(), UP = RAIL_UP, BED = RAIL_BED - RAIL_UP, THICK = .35f, END = .25f;  // THICK: of the floor; END: of the walls at the ends
   auto part = [&](float u) { return (u / half + 1) * .5f; };
   const float TOL = hallTol(stn);
@@ -554,7 +555,7 @@ void WayKit::hall() {
   auto top = [&](float v) { return shape.top(v); };
   auto wallV = [&](float w, float y) { return shape.wall(w, y); };
   const std::vector<float> sides = one ? std::vector<float>{1} : std::vector<float>{1, -1};
-  auto platform = [&](float w) { return !isle && !twin && (w > 0 || !one); };  // has that wall a platform before it?
+  auto platform = [&](float w) { return !isle && !twin && (w > 0 || (!one && !wide)); };  // has that wall a platform before it?
 
   // where the edge of a platform gives way to the ends of the cars
   const int N = (int)ceilf(half);
@@ -622,7 +623,7 @@ void WayKit::hall() {
     return o;
   };
   for (float w : sides) {
-    const float in = isle ? -w : w, F = isle ? 0 : twin ? w * shape.E2 : w > 0 ? R_ : L_;
+    const float in = isle ? -w : w, F = isle ? 0 : twin || (wide && w < 0) ? w * shape.E2 : w > 0 ? R_ : L_;
     const auto down = holes(HallDoor::DOWN, w);
     std::vector<float> cutU{-half, half};
     for (auto *d : down) cutU.push_back(d->u0), cutU.push_back(d->u1);
@@ -670,11 +671,11 @@ void WayKit::hall() {
         }
       }
     }
-    if (twin) {  // the other side of the island, and a track on which nothing runs behind it
+    if (twin || (wide && w < 0)) {  // the other side of the island, and a track on which nothing runs behind it
       const float O = w * shape.E2, T = w * HallShape::TRACK2;
       sheet(all, {O - w * .42f, UP + .003f, 0}, {O, UP + .003f, 0}, true, kit.edge);
       sweep(all, {{O, RAIL_BED, 0}, {O, UP, 0}}, {w * 99, 0, 0}, false, kit.bed);
-      sheet(all, {O - w * .3f, RAIL_BED, 0}, {w * R_, RAIL_BED, 0}, true, tiles(TI_BITUME, 0x575047, .95f));
+      sheet(all, {O - w * .3f, RAIL_BED, 0}, {w > 0 ? R_ : L_, RAIL_BED, 0}, true, tiles(TI_BITUME, 0x575047, .95f));
       for (float x : {-.72f, .72f}) bar(all, T + x, 0, -.20f, 0, .035f, tiles(TI_STEEL, 0x8a7a6c, .5f));
       if (fine) {
         bar(all, T - w * 1.16f, 0, -.12f, .04f, .05f, tiles(TI_STEEL, 0x4c4640, .6f));
@@ -864,21 +865,39 @@ void WayKit::hall() {
       const float a = asinf((paint - SP) / RISE);
       ang.push_back(a), ang.push_back(PI - a);
     }
-    if (twin) {  // a vault over either half, down to the wall between them
+    if (twin || split) {  // a vault over either half, down to the wall between them
       const float to = PI - acosf(C / W);
+      std::vector<float> a_;
+      for (int i = 0; i <= 22; i++) a_.push_back(lerp(a0, to, i / 22.f));
+      if (paint > 0) a_.push_back(asinf((paint - SP) / RISE)), a_.push_back(PI - a_.back()), std::sort(a_.begin(), a_.end());
       for (float w : {1.f, -1.f}) {
-        std::vector<vec3> p{{w * R_, RAIL_BED, 0}};
-        for (int i = 0; i <= 22; i++) p.push_back({w * (C + W * cosf(lerp(a0, to, i / 22.f))), UP + SP + RISE * sinf(lerp(a0, to, i / 22.f)), 0});
+        std::vector<vec3> p;
+        if (twin) p.push_back({w * R_, RAIL_BED, 0});
+        for (float a : a_) p.push_back({w * (C + W * cosf(a)), UP + SP + RISE * sinf(a), 0});
         p.back().x = 0;
         std::vector<vec2> corner;
-        for (size_t i = 1; i < p.size() && p[i].y > p[i - 1].y; i++) corner.push_back({p[i].x, p[i].y - UP});
+        for (size_t i = twin; i < p.size() && (!i || p[i].y > p[i - 1].y); i++) corner.push_back({p[i].x, p[i].y - UP});
         wallOf(w, {-half, half}, corner);
-        sweep(all, p, {w * C, UP + SP, 0}, false, kit.wall, true);
-        wall(rough, {w * R_, 0}, w, .75f, RAIL_BED - .4f, UP + 3.2f, SF_BRICK);
+        if (paint > 0) {  // tiles on its flanks, and smooth along its crown
+          std::vector<vec3> part_[3];
+          for (size_t i = 0; i < p.size(); i++) {
+            const bool up = p[i].y > UP + paint - .002f;
+            const int q_ = up ? 1 : fabsf(p[i].x) > C ? 0 : 2;
+            if (i && !up && p[i - 1].y > UP + paint - .002f) part_[2].push_back(p[i - 1]);
+            if (up && part_[1].empty()) part_[0].push_back(p[i]);
+            part_[q_].push_back(p[i]);
+          }
+          for (int i = 0; i < 3; i++)
+            if (part_[i].size() > 1) sweep(all, part_[i], {w * C, UP + SP, 0}, false, i == 1 ? hallSkin('p', look->arch ? look->arch : 0xf1eee6, look->worn).f : kit.wall, true);
+        } else
+          sweep(all, p, {w * C, UP + SP, 0}, false, kit.wall, true);
+        wall(rough, {w * R_, 0}, w, .75f, (twin ? RAIL_BED : UP) - .4f, UP + 3.2f, SF_BRICK);
+        if (split && look->skirt) sweep(all, {{w * R_ - w * .012f, UP, 0}, {face[w < 0].across(.15f) - w * .012f, UP + .15f, 0}}, {0, UP, 0}, false, S(look->skirt, M_PLAIN, .2f));
       }
-      HallDress(*this, *look, shape, stn).middle(fine);
+      HallDress d(*this, *look, shape, stn);
+      twin ? d.middle(fine) : d.divide(fine);
       u.clear();
-    }
+    } else if (look && strchr(look->has, 'W')) HallDress(*this, *look, shape, stn).divide(fine);
     for (auto &d : doors)
       if (d.kind == HallDoor::RIGHT || d.kind == HallDoor::LEFT) ang.push_back(d.kind == HallDoor::RIGHT ? aDoor : PI - aDoor);
     for (auto &e : roof)
@@ -886,7 +905,7 @@ void WayKit::hall() {
     std::sort(ang.begin(), ang.end());
     ang.erase(std::unique(ang.begin(), ang.end(), [](float a, float b) { return b - a < 1e-4f; }), ang.end());
     for (float w : {1.f, -1.f}) {
-      if (twin) break;
+      if (twin || split) break;
       std::vector<vec2> corner;
       if (upright) corner.push_back({w > 0 ? R_ : L_, 0});
       if (mod && modernLevel(*mod)) {  // upright to the ceiling
@@ -967,7 +986,7 @@ void WayKit::hall() {
       const float hw = ROOM_WAY[e.d->way].hw, g = sgn(e.d->u1 - e.d->u0);
       curtain(cut(part(e.u)), 0, e.d->v0 - .02f, e.d->v1 + .02f, {e.v - hw, e.v + hw}, [&](float mid, float v) { return vec2{UP + e.y + (fabsf(mid - e.v) < hw ? HallDoor::H - .25f : -.3f), UP + top(v) + .004f}; }, -g, kit.wall);
     }
-    if (fine && !twin)  // the vault as the camera feels it
+    if (fine && !twin && !split)  // the vault as the camera feels it
       for (float w : {1.f, -1.f})
         for (auto &e : {vec2{0, .48f}, vec2{.48f, .68f}, vec2{.68f, .84f}, vec2{.84f, .98f}}) {
           const float v0 = C + w * W * e.x, v1 = C + w * W * e.y;
@@ -983,8 +1002,8 @@ void WayKit::hall() {
         float c, h;
       };
       std::vector<Bore> bore = two ? std::vector<Bore>{{0, G + tube.side}} : s.form == 3 ? std::vector<Bore>{{G, tube.side}} : std::vector<Bore>{{G, tube.side}, {-G, tube.side}};
-      if (twin)
-        for (float w : {1.f, -1.f}) {  // the tracks behind the islands go a few steps on into the dark, in a tunnel narrow enough to stay clear of the stairs beside it
+      if (twin || wide)
+        for (float w : twin ? std::vector<float>{1, -1} : std::vector<float>{-1}) {  // the tracks behind the islands go a few steps on into the dark, in a tunnel narrow enough to stay clear of the stairs beside it
           const float H = std::min(tube.side, HallShape::TRACK2 - shape.E2 + .15f);
           bore.push_back({w * HallShape::TRACK2, H});
           const Cuts c{cut(part(std::min(g * half, g * (half + 5)))), cut(part(std::max(g * half, g * (half + 5))))};
@@ -1001,14 +1020,18 @@ void WayKit::hall() {
       for (auto &d : doors)
         if (d.kind == (e ? HallDoor::FAR_ : HallDoor::NEAR)) dd.push_back(&d), X.push_back(d.v0), X.push_back(d.v1);
       for (auto &b : bore) Tube::corners(X, b.c, b.h);
-      if (twin) X.push_back(shape.E2), X.push_back(-shape.E2), X.push_back(0);
-      else if (!kit.flat)
+      if (twin || wide) X.push_back(shape.E2), X.push_back(-shape.E2), X.push_back(0);
+      if (split) {
+        X.push_back(0);
+        for (auto &f : face)
+          for (vec2 a : f.corner) X.push_back(a.x);
+      } else if (!twin && !kit.flat)
         for (float a : ang)  // where the walls bulge it has their corners, or a slit stays open beside it
           if (fabsf(cosf(a)) > .9f) X.push_back(C + W * cosf(a));
       auto lim = [&](float mid, float v, bool above) {
-        const bool track_ = twin ? fabsf(mid) < E || fabsf(mid) > shape.E2 : isle ? fabsf(mid) > E : one ? mid < E : fabsf(mid) < E;
+        const bool track_ = twin ? fabsf(mid) < E || fabsf(mid) > shape.E2 : wide ? fabsf(mid) < E || mid < -shape.E2 : isle ? fabsf(mid) > E : one ? mid < E : fabsf(mid) < E;
         if (mod && mid < modernLeft(*mod, g * half)) return vec2{0, 0};  // there the wall stands nearer
-        float hi = top(v), lo = track_ ? BED : fabsf(v - C) > W0 ? 2 * SP - hi : 0;
+        float hi = top(v), lo = track_ ? BED : (split ? fabsf(v) > R_ : fabsf(v - C) > W0) ? 2 * SP - hi : 0;
         for (auto &b : bore)
           if (fabsf(mid - b.c) < b.h) lo = std::max(lo, tube.top(std::min(b.h, fabsf(v - b.c)), b.h) - UP);
         for (auto *d : dd)
@@ -1022,7 +1045,7 @@ void WayKit::hall() {
       const HallSkin last = mod ? HallSkin{kit.wall, {.15f / mod->bay, .075f}} : look && look->ends ? hallSkin(look->ends, look->wall) : HallSkin{kit.wall, laid_};
       const size_t first = m.out->v.size();
       laid(m, last.k, [&] {
-        curtain(in, 0, twin ? -C - W : C - W, C + W, X, [&](float mid, float v) { return lim(mid, v, false); }, -g, last.f);
+        curtain(in, 0, twin || split ? -C - W : C - W, C + W, X, [&](float mid, float v) { return lim(mid, v, false); }, -g, last.f);
         for (auto *d : dd)
           if (d->y >= 1) curtain(in, 0, d->v0, d->v1, {}, [&](float mid, float v) { return lim(mid, v, true); }, -g, last.f);
       });
@@ -1039,7 +1062,7 @@ void WayKit::hall() {
             Dig::face(m, at(in, A.x, A.y), at(end, A_.x, A_.y), at(end, B_.x, B_.y), at(in, B.x, B.y), norm(to), kit.trim);
           }
         } else sweep(deep, p, {b.c, 1, 0}, false, kit.trim, true);
-        if (twin && b.c != 0) continue;
+        if ((twin || wide) && b.c != 0) continue;
         for (float w : sides) {  // what the tunnel sees of the end of a platform
           const float a = w * E, z = b.c - (isle ? w : -w) * b.h;
           if ((isle ? (z - b.c) * w < 0 && b.c * w > 0 && w * z < E : w * z > E)) Dig::face(m, at(end, a, RAIL_BED), at(end, z, RAIL_BED), at(end, z, UP), at(end, a, UP), end.ahead() * g, kit.bed);
@@ -1062,7 +1085,7 @@ void WayKit::hall() {
       };
       std::vector<Gap> gap;
       for (auto &b : bore)
-        if (!twin || b.c == 0) gap.push_back({b.c - b.h, b.c + b.h, -9, tube.crown - UP});
+        if (!(twin || wide) || b.c == 0) gap.push_back({b.c - b.h, b.c + b.h, -9, tube.crown - UP});
       for (auto *d : dd) gap.push_back({d->v0, d->v1, d->y < 1 ? -9 : d->y, d->y + HallDoor::H});
       std::sort(gap.begin(), gap.end(), [](const Gap &a, const Gap &b) { return a.a < b.a; });
       Dig d(k, end.p + vec3{0, UP, 0}, atan2f(-end.r.x, end.r.z));

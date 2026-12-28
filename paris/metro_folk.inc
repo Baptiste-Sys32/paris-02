@@ -24,11 +24,13 @@ static const std::vector<QuayBox> &quayBoxes(int stn) {
   const bool twin = k && k->vault == 'T';
   if (const ModernHall *q = modernHall(stn); q && k)
     for (vec4 b : HallModern::blocks(*q, s.half)) o.push_back({b.x, b.y, b.z, b.w});
-  if (!s.island && !twin) return o;
+  const bool wide = k && k->vault == 'W';  // seats down the middle of the platform on the left
+  if (!s.island && !twin && !wide) return o;
   const float L = k ? (k->row - 1) * hallPitch(*k) * .5f + .32f : 1.2f, P = std::max((twin ? 2.94f : k ? k->pw : 0) * .5f + .12f, 1.42f) + .06f;
   const auto rows = hallSet(stn).row;
-  for (float g : twin ? std::vector<float>{5.62f, -5.62f} : std::vector<float>{0}) {
-    for (float u : rows) o.push_back({u - L, u + L, g - (k && k->seat == 'b' ? .55f : .3f), g + (k && k->seat == 'b' ? .55f : .3f)});  // long benches stand back to back
+  for (float g : twin ? std::vector<float>{5.62f, -5.62f} : std::vector<float>{wide ? -ISLE_MID : 0}) {
+    const float D = wide || (k && k->seat == 'b') ? .55f : .3f;  // long benches and the seats of the wide hall stand back to back
+    for (float u : rows) o.push_back({u - L, u + L, g - D, g + D});
     if (k)
       for (float u : {-1.f, 0.f, 1.f}) {
         const float x = u * (twin ? 16.8f : 15.5f);
