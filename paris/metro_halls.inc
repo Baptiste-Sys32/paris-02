@@ -39,7 +39,7 @@ struct RoomFace {
   // column, R columns that carry the domes, g glass walls beside the gates, v a glass case with blue light, r a blue call pillar, l a figure of coloured light, e lift doors, h lamps on
   // the walls, u posters all round, H beams twice as heavy, or a grid with panels of dark steel; a the band has a pattern, q fields of blue and speckled mosaic in its passages; b the arches between the beams are bare cream brick, not painted;
   // O round piers that open towards the ceiling, K the square ones are in upright beige tile, M a wall of lit plans, S a black shop front that is shut, U a machine for money, p purple ticket machines, I a pair of
-  // screens over the gates, X a red cross or a green arrow at every lane, W the columns R are drums of grey stone, lit blue from below, w walls of smooth pale stone, t of bare concrete, A its passages are in silver tile, G they are glazed brown, T they have girders or ribs like the hall, D the band is a row of green diamonds; a on a brown skirting: the pattern is brown too;
+  // screens over the gates, X a red cross or a green arrow at every lane, W the columns R are drums of grey stone, lit blue from below, V half a round of black sheets that hang before the gates, violet light on the beams, w walls of smooth pale stone, t of bare concrete, A its passages are in silver tile, G they are glazed brown, T they have girders or ribs like the hall, D the band is a row of green diamonds; a on a brown skirting: the pattern is brown too;
   // f the cream tiles of the floor go on from the gates to the walls, s they are slabs of grey stone, n there are none, but bands of grey stone, x only the black asphalt
   const char *has;
 };
@@ -123,7 +123,7 @@ static const RoomFace ROOM_FACE[] = {
     {"Strasbourg - Saint-Denis", nullptr, HT_FLAT, HL_FIELDS, 0xe4dfd2, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 4, "MNCF"},
     {"Etienne Marcel", nullptr, HT_FLAT, HL_SAUCERS, 0x5a7fae, TC_NIGHT, TC_NIGHT, HF_BLACK, 0xffffff, 1, "Pr"},
     {"Cite", nullptr, HT_BEAMS, HL_RAILS, HF_IRON, TC_GREY, TC_GREY, HF_STONE, 0xfff6e6, 3, "HbPNT"},
-    {"Saint-Michel", nullptr, HT_BEAMS, HL_TUBES, HF_IRON, TC_BLACK, TC_GREY, HF_STONE, 0xffffff, 4, "HNPT"},
+    {"Saint-Michel", nullptr, HT_BEAMS, HL_TUBES, HF_IRON, TC_BLACK, TC_GREY, HF_STONE, 0xffffff, 4, "HVNPT"},
     {"Odeon", nullptr, HT_FLAT, HL_TUBES, 0xe4dfd2, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 3, "INP"},
     {"Saint-Germain-des-Pres", nullptr, HT_FLAT, HL_SAUCERS, 0xd8d2c4, TC_GREY, TC_GREY, HF_BLACK, 0xfff6e8, 3, "UrNP"},
     {"Saint-Sulpice", nullptr, HT_BEAMS, HL_TUBES, 0x4a5054, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 2, "KIPT"},
@@ -145,7 +145,7 @@ static const RoomFace ROOM_FACE[] = {
     {"Madeleine", nullptr, HT_FLAT, HL_LONG, 0xeeeae0, TC_GREY, TC_GREY, HF_BLACK, 0xffffff, 4, "SNP"},
     {"Pyramides", nullptr, HT_FLAT, HL_TUBES, 0xe4dfd2, TC_GREY, TC_GREY, HF_SALMON, 0xfff6e8, 3, "gIN"},
     {"Pont Cardinet", nullptr, HT_RINGS, HL_NONE, 0x3a3e43, TC_BLACK, TC_NIGHT, HF_CREAM, 0xffffff, 3, "wgINU"},
-    {"Cour Saint-Emilion", nullptr, HT_RIBS, HL_TUBES, 0xd8d2c6, TC_BLACK, TC_GREY, HF_PINK, 0xffffff, 3, "wONB"},
+    {"Cour Saint-Emilion", nullptr, HT_LINES, HL_NONE, 0xd8d2c6, TC_BLACK, TC_GREY, HF_PINK, 0xffffff, 3, "wONB"},
     {"Bibliotheque Francois Mitterrand", nullptr, HT_CROSS, HL_NONE, 0xe6d9b8, TC_BLACK, TC_OCHRE, HF_PINK, 0xfff0d8, 5, "RWwgINCP"},
     {"Olympiades", nullptr, HT_SLATS, HL_NONE, 0xb5824f, TC_BLACK, TC_GREY, HF_STONE, 0xfff2dc, 3, "tgpNP"},
     {"Maison Blanche", nullptr, HT_SLATS, HL_NONE, 0x191a1c, TC_BLACK, TC_GREY, HF_CREAM, 0xffffff, 2, "wgPM"},
@@ -1368,7 +1368,7 @@ struct RoomPieces {
         const int n = 36;
         for (int j = 0; j < n; j++) {  // the band of bronze round them hangs from the ceiling
           const vec3 a{cosf(TAU * j / n) * (R + .1f), H - .42f, sinf(TAU * j / n) * (R + .1f)}, b{cosf(TAU * (j + 1) / n) * (R + .1f), H - .42f, sinf(TAU * (j + 1) / n) * (R + .1f)};
-          d.m.st = S(0x9a7448, M_SIGN, .4f);
+          d.m.st = S(0xb98a52, M_SIGN, .4f, .03f);
           for (int s = 0; s < 2; s++) {
             const vec3 p = s ? a : b, r = s ? b : a, o = norm(vec3{a.x, 0, a.z}) * (s ? .012f : -.012f);
             vec4 uv = RoomArt::holes;
@@ -1479,6 +1479,16 @@ struct RoomPieces {
       }
       default: break;
     }
+    if (look.has('V')) {
+      const Finish black = S(0x17181b, M_PLAIN, .25f), violet = S(0x8f55ff, M_GLOW, .4f, .085f);
+      const float R = 3.0f, u0 = U * .42f;
+      for (int j = 0; j < 17; j++) {
+        const float t = PI * (.5f + (j + .06f) / 17), s = PI * (.5f + (j + .94f) / 17);
+        for (float w : {-1.f, 1.f}) d.face({u0 + cosf(t) * (R + w * .03f), 2.14f, sinf(t) * (R + w * .03f)}, {u0 + cosf(s) * (R + w * .03f), 2.14f, sinf(s) * (R + w * .03f)}, {u0 + cosf(s) * (R + w * .03f), H - .04f, sinf(s) * (R + w * .03f)}, {u0 + cosf(t) * (R + w * .03f), H - .04f, sinf(t) * (R + w * .03f)}, {cosf((t + s) * .5f) * w, 0, sinf((t + s) * .5f) * w}, black);
+        d.face({u0 + cosf(t) * (R - .25f), H - .10f, sinf(t) * (R - .25f)}, {u0 + cosf(s) * (R - .25f), H - .10f, sinf(s) * (R - .25f)}, {u0 + cosf(s) * (R - .15f), H - .10f, sinf(s) * (R - .15f)}, {u0 + cosf(t) * (R - .15f), H - .10f, sinf(t) * (R - .15f)}, {0, -1, 0}, violet);
+      }
+      for (int j = 1; j < bays; j++) d.deck(lerp(-U, U, (float)j / bays) - .035f, lerp(-U, U, (float)j / bays) + .035f, -V + .2f, V - .2f, (heavy ? 2.42f : 2.50f) - .008f, violet, -1);
+    }
     switch (q.lamp) {
       case HL_TUBES:
         for (int j = q.top == HT_BEAMS ? 1 : 0; j < bays; j += 2)
@@ -1527,9 +1537,9 @@ struct RoomPieces {
             }
         break;
       case HL_DISCS:
-        for (int j = 0; j < 3; j++)
-          for (int l = 0; l < 3; l++) {
-            const vec3 c{lerp(-U, U, (j + .5f) / 3), 2.50f, (l - 1) * V * .62f};
+        for (int j = 0; j < 4; j++)  // between where round piers stand, and clear of the square ones
+          for (int l = -1; l < 2; l++) {
+            const vec3 c{(j - 1.5f) * U * .60f, 2.50f, l * V * .85f};
             d.m.st = S(0xe9e7e0, M_PLAIN, .4f);
             turned(d.m, c, {{.62f, 0}, {.65f, .025f}, {.60f, .05f}, {.10f, .09f}, {.02f, .10f}, {.02f, H - 2.50f}}, 18);
             disc(d.m, c + vec3{0, .002f, 0}, .62f, 18, S(rgb(q.light), M_GLOW, .4f, .10f));
@@ -1538,7 +1548,7 @@ struct RoomPieces {
       case HL_FIELDS:
         for (int j = 0; j < 4; j++)
           for (int l = -1; l < 2; l++) {
-            const vec3 c{lerp(-U, U, (j + .5f) / 4), H - .07f, l * V * .62f};
+            const vec3 c{lerp(-U, U, (j + .5f) / 4), H - .07f, l * V * .85f};
             d.block(c - vec3{.58f, 0, .58f}, c + vec3{.58f, .07f, .58f}, S(0xb9bdbf, M_METAL, .4f, 0, .5f), 8 | 4);
             d.m.st = S(rgb(q.light), M_SIGN, .55f, .22f, 1);
             d.m.quadUV({c.x - .55f, c.y - .004f, c.z - .55f}, {c.x + .55f, c.y - .004f, c.z - .55f}, {c.x + .55f, c.y - .004f, c.z + .55f}, {c.x - .55f, c.y - .004f, c.z + .55f}, RoomArt::lattice);
