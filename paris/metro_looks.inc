@@ -1605,6 +1605,9 @@ struct HallDress {
       for (int e = 0; e < 2; e++) {
         const float x = x0 - (e ? sgn(x0) * 5.5f : 0), wide = e ? 1.3f : 1.7f, high = e ? .34f : .40f;
         if (e && !ways[0] && !ways[1]) continue;
+        bool told = false;  // stairs through the platform have a board of their own that says so
+        for (auto &q : hallDoors(stn)) told |= (q.kind == HallDoor::DOWN || q.kind == HallDoor::UP) && (q.v0 + q.v1) * g > 0 && fabsf(q.u0 - x) < 4;
+        if (e && told) continue;
         Dig d = here(x);
         d.block({-.05f, H - high * .5f - .02f, v - wide * .5f - .03f}, {.05f, H + high * .5f + .02f, v + wide * .5f + .03f}, S(0xe2e4e6, M_METAL, .4f));
         for (float f : {-1.f, 1.f}) {
