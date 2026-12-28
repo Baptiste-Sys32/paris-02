@@ -37,8 +37,9 @@ static const std::vector<QuayBox> &quayBoxes(int stn) {
   if (!s.island && !twin && !wide) return o;
   const float L = k ? (k->row - 1) * hallPitch(*k) * .5f + .32f : 1.2f, P = std::max((twin ? 2.94f : k ? k->pw : 0) * .5f + .12f, 1.42f) + .06f;
   const auto rows = hallSet(stn).row;
-  for (float g : twin ? std::vector<float>{5.62f, -5.62f} : std::vector<float>{wide ? -ISLE_MID : 0}) {
-    const float D = wide || (k && k->seat == 'b') ? .55f : .3f;  // long benches and the seats of the wide hall stand back to back
+  const float across = k && strchr(k->has, 'L') ? HallShape::FAR_SEAT : 5.62f;
+  for (float g : twin ? std::vector<float>{across, -across} : std::vector<float>{wide ? -ISLE_MID : 0}) {
+    const float D = wide || (k && (k->seat == 'b' || strchr(k->has, 'L'))) ? .55f : .3f;  // long benches and the seats of the wide hall stand back to back
     for (float u : rows) o.push_back({u - L, u + L, g - D, g + D});
     if (k)
       for (float u : {-1.f, 0.f, 1.f}) {

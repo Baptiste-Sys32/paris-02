@@ -238,6 +238,11 @@ void LookArt::left(const std::function<void(vec4 &, int, int, const std::functio
     p.fill(0x3fae52, 36, 126, 28, 9), p.poly(0x3fae52, {{62, 116}, {62, 145}, {80, 130}}), p.disc(0xe3b32a, 112, 131, 16), p.text("10", F_HELV, 19, 112, 131, 0x101010);
     for (int i = 0; i < 5; i++) p.fill(0x84888a, 24, 22 + i * 12.f, 112, 4);
   });
+  add(ladder, 512, 44, [](Paint &p) {  // 4.8 m of an edge where nobody gets in
+    p.all(0x17171a);
+    for (int i = 0; i < 16; i++) p.fill(0xecd32a, i * 32.f + 4, 3, 15, 38);
+    for (int i = 0; i < 2; i++) p.disc(0xc9281e, 126 + i * 256.f, 22, 18), p.fill(0xf6f4ee, 114 + i * 256.f, 18, 24, 8);
+  });
 }
 
 // ---- things along the walls ----
@@ -619,4 +624,11 @@ void HallDress::extrasLeft() {
   if (has('N')) ramp();
   if (has('7')) across();
   if (has('J')) shifted();
+  if (has('L'))
+    for (float g : {1.f, -1.f})
+      for (int i = 0, n = (int)roundf(2 * half / 4.8f); i < n; i++) {
+        Dig d = here(-half + (i + .5f) * 2 * half / n);
+        const float X = half / n;
+        d.m.st = print(.05f), d.m.quadUV({g * X, .007f, g * (h.E2 - .44f)}, {-g * X, .007f, g * (h.E2 - .44f)}, {-g * X, .007f, g * (h.E2 - .03f)}, {g * X, .007f, g * (h.E2 - .03f)}, Dig::inner(LookArt::ladder));
+      }
 }

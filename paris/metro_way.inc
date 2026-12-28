@@ -877,6 +877,15 @@ void WayKit::hall() {
         if (twin) p.push_back({w * R_, RAIL_BED, 0});
         for (float a : a_) p.push_back({w * (C + W * cosf(a)), UP + SP + RISE * sinf(a), 0});
         p.back().x = 0;
+        std::vector<std::vector<vec3>> run{p};
+        if (shape.eave > 0) {  // the wall and the ceiling of the track there, the step up from it, and the vault
+          const float y = UP + shape.eave, x0 = w * shape.out(shape.eave), x1 = w * HallShape::BROW, y1 = UP + SP + RISE * sqrtf(1 - x1 * x1 / (W * W));
+          run = {{}, {{x0, y, 0}, {x1, y, 0}}, {{x1, y, 0}, {x1, y1, 0}}, {{x1, y1, 0}}};
+          for (vec3 q_ : p)
+            if (q_.y < y - .01f && fabsf(q_.x) > HallShape::BROW) run[0].push_back(q_);
+            else if (fabsf(q_.x) < HallShape::BROW - .01f) run[3].push_back(q_);
+          run[0].push_back({x0, y, 0});
+        }
         std::vector<vec2> corner;
         for (size_t i = twin; i < p.size() && (!i || p[i].y > p[i - 1].y); i++) corner.push_back({p[i].x, p[i].y - UP});
         wallOf(w, {-half, half}, corner);
@@ -895,12 +904,12 @@ void WayKit::hall() {
           const HallSkin s_ = hallSkin(o->tile, o->wall, o->worn);
           laid(m, s_.k, [&] { sweep(all, p, {w * C, UP + SP, 0}, false, s_.f, true); });
         } else
-          laid(m, laid_, [&] { sweep(all, p, {w * C, UP + SP, 0}, false, kit.wall, true); });
+          for (auto &q_ : run) laid(m, laid_, [&] { sweep(all, q_, {w * C, UP + SP, 0}, false, kit.wall, true); });
         wall(rough, {w * R_, 0}, w, .75f, (twin ? RAIL_BED : UP) - .4f, UP + 3.2f, SF_BRICK);
         if (split && look->skirt) sweep(all, {{w * R_ - w * .012f, UP, 0}, {face[w < 0].across(.15f) - w * .012f, UP + .15f, 0}}, {0, UP, 0}, false, S(look->skirt, M_PLAIN, .2f));
       }
       HallDress d(*this, *look, shape, stn);
-      twin ? d.middle(fine) : d.divide(fine);
+      if (shape.eave <= 0) twin ? d.middle(fine) : d.divide(fine);
       u.clear();
     } else if (look && strchr(look->has, 'W')) HallDress(*this, *look, shape, stn).divide(fine);
     for (auto &d : doors)
@@ -1026,6 +1035,8 @@ void WayKit::hall() {
         if (d.kind == (e ? HallDoor::FAR_ : HallDoor::NEAR)) dd.push_back(&d), X.push_back(d.v0), X.push_back(d.v1);
       for (auto &b : bore) Tube::corners(X, b.c, b.h);
       if (twin || wide) X.push_back(shape.E2), X.push_back(-shape.E2), X.push_back(0);
+      if (shape.eave > 0)
+        for (float w : {1.f, -1.f}) X.push_back(w * (HallShape::BROW - .002f)), X.push_back(w * shape.out(shape.eave));
       if (split) {
         X.push_back(0);
         for (auto &f : face)
@@ -1095,14 +1106,20 @@ void WayKit::hall() {
       std::sort(gap.begin(), gap.end(), [](const Gap &a, const Gap &b) { return a.a < b.a; });
       Dig d(k, end.p + vec3{0, UP, 0}, atan2f(-end.r.x, end.r.z));
       const float lo = BED - .3f, hi = CROWN + .35f;
+      auto shut = [&](float a, float b) {  // beyond the brow only as high as the level ceiling: people walk above it
+        const float B = shape.eave > 0 ? HallShape::BROW : 1e9f;
+        if (a < -B) d.hard({-g * END, lo, a}, {0, shape.eave + .1f, std::min(b, -B)}, SF_BRICK);
+        if (b > B) d.hard({-g * END, lo, std::max(a, B)}, {0, shape.eave + .1f, b}, SF_BRICK);
+        if (std::max(a, -B) < std::min(b, B)) d.hard({-g * END, lo, std::max(a, -B)}, {0, hi, std::min(b, B)}, SF_BRICK);
+      };
       float x = L_ - .6f;
       for (auto &b : gap) {
-        if (b.a > x + .02f) d.hard({-g * END, lo, x}, {0, hi, b.a}, SF_BRICK);
+        if (b.a > x + .02f) shut(x, b.a);
         if (b.hi < hi) d.hard({-g * END, b.hi, b.a}, {0, hi, b.b}, SF_BRICK);
         if (b.lo > lo) d.hard({-g * END, lo, b.a}, {0, b.lo, b.b}, SF_BRICK);
         x = std::max(x, b.b);
       }
-      if (x < R_ + .6f) d.hard({-g * END, lo, x}, {0, hi, R_ + .6f}, SF_BRICK);
+      if (x < R_ + .6f) shut(x, R_ + .6f);
       // signs beside the openings: the way out, and that nobody goes on along the track
       Dig f(k, in.p + vec3{0, UP, 0}, d.yaw);
       for (auto *q_ : dd)
