@@ -181,7 +181,8 @@ template <class F> static void hallFolk(int i, double now, const F &fn) {
 }
 // Passengers: on foot from the street, or from the train of another line, to a platform (side: 1 on the right, -1 on the left), or the other way round if not `down`. Road: see Riders.
 // Laid out from the platform's end or the street's, whichever way he goes, he keeps to the right of the passages.
-template <class Road> static void roomRoad(int stn, int side, uint32_t h, Road &o, bool down) {
+// only: -1 anywhere, -2 the street, or else the platforms of that station, but not the side `never`. Those two walk the whole way, if it is no longer than 260 m.
+template <class Road> static void roomRoad(int stn, int side, uint32_t h, Road &o, bool down, int only = -1, int never = 0) {
   const RoomGraph &G = roomGraph();
   const int gi = metroRooms().group[stn];
   if (gi < 0 || !G.open[gi]) return;
@@ -196,7 +197,7 @@ template <class Road> static void roomRoad(int stn, int side, uint32_t h, Road &
   for (int k = 0; k < (int)N.goal.size(); k++) {
     const RoomGraph::Spot &s = N.spot[N.goal[k]];
     const float d = N.far[at][N.goal[k]];
-    if (d > 380 || s.stn == stn) continue;
+    if (d > (only == -1 ? 380 : 260) || s.stn == stn || (only == -2 && s.mouth < 0) || (only >= 0 && (s.stn != only || (never && s.side == never)))) continue;
     all += (s.mouth >= 0 ? 1.f : .22f) / (1 + d * d / 6400);
     from.push_back({k, all});
   }
@@ -275,7 +276,7 @@ template <class Road> static void roomRoad(int stn, int side, uint32_t h, Road &
   if (p.size() < 2) return;
   // nobody needs more than so many seconds: of longer ways only the end by the platform is walked
   float L = 0;
-  const float most = 165 * 1.2f;
+  const float most = only == -1 ? 165 * 1.2f : 1e9f;
   if (down) {
     size_t i = p.size() - 1;
     while (i > 0 && (L += len(p[i] - p[i - 1])) < most) i--;
@@ -289,8 +290,9 @@ template <class Road> static void roomRoad(int stn, int side, uint32_t h, Road &
 }
 // Those who are on their way through halls and passages whatever the trains on one platform do, as many as the name is busy: from the street or another line to a platform, or back. Like all
 // the others they follow from the clock alone; only their roads are kept. fn(who, road, seconds since he set out); back(road): the same road the other way round.
+// They come from the street, stand on a platform for a moment and go up again, one in three by way of a platform of another line: so nobody vanishes or appears before one's eyes.
 template <class Road> struct RoomCrowd {
-  static constexpr double SLOT = 195;
+  static constexpr double SLOT = 540;
   struct One {
     int group, n;
     long long turn;
@@ -303,27 +305,43 @@ template <class Road> struct RoomCrowd {
     return a ^ a >> 13;
   }
   template <class B> static Road lay(const std::vector<int> &stn, uint32_t h, const B &back) {  // stn: the platforms of the name he is at
-    Road r, z;
-    r.pace = 1.15f + .4f * ((h >> 12 & 255) / 255.f);
-    const int s = stn[(h >> 3) % stn.size()];
-    const bool down = h >> 21 & 1;
-    const MetroLine &l = gMetro.line[gMetro.stn[s].line];
-    const int last = l.ends(s, 0) ? 1 : l.ends(s, 1) ? -1 : 0;  // the platform where trains only arrive: nobody goes there, and nobody comes from the other one
-    roomRoad(s, last ? (down ? -last : last) : h >> 22 & 1 ? 1 : -1, h, r, down);
-    if (r.p.size() < 2) return z;
-    const Quay quay(gMetro.stn[s]);
-    const float far_ = 5 + 14 * ((h >> 5 & 127) / 127.f), in = (h >> 15 & 63) / 63.f;  // and some steps along the platform
-    if (down) {
-      quay.leave(far_, in, 0, r);
+    const float pace = 1.15f + .4f * ((h >> 12 & 255) / 255.f);
+    auto sideOf = [&](int s, bool any) {  // where trains only arrive nobody goes
+      const MetroLine &l = gMetro.line[gMetro.stn[s].line];
+      const int last = l.ends(s, 0) ? 1 : l.ends(s, 1) ? -1 : 0;
+      return last ? -last : any ? 1 : -1;
+    };
+    auto on = [](Road &r, const Road &q) {  // goes on along q, which begins on the same platform
+      for (size_t j = 0; j < q.p.size(); j++) r.to(q.p[j], q.k[j]);
+    };
+    const float far_ = 5 + 14 * ((h >> 5 & 127) / 127.f), in = (h >> 15 & 63) / 63.f, wait = 5 + 20 * ((h >> 24 & 63) / 63.f);
+    auto visit = [&](bool change) {
+      Road r, x;
+      r.pace = x.pace = pace;
+      int s = stn[(h >> 3) % stn.size()], side = sideOf(s, h >> 22 & 1);
+      roomRoad(s, side, h, r, true, -2);
+      if (r.p.size() < 2) return Road{};
+      Quay(gMetro.stn[s]).leave(far_, in, 0, r);
+      if (change) {
+        const int z = stn[((h >> 3) + 1 + (h >> 10) % (stn.size() - 1)) % stn.size()];
+        roomRoad(s, side, h * 5 + 1, x, false, z, -sideOf(z, true) * (sideOf(z, true) == sideOf(z, false)));
+        if (x.p.size() < 2) return Road{};
+        x = back(x);
+        const vec2 a = MetroMap::local(gMetro.stn[s], x.p[0].x, x.p[0].z);
+        r.rest(wait * .5f), Quay(gMetro.stn[s]).go(a.x, a.y, r), on(r, x);
+        s = z, side = MetroMap::local(gMetro.stn[z], r.p.back().x, r.p.back().z).y < 0 ? -1 : 1, x = Road{}, x.pace = pace;
+      }
+      roomRoad(s, side, h * 9 + 5, x, false, -2);
+      if (x.p.size() < 2) return Road{};
+      x = back(x);
+      const vec2 a = MetroMap::local(gMetro.stn[s], x.p[0].x, x.p[0].z);
+      r.rest(wait), Quay(gMetro.stn[s]).go(a.x, a.y, r), on(r, x);
       return r;
-    }
-    r = back(r);  // now it begins at the platform
-    Road e;
-    e.to(r.p[0]), quay.leave(far_, in, 0, e);
-    z.pace = r.pace;
-    for (size_t j = e.p.size(); j-- > 1;) z.to(e.p[j]);
-    for (size_t j = 0; j < r.p.size(); j++) z.to(r.p[j], r.k[j]);
-    return z;
+    };
+    if (stn.size() > 1 && (h >> 18 & 7) < 3)
+      if (Road r = visit(true); r.p.size() > 1 && r.time() < SLOT) return r;
+    Road r = visit(false);
+    return r.p.size() > 1 && r.time() < SLOT ? r : Road{};
   }
   template <class F, class B> void around(double now, bool late, const F &fn, const B &back) {
     std::vector<int> near_;
@@ -338,7 +356,7 @@ template <class Road> struct RoomCrowd {
       for (int s = 0; s < RoomGraph::NS; s++)
         if (metroRooms().group[s] == g && RoomGraph::runs(s)) stn.push_back(s);
       if (stn.empty()) continue;
-      const int N = MANY[std::min<int>(5, roomLooks().group[g]->busy)] / (late ? 6 : 1);
+      const int N = std::max(1, MANY[std::min<int>(5, roomLooks().group[g]->busy)] * 5 / 4 / (late ? 6 : 1));
       for (int n = 0; n < N; n++) {
         const double t = now + SLOT * n / N;
         const long long turn = (long long)floor(t / SLOT);

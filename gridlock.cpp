@@ -79222,6 +79222,10 @@ struct Riders {
       p.push_back(q);
       k.push_back((uint8_t)kind);
     }
+    void rest(float s) {  // stands there for so long
+      if (p.empty()) return;
+      p.push_back(p.back()), d.push_back(d.back()), k.push_back(0), t.push_back(t.back() + s);
+    }
     float time() const { return t.back(); }
     vec3 at(float s, float *walked = nullptr, int *kind = nullptr) const {
       size_t i = std::upper_bound(t.begin(), t.end(), s) - t.begin();
@@ -79573,6 +79577,16 @@ struct Riders {
     if (P) n.p = P->at(n.p);
     const vec3 a = at(t - .22f), b = at(t + .22f), e = flat(b - a);
     if (len(e) > .01f) n.yaw = atan2f(e.z, e.x);
+    else if (!P && r.p.size() > 2) {  // he stands: as he came, and at the end he turns to where he goes on
+      const size_t i = std::max<size_t>(1, std::min<size_t>(std::upper_bound(r.t.begin(), r.t.end(), t) - r.t.begin(), r.t.size() - 1));
+      size_t j = i, m = i;
+      auto way = [&](size_t x) { return flat(r.p[x] - r.p[x - 1]); };
+      while (j > 1 && len(way(j)) < .02f) j--;
+      while (m + 1 < r.p.size() && len(way(m)) < .02f) m++;
+      const vec3 from = way(len(way(j)) < .02f ? m : j), to = way(len(way(m)) < .02f ? j : m);
+      const float a0 = atan2f(from.z, from.x), a1 = atan2f(to.z, to.x);
+      n.yaw = a0 + atan2f(sinf(a1 - a0), cosf(a1 - a0)) * smooth(r.t[i] - 1.3f, r.t[i] - .25f, t);
+    }
     n.phase = d * 4.75f / l.scale;
     n.speed = k == 2 || len(e) < .01f ? 0 : r.pace * (k == 1 ? .62f : 1.f);
     if (k == 1 || k == 3)
