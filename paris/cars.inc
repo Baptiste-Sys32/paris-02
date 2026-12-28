@@ -1225,7 +1225,8 @@ struct CarKit {
             }
             // the lip under the other side of the gap. None at the foot of the windscreen, where the metal bends up and it would stick out; round a bonnet it hangs lower, for the same reason
             const vec3 low{0, what == CarShape::BONNET ? .012f : 0, 0};
-            if (!inside && q.sheet != COWL) wall(h, p[i] - n[i] * .017f, p[j] - n[j] * .017f, p[i] - n[i] * .018f + li * .012f - low, p[j] - n[j] * .018f + lj * .012f - low, black, black, n[i], n[j], false);
+            const float up = k.c->from == CarShape::TOP && what != CarShape::BONNET ? 0.f : 1.f;  // nor does it climb under a boot lid: beside a steep tail it would come out as a black shard
+            if (!inside && q.sheet != COWL) wall(h, p[i] - n[i] * .017f, p[j] - n[j] * .017f, p[i] - n[i] * .018f + vec3{li.x, std::min(li.y, up), li.z} * .012f - low, p[j] - n[j] * .018f + vec3{lj.x, std::min(lj.y, up), lj.z} * .012f - low, black, black, n[i], n[j], false);
           } else if (what == CarShape::ARCH) {
             if (inside) continue;
             const vec3 a1 = p[i] - vec3{0, 0, .022f}, b1 = p[j] - vec3{0, 0, .022f};
