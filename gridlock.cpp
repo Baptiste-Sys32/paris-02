@@ -36520,7 +36520,7 @@ struct MetroSigns {
           p.fill(l.col, 0, 0, 720, 26);
           bullet(p, l, 70, 88, 46);
           p.text("Terminus. No boarding", F_HELV, 50, 138, 110, 0xb01c22, 565, -1);
-          p.text((std::string("Trains to ") + gMetro.stn[l.stop[l.end(1 - d)].station].print() + (gMetro.stn[l.stop[l.end(d)].station].island ? ": other side" : ": other platform")).c_str(), F_HELV, 34, 138, 56, 0x16357f, 565, -1);
+          p.text((std::string("Trains to ") + gMetro.stn[l.stop[l.end(1 - d)].station].print() + (gMetro.stn[l.stop[l.end(d)].station].island ? ": other side" : ": other platform")).c_str(), F_HELV, 34, 138, 56, 0x16357f, !strcmp(l.name, "4") || !strcmp(l.name, "14") ? 530 : 565, -1);  // room to spare on the beam over their doors: small letters come out a little wider than they measure
         }));
     }
     for (auto &l : gMetro.line) strip.push_back(l.trains ? Fine.add(1000, 100, [&](Paint &p) { stops(p, l); }) : vec4{});
