@@ -36639,6 +36639,8 @@ struct Dig {  // a corner of the metro in its own frame: x is u, z is v
   static void face(MB &b, vec3 p, vec3 q, vec3 r, vec3 s, vec3 n, Finish f) {  // four corners in order; n: the side it is seen from
     b.st = f;
     if (dot(cross(q - p, r - p) + cross(r - p, s - p), n) < 0) std::swap(q, len(s - p) < 1e-5f ? r : s);  // of a triangle, given with its first corner again as the last, the other two
+    if (len(q - p) < 1e-5f) q = r, r = s;  // the first three corners give the direction it is lit from: in a triangle no two of them may be the same
+    if (len(r - q) < 1e-5f) r = s;
     b.quad(p, q, r, s);
   }
   void face(vec3 p, vec3 q, vec3 r, vec3 s, vec3 n, Finish f) { face(m, p, q, r, s, n, f); }
@@ -36673,9 +36675,13 @@ struct Dig {  // a corner of the metro in its own frame: x is u, z is v
     const int i = k.solid(SOL_STEPS, c, {fabsf(u1 - u0) * .5f, 0, (v1 - v0) * .5f}, yaw + (u1 > u0 ? 0 : PI), y + y0 - .6f, y + y0, y + y1, SF_CONCRETE);
     k.sol[i].R = (float)n;
   }
+  static vec4 inner(vec4 uv) {  // a picture without its outermost rim: from far away the nothing beside it on the page shows through there, and it would have dotted edges
+    const float e = 1.5f / Atlas::N, x = uv.z < uv.x ? -e : e, y = uv.w < uv.y ? -e : e;
+    return {uv.x + x, uv.y + y, uv.z - x, uv.w - y};
+  }
   void picture(vec3 a, vec3 r, vec3 u, vec4 uv, float emis = 0) {
     m.st = S(0xffffff, M_SIGN, .45f, emis);
-    m.quadUV(a, a + r, a + r + u, a + u, uv);
+    m.quadUV(a, a + r, a + r + u, a + u, inner(uv));
   }
   // A sign on a wall across the track or along it; mid is its middle, w and h its size, to the way it faces.
   void sign(vec3 mid, float w, float h, vec3 to, vec4 uv, float emis = 0) {

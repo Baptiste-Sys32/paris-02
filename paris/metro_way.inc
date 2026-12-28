@@ -82,6 +82,72 @@ static vec4 whither(int stn, int dir) {
 }
 struct HallLook;
 struct HallShape;
+// The wall behind a platform as it is built: flat from cut to cut along the hall, and from corner to corner in height. What hangs on it bends at the very same places, or one of the two comes
+// through the other.
+struct HallWall {
+  float g = 1;               // 1 on the right of the axis, -1 on the left
+  std::vector<float> u;      // where along the hall it is cut
+  std::vector<WayCut> cut;   // and those cuts
+  std::vector<vec2> corner;  // its outline from below: across, up from the platforms
+  float reach = 0;           // so far from its cuts it stands, to measure along it
+
+  bool built() const { return cut.size() > 1 && corner.size() > 1; }
+  void add(const std::vector<WayCut> &c, float u0, float u1) {  // the next stretch of it
+    for (auto &e : c) {
+      const float x = lerp(u0, u1, (e.s - c[0].s) / std::max(.001f, c.back().s - c[0].s));
+      if (u.empty() || x > u.back() + .001f) u.push_back(x), cut.push_back(e);
+    }
+  }
+  size_t piece(float x) const { return std::min(u.size() - 2, (size_t)std::max<ptrdiff_t>(0, std::upper_bound(u.begin(), u.end(), x) - u.begin() - 1)); }
+  WayCut at(float x) const {  // a place on it: on the straight line between two cuts
+    const size_t i = piece(x);
+    const float f = (x - u[i]) / (u[i + 1] - u[i]);
+    return {lerp(cut[i].s, cut[i + 1].s, f), lerp(cut[i].p, cut[i + 1].p, f), lerp(cut[i].r, cut[i + 1].r, f), cut[i].g};
+  }
+  float across(float y) const {  // where it stands at that height
+    size_t i = 0;
+    while (i + 2 < corner.size() && corner[i + 1].y < y) i++;
+    const vec2 a = corner[i], b = corner[i + 1];
+    return lerp(a.x, b.x, clampf((y - a.y) / std::max(.001f, b.y - a.y), 0, 1));
+  }
+  float up(float y, float d) const {  // the height d metres further up its outline
+    for (size_t i = 0; i + 1 < corner.size(); i++) {
+      const vec2 a = corner[i], b = corner[i + 1];
+      if (b.y <= y && i + 2 < corner.size()) continue;
+      const float k = len(b - a) / std::max(.001f, b.y - a.y), to = y + d / k;
+      if (to <= b.y || i + 2 == corner.size()) return to;
+      d -= (b.y - y) * k, y = b.y;
+    }
+    return y + d;
+  }
+  float go(float x, float d) const {  // from x along it by d metres, which in a bend is not the same as along the axis
+    for (int n = 0; n < 99; n++) {
+      const size_t i = piece(d < 0 ? x - .0005f : x);
+      const float k = len(cut[i + 1].p + cut[i + 1].r * reach - cut[i].p - cut[i].r * reach) / (u[i + 1] - u[i]), to = x + d / k, end = d < 0 ? u[i] : u[i + 1];
+      if ((d < 0 ? to >= end || !i : to <= end || i + 2 == u.size())) return to;
+      d -= (end - x) * k, x = end;
+    }
+    return x;
+  }
+  // Of the places between a and b, in order, those one cannot do without if nothing is to lie more than tol beside a straight line.
+  static std::vector<float> bends(float a, float b, const std::vector<float> &many, float tol, const std::function<vec3(float)> &at) {
+    std::vector<float> o{a}, in;
+    for (float x : many)
+      if (x > a + .001f && x < b - .001f) in.push_back(x);
+    in.push_back(b);
+    for (size_t i = 0; i + 1 < in.size(); i++) {  // may it be left out, with all that was left out since the last one kept?
+      const vec3 A = at(o.back()), D = at(in[i + 1]) - A;
+      bool keep = false;
+      for (size_t j = i + 1; j-- > 0 && in[j] > o.back();) {
+        const vec3 q = at(in[j]) - A;
+        keep |= len(q - D * (dot(q, D) / std::max(1e-6f, dot(D, D)))) > tol;
+      }
+      if (keep) o.push_back(in[i]);
+    }
+    o.push_back(b);
+    return o;
+  }
+};
 struct WayKit {
   typedef std::vector<WayCut> Cuts;
   Kit &k;
@@ -92,6 +158,7 @@ struct WayKit {
   MB m;
   const Tube tube;
   bool fine;  // near by; else only what is seen of it from afar, and no solids
+  HallWall face[2];  // of a platform hall: the wall on the right, the one on the left
   WayKit(Kit &k_, const MetroPart &p, bool fine_)
       : k(k_), q(RAIL_PART[p.b]), l(gMetro.line[p.kind ? p.a : gMetro.stn[p.a].line]), t(l.tr), line((int)(&l - gMetro.line.data())), row(p.b), m(&k_.mesh), tube(Tube::of(l)), fine(fine_) {}
 
@@ -519,6 +586,12 @@ void WayKit::hall() {
     return lip(o, w);
   };
 
+  auto wallOf = [&](float g, const std::vector<float> &u, const std::vector<vec2> &corner) {  // u: from where to where its stretches run, each cut for itself
+    HallWall &f = face[g < 0];
+    f = {}, f.g = g, f.corner = corner, f.reach = f.across(1.6f);
+    for (size_t i = 0; i + 1 < u.size(); i++)
+      if (u[i + 1] - u[i] >= .02f) f.add(along(u[i], u[i + 1]), u[i], u[i + 1]);
+  };
   const Cuts all = along(-half, half), rough = along(-half, half, .06f);
   const float air0 = 2.5f;  // how high the back walls of a station in the open are
   // ---- track ----
@@ -647,6 +720,7 @@ void WayKit::hall() {
         if (d.kind == (w > 0 ? HallDoor::RIGHT : HallDoor::LEFT)) u.push_back(d.u0), u.push_back(d.u1);
       std::sort(u.begin(), u.end());
       const float foot = platform(w) ? UP : RAIL_BED;
+      wallOf(w, u, {{V, 0}, {V, whole ? 3.58f : air0}});
       for (size_t i = 0; i + 1 < u.size(); i += 2) {
         const Cuts c = along(u[i], u[i + 1]), r = along(u[i], u[i + 1], .06f, 12);
         for (float e : {-1.f, 1.f}) laid(m, whole && e < 0 ? laid_ : vec2{1, 1}, [&] { sweep(c, {{V + (e > 0 ? .16f : 0) * w, foot - .4f, 0}, {V + (e > 0 ? .16f : 0) * w, UP + (whole ? 3.58f : 1.15f), 0}}, {V + e * w * 9, 1, 0}, false, whole && e < 0 ? kit.wall : brick); });
@@ -787,6 +861,9 @@ void WayKit::hall() {
         std::vector<vec3> p{{w * R_, RAIL_BED, 0}};
         for (int i = 0; i <= 22; i++) p.push_back({w * (C + W * cosf(lerp(a0, to, i / 22.f))), UP + SP + RISE * sinf(lerp(a0, to, i / 22.f)), 0});
         p.back().x = 0;
+        std::vector<vec2> corner;
+        for (size_t i = 1; i < p.size() && p[i].y > p[i - 1].y; i++) corner.push_back({p[i].x, p[i].y - UP});
+        wallOf(w, {-half, half}, corner);
         sweep(all, p, {w * C, UP + SP, 0}, false, kit.wall, true);
         wall(rough, {w * R_, 0}, w, .75f, RAIL_BED - .4f, UP + 3.2f, SF_BRICK);
       }
@@ -799,6 +876,16 @@ void WayKit::hall() {
       for (float v : {e.z, e.w}) ang.push_back(over(v));
     std::sort(ang.begin(), ang.end());
     ang.erase(std::unique(ang.begin(), ang.end(), [](float a, float b) { return b - a < 1e-4f; }), ang.end());
+    for (float w : {1.f, -1.f}) {
+      if (twin) break;
+      std::vector<vec2> corner;
+      if (upright) corner.push_back({w > 0 ? R_ : L_, 0});
+      for (size_t i = 0; i < ang.size(); i++) {
+        const float a = w > 0 ? ang[i] : ang[ang.size() - 1 - i], k_ = kit.flat ? 1 / std::max(fabsf(cosf(a)), sinf(a)) : 1;
+        if (cosf(a) * w > .05f) corner.push_back({C + W * cosf(a) * k_, SP + RISE * sinf(a) * k_});
+      }
+      wallOf(w, u, corner);
+    }
     for (size_t i = 0; i + 1 < u.size(); i++) {
       const float mid = (u[i] + u[i + 1]) * .5f;
       if (u[i + 1] - u[i] < .02f) continue;
@@ -820,7 +907,7 @@ void WayKit::hall() {
         const HallDoor *d = w > 0 ? dr : dl;
         const float V = w > 0 ? R_ : L_, foot = platform(w) ? UP : RAIL_BED;
         if (!d) {
-          if (platform(w) && (!look || (look->skirt && look->on != 't'))) sweep(c, {{V - w * .012f, UP, 0}, {wallV(w, .15f) - w * .012f, UP + .15f, 0}}, {0, UP, 0}, false, look ? S(look->skirt, M_PLAIN, .2f) : S(0x4a4744, M_PLAIN, .5f));
+          if (platform(w) && (!look || (look->skirt && look->on != 't'))) sweep(c, {{V - w * .012f, UP, 0}, {face[w < 0].across(.15f) - w * .012f, UP + .15f, 0}}, {0, UP, 0}, false, look ? S(look->skirt, M_PLAIN, .2f) : S(0x4a4744, M_PLAIN, .5f));
           wall(r, {V, 0}, w, upright ? .5f : .75f, foot - .4f, UP + 3.2f, SF_BRICK);
           continue;
         }
@@ -888,6 +975,9 @@ void WayKit::hall() {
         if (d.kind == (e ? HallDoor::FAR_ : HallDoor::NEAR)) dd.push_back(&d), X.push_back(d.v0), X.push_back(d.v1);
       for (auto &b : bore) Tube::corners(X, b.c, b.h);
       if (twin) X.push_back(shape.E2), X.push_back(-shape.E2), X.push_back(0);
+      else if (!kit.flat)
+        for (float a : ang)  // where the walls bulge it has their corners, or a slit stays open beside it
+          if (fabsf(cosf(a)) > .9f) X.push_back(C + W * cosf(a));
       auto lim = [&](float mid, float v, bool above) {
         const bool track_ = twin ? fabsf(mid) < E || fabsf(mid) > shape.E2 : isle ? fabsf(mid) > E : one ? mid < E : fabsf(mid) < E;
         float hi = top(v), lo = track_ ? BED : fabsf(v - C) > W0 ? 2 * SP - hi : 0;
@@ -988,21 +1078,11 @@ void WayKit::hall() {
   for (float w : {1.f, -1.f})
     for (int i = 0; i < bays; i++) {
       const float u = (i - (bays - 1) * .5f) * 15, plate = rer ? 4.4f : 3.0f;
-      auto lean = [&](Dig &d, float x, float wide, float y0, float y1, float off, vec4 uv, float em, float rim) {  // flat on the board behind it, which is wider by rim all round
-        const float a0 = wallV(w, y0 - rim), a1 = wallV(w, y1 + rim), k_ = rim / (y1 - y0 + 2 * rim), v0 = lerp(a0, a1, k_) - w * off, v1 = lerp(a1, a0, k_) - w * off;
-        d.m.st = S(0xffffff, M_SIGN, .45f, em);
-        const vec3 a{x + w * wide * .5f, y0, v0}, b{-w * wide, 0, 0}, c{0, y1 - y0, v1 - v0};
-        d.m.quadUV(a, a + b, a + b + c, a + c, uv);
-      };
-      auto back = [&](Dig &d, float x, float wide, float y0, float y1, float off, const Finish &f) {
-        const float v0 = wallV(w, y0) - w * off, v1 = wallV(w, y1) - w * off;
-        d.face({x - wide * .5f, y0, v0}, {x + wide * .5f, y0, v0}, {x + wide * .5f, y1, v1}, {x - wide * .5f, y1, v1}, {0, 0, -w}, f);
-      };
       const float low = s.air ? 1.55f : 2.0f;
       if (fabsf(u) + plate * .5f < half - .3f && !shut(u - plate * .5f, u + plate * .5f, w)) {
         Dig d = here(u);
-        back(d, 0, plate + .12f, low - .06f, low + plate * .2f + .06f, .05f, S(0xe9edf0, M_PLAIN, .3f));
-        lean(d, 0, plate, low, low + plate * .2f, .07f, name, .05f, .06f);
+        const Hung board(*this, w, u, -plate * .5f - .06f, plate * .5f + .06f, low - .06f, low + plate * .2f + .06f), sign(*this, w, u, -plate * .5f, plate * .5f, low, low + plate * .2f);
+        board.sheet(.03f, S(0xe9edf0, M_PLAIN, .3f)), board.edge(.03f, S(0xe9edf0, M_PLAIN, .3f)), sign.picture(.042f, name, S(0xffffff, M_SIGN, .45f, .05f));
         if (platform(w))
           for (int j = 0; j < 4; j++) {  // moulded seats on the wall
             const float x = -.9f + j * .6f, v = wallV(w, .45f) - w * .30f;
@@ -1017,8 +1097,9 @@ void WayKit::hall() {
       if (s.air) continue;
       for (float o : {rer ? -4.8f : -4.3f, rer ? 4.8f : 4.3f}) {
         if (fabsf(u + o) + 2.2f > half - .3f || shut(u + o - 2.2f, u + o + 2.2f, w)) continue;
-        Dig d = here(u + o);
-        Posters::onVault(d, w, wallV, Posters::wideAt(stn, i * 2 + (o > 0) + (w < 0 ? 5 : 0)), kit.frame);
+        const HallWall &f = face[w < 0];  // a frame of 4 x 3 m
+        const Hung frame(*this, w, u + o, -2.14f, 2.14f, .70f, f.up(.70f, 3.28f)), paper(*this, w, u + o, -2, 2, f.up(.70f, .14f), f.up(.70f, 3.14f));
+        frame.sheet(.035f, kit.frame), frame.edge(.035f, kit.frame), paper.picture(.047f, Posters::wideAt(stn, i * 2 + (o > 0) + (w < 0 ? 5 : 0)), S(0xffffff, M_SIGN, .45f, .15f));
       }
     }
   if (isle)  // seats down the middle of the platform

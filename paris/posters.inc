@@ -1390,33 +1390,5 @@ struct Posters {
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, 16);
   }
-  // A frame of 4 x 3 m that bends with the vault it hangs on, as they do. wall: how far across it stands at a height over the platform; w: which side
-  template <class D, class Wall>
-  static void onVault(D &d, float w, const Wall &wall, vec4 uv, const Finish &rim) {
-    static const int N = 8;
-    const float edge = .14f, foot = .70f;
-    float y[N + 3], y_ = foot, s = 0;  // heights of its edges, of the paper's and of the bends between them, measured along the wall
-    y[0] = foot;
-    for (int i = 1; i < N + 3; i++) {
-      const float to = i == N + 2 ? 3 + 2 * edge : edge + 3.f * (i - 1) / N;
-      while (s < to) {
-        const float a = y_ + .01f;
-        s += len(vec2{.01f, wall(w, a) - wall(w, y_)}), y_ = a;
-      }
-      y[i] = y_;
-    }
-    auto at = [&](float x, int i, float off) { return vec3{x, y[i], wall(w, y[i]) - w * off}; };
-    const float X = 2 + edge, back = .055f, front = .08f;
-    for (int i = 0; i < N + 2; i++) {
-      d.face(at(-X, i, back), at(X, i, back), at(X, i + 1, back), at(-X, i + 1, back), {0, -.3f, -w}, rim);
-      for (float e : {-X, X}) d.face(at(e, i, 0), at(e, i, back), at(e, i + 1, back), at(e, i + 1, 0), {e, 0, 0}, rim);
-    }
-    d.face(at(-X, 0, 0), at(X, 0, 0), at(X, 0, back), at(-X, 0, back), {0, -1, 0}, rim);
-    d.m.st = S(0xffffff, M_SIGN, .45f, .15f);
-    for (int i = 0; i < N; i++) {
-      const vec3 a = at(w * 2, i + 1, front), b = at(-w * 2, i + 1, front), c = at(-w * 2, i + 2, front), e = at(w * 2, i + 2, front);
-      d.m.quadUV(a, b, c, e, {uv.x, lerp(uv.y, uv.w, (float)i / N), uv.z, lerp(uv.y, uv.w, (i + 1.f) / N)});
-    }
-  }
 };
 #undef EUR

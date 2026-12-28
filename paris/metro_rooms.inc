@@ -331,6 +331,7 @@ struct RoomBuild : RoomPieces {
   struct Row {
     int arrow = -1;
     std::vector<Item> item;
+    bool told = false;  // the great sign over the opening says already that this is the way out: only which exits there are
   };
   // A board that says where ways lead. c: its middle, n: the way it faces; hung: with a back and two rods to the ceiling. Rows as high as `tall`.
   // door: it hangs before an opening, and whoever comes through sees its back.
@@ -364,13 +365,17 @@ struct RoomBuild : RoomPieces {
       int named = 0;
       for (auto &q : x) named += ROOM_MOUTH[q.mouth].no > 0 && RoomSigns::exit[q.mouth].z > 0;
       if (x.size() <= 2 && named == (int)x.size())
-        for (auto &q : x) v.push_back({r.arrow, {{RoomSigns::out, 3.1f}, {RoomSigns::number[std::min(29, ROOM_MOUTH[q.mouth].no - 1)], .82f}, {RoomSigns::exit[q.mouth], 6.6f}}, true, 0});
+        for (auto &q : x) {
+          v.push_back({r.arrow, {{RoomSigns::number[std::min(29, ROOM_MOUTH[q.mouth].no - 1)], .82f}, {RoomSigns::exit[q.mouth], 6.6f}}, true, 0});
+          if (!r.told) v.back().pic.insert(v.back().pic.begin(), {RoomSigns::out, 3.1f});
+        }
       else {
-        Line a{r.arrow, {{RoomSigns::out, 3.4f}}, true, 0};
+        Line a{r.arrow, {}, true, 0};
+        if (!r.told) a.pic.push_back({RoomSigns::out, 3.4f});
         int last = 0;  // two openings may share a number
         for (auto &q : x)
           if (const int no = ROOM_MOUTH[q.mouth].no; no > 0 && no != last && a.pic.size() < 9) last = no, a.pic.push_back({RoomSigns::number[std::min(29, no - 1)], .82f});
-        v.push_back(a);
+        if (!a.pic.empty()) v.push_back(a);
       }
     }
     if (v.empty()) return 0;
@@ -382,7 +387,7 @@ struct RoomBuild : RoomPieces {
       W = std::max(W, a.w * tall);
     }
     if (W > most) tall *= most / W, W = most;
-    while (vault > 0 && tall > .1f && 2.15f + tall * 1.12f * v.size() > RoomGraph::vault(vault - W * .5f - .07f) - .03f) tall *= .95f, W *= .95f;
+    while (vault > 0 && tall > .1f && 2.15f + tall * 1.12f * v.size() > RoomGraph::vault(vault - W * .5f - .07f) - .08f) tall *= .95f, W *= .95f;
     const float H = tall * 1.12f * v.size();
     if (vault > 0) c.y += 2.15f + H * .5f;
     Dig d(k, c, atan2f(n.x, -n.z));  // its z is the way it faces
@@ -1131,7 +1136,11 @@ struct RoomBuild : RoomPieces {
       if (G.stub[i] >> e & 1) continue;
       if (end[e].kind == RoomNode::PLATFORM) {
         const auto on = beyond(at, [&](const RoomGraph::Step &t) { return t.way == i || (t.way >= 0 && t.way != i); });
-        hang(s + to * .30f, to, {{2, on}});
+        bool told = false;
+        const HallLook *look = hallLook(end[e].i);
+        if (!gMetro.stn[end[e].i].air || (look && (look->vault == 'G' || look->vault == 'A')))  // there WayKit puts up the great sign; an open hall without such a roof has none
+          for (auto &t : hallDoors(end[e].i)) told |= t.way == i && (t.kind == HallDoor::NEAR || t.kind == HallDoor::FAR_) && t.y < 1;
+        hang(s + to * .30f, to, {{2, on, told}});
       }
       if (end[e].kind == RoomNode::MOUTH) {
         const auto on = beyond(at, [&](const RoomGraph::Step &t) { return t.way >= 0; });

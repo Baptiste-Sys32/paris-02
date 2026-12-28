@@ -714,6 +714,43 @@ struct Unseen {
 // How far the pieces of a hall may lie beside its bend. In the long one of Nation a little more: at 20 mm it would be cut into 32 pieces, at 27 into 16.
 static float hallTol(int stn) { return !strcmp(gMetro.line[gMetro.stn[stn].line].name, "1") ? .027f : .02f; }
 
+// A piece of a hall wall that something flat hangs on: a grid of places, with a line wherever the wall bends there. Its columns count from the left to the right for whoever looks at it, and
+// everything is drawn a fixed distance before the wall as it is built.
+struct Hung {
+  MB &m;
+  const HallWall &f;
+  std::vector<WayCut> c;
+  std::vector<float> y, s, t;  // the heights; the shares of its width and of its height, both measured along the wall
+  Hung(WayKit &w, float g, float u, float x0, float x1, float y0, float y1, float tol = .003f) : m(w.m), f(w.face[g < 0]) {  // from x0 to x1 beside u. tol: a bend of the wall in height that matters less is left out
+    std::vector<float> x = HallWall::bends(f.go(u, x0), f.go(u, x1), f.u, .003f, [&](float a) { const WayCut e = f.at(a); return e.p + e.r * f.reach; }), h;
+    for (vec2 q : f.corner) h.push_back(q.y);
+    y = HallWall::bends(y0, y1, h, tol, [&](float a) { return vec3{f.across(a), a, 0}; });
+    if (g > 0) std::reverse(x.begin(), x.end());
+    for (float a : x) c.push_back(f.at(a));
+    s = {0}, t = {0};
+    for (size_t i = 0; i + 1 < c.size(); i++) s.push_back(s[i] + len(at(i + 1, 0, 0) - at(i, 0, 0)));
+    for (size_t j = 0; j + 1 < y.size(); j++) t.push_back(t[j] + len(at(0, j + 1, 0) - at(0, j, 0)));
+    for (float &a : s) a /= s.back();
+    for (float &a : t) a /= t.back();
+  }
+  vec3 at(size_t i, size_t j, float off) const { return WayKit::at(c[i], f.across(y[j]) - f.g * off, RAIL_UP + y[j]); }
+  void picture(float off, vec4 uv, const Finish &fi) const {
+    m.st = fi, uv = Dig::inner(uv);
+    for (size_t j = 0; j + 1 < y.size(); j++)
+      for (size_t i = 0; i + 1 < c.size(); i++) m.quadUV(at(i, j, off), at(i + 1, j, off), at(i + 1, j + 1, off), at(i, j + 1, off), {lerp(uv.x, uv.z, s[i]), lerp(uv.y, uv.w, t[j]), lerp(uv.x, uv.z, s[i + 1]), lerp(uv.y, uv.w, t[j + 1])});
+  }
+  void sheet(float off, const Finish &fi) const {
+    m.st = fi;
+    for (size_t j = 0; j + 1 < y.size(); j++)
+      for (size_t i = 0; i + 1 < c.size(); i++) m.quad(at(i, j, off), at(i + 1, j, off), at(i + 1, j + 1, off), at(i, j + 1, off));
+  }
+  void edge(float off, const Finish &fi) const {  // what one sees of a board from below and from its two ends
+    for (size_t i = 0; i + 1 < c.size(); i++) Dig::face(m, at(i, 0, 0), at(i + 1, 0, 0), at(i + 1, 0, off), at(i, 0, off), {0, -1, 0}, fi);
+    for (size_t j = 0; j + 1 < y.size(); j++)
+      for (size_t i : {(size_t)0, c.size() - 1}) Dig::face(m, at(i, j, 0), at(i, j, off), at(i, j + 1, off), at(i, j + 1, 0), c[i].ahead() * (i ? -f.g : f.g), fi);
+  }
+};
+
 struct HallDress {
   typedef std::vector<WayCut> Cuts;
   WayKit &w;
@@ -743,15 +780,12 @@ struct HallDress {
     if (dot(cross(b - a, e - a), to) < 0) std::swap(a, b), std::swap(c, e), std::swap(uv.x, uv.z);
     m.quadUV(a, b, c, e, uv);
   }
-  // A board that leans with the wall on side g: its picture, and its edges in f.
-  void slab(Dig &d, float x, float g, float wide, float y0, float y1, float out, vec4 uv, float em, const Finish &f) const {
-    const float v0 = V(g, y0) - g * out, v1 = V(g, y1) - g * out, X = wide * .5f;
-    d.m.st = print(em);
-    pane(d.m, {x + g * X, y0, v0}, {x - g * X, y0, v0}, {x - g * X, y1, v1}, {x + g * X, y1, v1}, {0, 0, -g}, uv);
-    const float b0 = v0 + g * out, b1 = v1 + g * out;
-    d.face({x - X, y0, v0}, {x + X, y0, v0}, {x + X, y0, b0}, {x - X, y0, b0}, {0, -1, 0}, f);
-    for (float e : {-X, X}) d.face({x + e, y0, v0}, {x + e, y0, b0}, {x + e, y1, b1}, {x + e, y1, v1}, {e, 0, 0}, f);
+  // A board on the wall of side g, its middle x beside u: its picture, and its edges in f. y0, y1: from which height to which.
+  void slab(float u, float x, float g, float wide, float y0, float y1, float out, vec4 uv, float em, const Finish &f) const {
+    const Hung h(w, g, u, x - wide * .5f, x + wide * .5f, y0, y1, .022f);
+    h.picture(out, uv, print(em)), h.edge(out, f);
   }
+  void paper(float u, float x, float g, float wide, float y0, float y1, float off, vec4 uv, const Finish &f) const { Hung(w, g, u, x - wide * .5f, x + wide * .5f, y0, y1).picture(off, uv, f); }
   void rod(Dig &d, float x, float v, float y0, float y1, float r, const Finish &f) const {  // thin: two blades that cross
     d.m.st = f;
     d.m.quad({x - r, y0, v}, {x + r, y0, v}, {x + r, y1, v}, {x - r, y1, v});
@@ -773,43 +807,43 @@ struct HallDress {
     }
   }
   // A sheet of paper on the wall that bends with it, and what frames it. off: how far before the wall it hangs.
-  void poster(Dig &d, float x, float g, vec4 uv, float W, float H, float foot, char frame, float off = .03f) const {
-    const int N = h.flat ? 1 : spare ? 4 : 5;
-    if (s.bend != 0 && hallTol(stn) > .02f) off += .035f;  // the wall is flat between two cuts and would come through it
-    float y[6], y_ = foot, L = 0;  // the heights of its bends, measured along the wall
-    for (int i = 0; i <= N; i++) {
-      for (; L < H * i / N - 1e-4f; L += h.flat ? H : .02f) y_ += h.flat ? H : .02f * .02f / len(vec2{.02f, V(g, y_ + .02f) - V(g, y_)});
-      y[i] = y_;
-    }
-    auto at = [&](float X, float Y, float o) { return vec3{x + X, Y, V(g, Y) - g * o}; };
-    auto in = [&](float Y) { return norm(vec3{0, g * (V(g, Y + .05f) - V(g, Y - .05f)), -g * .1f}); };
-    const float X = W * .5f;
+  void poster(float u, float x, float g, vec4 uv, float W, float H, float foot, char frame, float off = .03f) const {
+    const HallWall &f_ = w.face[g < 0];
+    const float X = W * .5f, top = f_.up(foot, H);
+    MB &m = w.m;
     if (frame == 'm') {  // a sheet of metal behind it, a little larger
-      const Finish f = S(k.rim, M_METAL, .4f, 0, .6f);
-      for (int i = 0; i < N; i++) d.face(at(-X - .05f, i ? y[i] : foot - .05f, off), at(X + .05f, i ? y[i] : foot - .05f, off), at(X + .05f, y[i + 1] + (i + 1 == N ? .05f : 0), off), at(-X - .05f, y[i + 1] + (i + 1 == N ? .05f : 0), off), {0, 0, -g}, f);
+      Hung(w, g, u, x - X - .05f, x + X + .05f, foot - .05f, f_.up(top, .05f)).sheet(off, S(k.rim, M_METAL, .4f, 0, .6f));
     } else if (frame != '-') {
       const float r = frame == 'g' ? .045f : frame == 'o' ? .08f : frame == 'h' ? .085f : .055f;
       const Finish f = frame == 'g' ? S(k.rim, M_METAL, .3f, 0, .85f) : frame == 'c' ? S(0xf6f4ee, M_PLAIN, .12f) : S(k.rim, M_PLAIN, frame == 'o' ? .5f : .2f);
+      const Hung h(w, g, u, x - X - r, x + X + r, foot - r, f_.up(top, r));  // along the middle of the moulding
+      const size_t I = h.c.size() - 1, J = h.y.size() - 1;
+      auto rise = [&](size_t j) { return norm(h.at(0, std::min(j + 1, J), 0) - h.at(0, j ? j - 1 : 0, 0)); };  // up along the wall
+      auto in = [&](size_t i, size_t j) {
+        const vec3 a = rise(j), n = h.c[i].r * -g;
+        return norm(n - a * dot(n, a));
+      };
+      auto right = [&](size_t i) { return norm(h.at(std::min(i + 1, I), 0, 0) - h.at(i ? i - 1 : 0, 0, 0)); };
       std::vector<Knot> e;
-      const vec3 up = norm(at(0, y[N], 0) - at(0, y[N] - .05f, 0)), low = norm(at(0, foot + .05f, 0) - at(0, foot, 0));
-      for (int i = 0; i <= N; i++) e.push_back({at(X + r, y[i], off), vec3{1, 0, 0} + (i == 0 ? low * -1.f : i == N ? up : vec3{}), in(y[i])});
-      for (int i = N; i >= 0; i--) e.push_back({at(-X - r, y[i], off), vec3{-1, 0, 0} + (i == 0 ? low * -1.f : i == N ? up : vec3{}), in(y[i])});
-      for (auto &q : e)
-        if (fabsf(q.o.y) > .3f) q.p += (q.o - vec3{q.o.x, 0, 0}) * r;  // the corners lie outside the paper both ways
-      bead(d.m, e, r, f, frame == 'o' ? .6f : .8f, std::max(.03f, off));
+      auto put = [&](size_t i, size_t j, float a, float b) { e.push_back({h.at(i, j, off), right(i) * a + rise(j) * b, in(i, j)}); };
+      for (size_t j = 0; j <= J; j++) put(I, j, 1, j == 0 ? -1 : j == J ? 1 : 0);
+      for (size_t i = I; i-- > 1;) put(i, J, 0, 1);
+      for (size_t j = J + 1; j-- > 0;) put(0, j, -1, j == 0 ? -1 : j == J ? 1 : 0);
+      for (size_t i = 1; i < I; i++) put(i, 0, 0, -1);
+      bead(m, e, r, f, frame == 'o' ? .6f : .8f, std::max(.03f, off));
       if (frame == 'h') {  // scrolls at its corners, a crest in the middle of its upper edge
-        auto lump = [&](vec3 p, vec3 a, vec3 b, vec3 n, int m) {
-          d.m.st = S(0xa87a30, M_PLAIN, .22f);
-          const uint32_t c = d.m.vert(p + n * .13f, n, {0, 0});
-          for (int i = 0; i <= m; i++) d.m.vert(p + a * cosf(TAU * i / m) + b * sinf(TAU * i / m), norm(n * .6f + norm(a) * cosf(TAU * i / m) + norm(b) * sinf(TAU * i / m)), {0, 0});
-          for (int i = 0; i < m; i++) d.m.tri(c, c + 1 + i, c + 2 + i);
+        auto lump = [&](vec3 p, vec3 a, vec3 b, vec3 n, int q) {
+          m.st = S(0xa87a30, M_PLAIN, .22f);
+          const uint32_t c = m.vert(p + n * .13f, n, {0, 0});
+          for (int i = 0; i <= q; i++) m.vert(p + a * cosf(TAU * i / q) + b * sinf(TAU * i / q), norm(n * .6f + norm(a) * cosf(TAU * i / q) + norm(b) * sinf(TAU * i / q)), {0, 0});
+          for (int i = 0; i < q; i++) m.tri(c, c + 1 + i, c + 2 + i);
         };
-        for (float a : {-1.f, 1.f}) lump(at(a * (X + r), foot - r, off), {.19f, 0, 0}, low * .19f, in(foot), 7), lump(at(a * (X + r), y[N], off) + up * r, {.19f, 0, 0}, up * .19f, in(y[N]), 7);
-        lump(at(0, y[N], off) + up * .16f, {.34f, 0, 0}, up * .24f, in(y[N]), 9);
+        for (size_t i : {(size_t)0, I}) lump(h.at(i, 0, off), right(i) * .19f, rise(0) * -.19f, in(i, 0), 7), lump(h.at(i, J, off), right(i) * .19f, rise(J) * .19f, in(i, J), 7);
+        const Hung mid(w, g, u, x - .1f, x + .1f, top - .1f, top);
+        lump(mid.at(0, mid.y.size() - 1, off) + right(0) * .1f + rise(J) * .16f, right(0) * .34f, rise(J) * .24f, in(0, J), 9);
       }
     }
-    d.m.st = print(.15f);
-    for (int i = 0; i < N; i++) pane(d.m, at(g * X, y[i], off + .012f), at(-g * X, y[i], off + .012f), at(-g * X, y[i + 1], off + .012f), at(g * X, y[i + 1], off + .012f), in((y[i] + y[i + 1]) * .5f), {uv.x, lerp(uv.y, uv.w, (float)i / N), uv.z, lerp(uv.y, uv.w, (i + 1.f) / N)});
+    paper(u, x, g, W, foot, top, off + .012f, uv, print(.15f));
   }
 
   // ---- seats. In all of them x runs along the wall, and one looks towards `to` (1 or -1 across the track) ----
@@ -983,16 +1017,16 @@ struct HallDress {
   }
   // A case that stands before the wall: front picture, sides and top in f. deep: from where the wall meets the floor.
   void chest(Dig &d, float x, float g, float wide, float high, float deep, vec4 uv, const Finish &f, float em = .02f) const {
-    const float v = V(g, 0) - g * deep, V0 = V(g, std::min(h.SP, high)), V1 = V(g, high), X = wide * .5f;
+    const float X = wide * .5f, in = s.bend == 0 ? 0 : g * (.03f + X * X * fabsf(s.bend) * .6f), v = V(g, 0) - g * deep, V0 = V(g, std::min(h.SP, high)) + in, V1 = V(g, high) + in;  // in: where the hall bends it reaches a little into the wall
     d.m.st = print(em);
     pane(d.m, {x + g * X, 0, v}, {x - g * X, 0, v}, {x - g * X, high, v}, {x + g * X, high, v}, {0, 0, -g}, uv);
     for (float e : {-X, X}) d.face({x + e, 0, v}, {x + e, 0, V0}, {x + e, high, V0}, {x + e, high, v}, {e, 0, 0}, f);
     d.face({x - X, high, v}, {x + X, high, v}, {x + X, high, V1}, {x - X, high, V1}, {0, 1, 0}, f);
     d.hard({x - X, 0, v}, {x + X, high, V0 + g * .3f}, SF_METAL);
   }
-  void maps(Dig &d, float x, float g, float out) const {
+  void maps(float u, float x, float g, float out) const {
     const int n = k.pw >= 2.35f ? 2 : 1;
-    for (int i = 0; i < n; i++) slab(d, x + (i - (n - 1) * .5f) * 1.40f, g, 1.30f, .80f, .80f + 1.09f, out, LookArt::map[(i + stn + (n < 2 && x > 0)) & 1], .05f, white);
+    for (int i = 0; i < n; i++) slab(u, x + (i - (n - 1) * .5f) * 1.40f, g, 1.30f, .80f, .80f + 1.09f, out, LookArt::map[(i + stn + (n < 2 && x > 0)) & 1], .05f, white);
   }
 
   // ---- the lamps over the platform of side g; v: how far across they hang ----
@@ -1232,8 +1266,13 @@ struct HallDress {
     float all = 0;
     for (size_t i = 0; i + 1 < ang.size(); i++) all += len(V2(ang[i + 1]) - V2(ang[i]));
     const int n = 5, NI = 6, NJ = 5;
+    const HallWall &f_ = w.face[g < 0];
     for (int q = 0; q < n; q++) {
       const float u = -half + (q + (g > 0 ? .28f : .72f)) * 2 * half / n;
+      float X[NI + 1];
+      for (int i = 0; i <= NI; i++) X[i] = u + (i - NI * .5f) * 1.45f;
+      for (float x : f_.u)  // where the wall bends, there one of its columns stands
+        if (const int i = (int)roundf((x - u) / 1.45f + NI * .5f); s.bend != 0 && x > X[0] + .01f && x < X[NI] - .01f) X[std::max(1, std::min(NI - 1, i))] = x;
       const vec3 c = many ? tint[(q + (g < 0 ? 2 : 0)) % 4] : q & 1 ? vec3{.80f, .86f, 1} : vec3{.50f, .64f, 1};
       uint32_t last = 0;
       float s_ = arc;
@@ -1241,11 +1280,11 @@ struct HallDress {
         const float a = ang[i0 + j];
         uint32_t v = 0;
         for (int i = 0; i <= NI; i++) {
-          const WayCut e = w.cut(part(u + (i - NI * .5f) * 1.45f));
-          const float x = (i - NI * .5f) / (NI * .5f), y = (j - 1.6f) / (j > 1 ? NJ - 1.6f : 2.2f), f = smooth(1.f, 0.f, sqrtf(x * x + y * y));
+          const WayCut e = f_.at(X[i]);
+          const float x = (X[i] - u) / (NI * .5f * 1.45f), y = (j - 1.6f) / (j > 1 ? NJ - 1.6f : 2.2f), f = smooth(1.f, 0.f, sqrtf(x * x + y * y));
           m.st = t.f, m.st.col = t.f.col * lerp(vec3{1, 1, 1}, c, i == 0 || i == NI || j == NJ ? 0 : f);
           const vec3 no = norm(e.r * (-g * cosf(a) / h.W) - vec3{0, sinf(a) / h.RISE, 0});
-          const uint32_t x_ = m.vert(at(e, a, s.bend != 0 ? .034f : .006f), no, {e.s * t.k.x, (g > 0 ? s_ : all - s_) * t.k.y});
+          const uint32_t x_ = m.vert(at(e, a, .006f), no, {e.s * t.k.x, (g > 0 ? s_ : all - s_) * t.k.y});
           if (!i) v = x_;
         }
         if (j)
@@ -1260,7 +1299,7 @@ struct HallDress {
     }
   }
   void wallThings(float g);
-  void work(Dig &d, char what, float g, float out, int nth) const;  // in metro_works.inc
+  void work(Dig &d, float u, char what, float g, float out, int nth) const;  // in metro_works.inc
   void figure(Dig &d, vec3 foot, float to, int who) const;
   void ornaments();
   void islands();
@@ -1275,7 +1314,7 @@ void HallDress::wallThings(float g) {
   const bool liner = k.vault == 'L', net = k.plate == 'm', small = liner || net || k.lamp == 's';
   const Finish sheet = liner && k.beam ? S(k.beam, M_PLAIN, .22f) : S(0xf0efe9, M_PLAIN, .16f), lath = liner && k.beam ? S(rgb(k.beam) * .85f, M_PLAIN, .18f) : white;
   int nth[128] = {};  // how many of the kind there were: no two alike side by side
-  const float out = liner ? .22f : net ? .15f : .06f, foot = k.on == 't' ? .54f : small ? .62f : .50f;
+  const float out = .035f, foot = k.on == 't' ? .54f : small ? .62f : h.sky == 'A' ? .40f : .50f;  // under a folded roof the wall ends lower
   if (k.on == 't') bench(g);
   auto curve = [&](std::vector<float> y, float o) {
     std::vector<vec3> p;
@@ -1286,9 +1325,16 @@ void HallDress::wallThings(float g) {
     const float v = V(g, y) - g * .12f;
     w.sweep(along(-half + .3f, half - .3f), {{v, UP + y - r, 0}, {v - g * r * .7f, UP + y - r * .7f, 0}, {v - g * r, UP + y, 0}, {v - g * r * .7f, UP + y + r * .7f, 0}, {v, UP + y + r, 0}}, {v, UP + y, 0}, true, f, true);
   };
+  auto before = [&](const std::vector<float> &y, float o) {  // from now on things hang on what stands before the wall, bent at these heights
+    HallWall &f = w.face[e];
+    f.u.clear(), f.cut.clear(), f.corner.clear();
+    for (float a : y) f.corner.push_back({V(g, a) - g * o, a});
+    f.add(along(-half + .3f, half - .3f), -half + .3f, half - .3f);
+  };
   if (liner) {  // sheets of white metal before the wall, between two rails
     w.sweep(along(-half + .3f, half - .3f), curve({.45f, 1.05f, 1.65f, 2.25f, 2.85f}, .17f), {0, UP + 1.6f, 0}, false, sheet, true);
     rail(.45f, .08f, lath), rail(2.92f, .17f, lath);
+    before({.45f, 1.05f, 1.65f, 2.25f, 2.85f}, .17f);
     w.m.st = S(0x6a6a68, M_PLAIN, .5f);
     for (auto &q : set.side[e])
       if (q.what == 'n' && !k.beam)
@@ -1317,6 +1363,7 @@ void HallDress::wallThings(float g) {
   if (net) {  // bars of green metal crossed like a net, between two rails
     laid(w.m, {.42f, .42f}, [&] { w.sweep(along(-half + .3f, half - .3f), curve({.45f, 1.05f, 1.65f, 2.25f, 2.90f}, .10f), {0, UP + 1.6f, 0}, false, S(0x2c7a50, M_FENCE, .5f), true); });
     rail(.45f, .07f, white), rail(2.95f, .13f, S(k.iron, M_PLAIN, .25f));
+    before({.45f, 1.05f, 1.65f, 2.25f, 2.90f}, .10f);
   }
   int ad = e * 20;
   for (auto &q : set.side[e]) {
@@ -1324,31 +1371,29 @@ void HallDress::wallThings(float g) {
     const float one = hallLen(k, 'p');
     switch (q.what) {
       case 'n': case 'l':
-        slab(d, 0, g, k.pw, k.low, k.low + k.ph, out, name, LookArt::shines(k) ? .22f : .05f, LookArt::rim(k));
-        q.what == 'n' ? maps(d, 0, g, out) : perch(d, 0, g);
-        if (q.what == 'n' && h.flat && strcmp(k.line, "1")) d.sign({0, 1.99f, V(g, 1.9f) - g * out}, 2.7f, .164f, {0, 0, -g}, LookArt::ways, .05f);
+        slab(q.u, 0, g, k.pw, k.low, k.low + k.ph, out, name, LookArt::shines(k) ? .22f : .05f, LookArt::rim(k));
+        q.what == 'n' ? maps(q.u, 0, g, out) : perch(d, 0, g);
+        if (q.what == 'n' && h.flat && strcmp(k.line, "1")) paper(q.u, 0, g, 2.7f, 1.908f, 2.072f, out, LookArt::ways, print(.05f));
         break;
       case 'p': case 's': case 'd': case 'D': {
         const bool two = q.what == 'd' || q.what == 'D';
-        for (int i = 0; i < (two ? 2 : 1); i++) poster(d, two ? (i - .5f) * (one - .02f) : 0, g, Posters::wideAt(stn, ad++), small ? 2.95f : 4, small ? 2.21f : 3, foot, k.frame, liner ? .19f : net ? .115f : .03f);
+        for (int i = 0; i < (two ? 2 : 1); i++) poster(q.u, two ? (i - .5f) * (one - .02f) : 0, g, Posters::wideAt(stn, ad++), small ? 2.95f : 4, small ? 2.21f : 3, foot, k.frame, liner ? .02f : net ? .015f : .03f);
         if (q.what == 's' || q.what == 'D') seats(d, 0, g);
         break;
       }
-      case 'A': case 'N': case 'S': case 'C': case 'M': case 'W': case 'e': case 'c': case 'P': case 'K': case 'Q': work(d, q.what, g, out, nth[(int)q.what]++ + e * 4 + (q.what == 'S' ? 0 : stn)); break;
-      case 'r': poster(d, 0, g, LookArt::red, 4, 3, foot, k.frame), seats(d, 0, g); break;
+      case 'A': case 'N': case 'S': case 'C': case 'M': case 'W': case 'e': case 'c': case 'P': case 'K': case 'Q': work(d, q.u, q.what, g, out, nth[(int)q.what]++ + e * 4 + (q.what == 'S' ? 0 : stn)); break;
+      case 'r': poster(q.u, 0, g, LookArt::red, 4, 3, foot, k.frame), seats(d, 0, g); break;
       case 'b': chest(d, 0, g, 1.80f, 2.30f, .55f, LookArt::box, white); break;
       case 'B': chest(d, 0, g, 5.20f, 2.42f, .50f, LookArt::long_, white); break;
       case 'L': chest(d, 0, g, 3.50f, 2.24f, .55f, LookArt::letters[ad & 1], S(0x4a4b50, M_PLAIN, .3f)); break;
       case 'v': chest(d, 0, g, 1.30f, 2.0f, .70f, LookArt::vend, S(0x62b545, M_PLAIN, .3f), .09f); break;
       case 'i': chest(d, 0, g, .86f, 2.08f, .03f, LookArt::door, white); break;
       case 'j': {
-        const float y0 = 1.44f, y1 = 2.74f, v0 = V(g, y0) - g * .07f, v1 = V(g, y1) - g * .07f;
-        d.m.st = print(.04f);
-        pane(d.m, {g * 1.61f, y0, v0}, {-g * 1.61f, y0, v0}, {-g * 1.61f, y1, v1}, {g * 1.61f, y1, v1}, {0, 0, -g}, LookArt::papers);
-        slab(d, 0, g, 1.36f, .82f, 1.32f, .06f, name, .05f, S(0x101a52, M_PLAIN, .2f));
+        paper(q.u, 0, g, 3.22f, 1.44f, 2.74f, .03f, LookArt::papers, print(.04f));
+        slab(q.u, 0, g, 1.36f, .82f, 1.32f, out, name, .05f, S(0x101a52, M_PLAIN, .2f));
         break;
       }
-      case 'o': slab(d, 0, g, 3.96f, 1.0f, 2.26f, .19f, LookArt::potato[q.u > 0], .15f, S(0xe9e2c8, M_PLAIN, .3f)); break;
+      case 'o': slab(q.u, 0, g, 3.96f, 1.0f, 2.26f, out, LookArt::potato[q.u > 0], .15f, S(0xe9e2c8, M_PLAIN, .3f)); break;
       case 'g': {  // a case of glass with a few of them on velvet
         const float v = V(g, 0) - g * .32f;
         d.both({-.65f, 0, v - g * .26f}, {.65f, .86f, v + g * .40f}, S(0xe9e2c8, M_PLAIN, .3f), SF_METAL);
@@ -1395,13 +1440,11 @@ void HallDress::wallThings(float g) {
       }
       case 'f': case 'F': {
         if (!h.flat) {  // it bends with the wall
-          poster(d, 0, g, LookArt::foil[(ad++ + e) & 1], 9.0f, 2.84f, .55f, '-', .01f);
+          poster(q.u, 0, g, LookArt::foil[(ad++ + e) & 1], 9.0f, 2.84f, .55f, '-', .01f);
           if (q.what == 'F') seats(d, g * 2.2f, g);
           break;
         }
-        const float X = 4.55f, y0 = .55f, y1 = y0 + 9.1f * 284 / 900, v = V(g, 1) - g * .012f;
-        d.m.st = S(0xffffff, M_SIGN, .45f, .04f);
-        pane(d.m, {g * X, y0, v}, {-g * X, y0, v}, {-g * X, y1, v}, {g * X, y1, v}, {0, 0, -g}, LookArt::foil[(ad++ + e) & 1]);
+        paper(q.u, 0, g, 9.1f, .55f, .55f + 9.1f * 284 / 900, .012f, LookArt::foil[(ad++ + e) & 1], print(.04f));
         if (q.what == 'F') seats(d, g * 2.2f, g);
         break;
       }

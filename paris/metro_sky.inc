@@ -475,12 +475,15 @@ void WayKit::skyHall(const HallLook &look, const HallShape &h, int stn) {
     for (auto &d : doors)
       if (d.kind == (w > 0 ? HallDoor::RIGHT : HallDoor::LEFT)) dd.push_back(&d), u.push_back(d.u0), u.push_back(d.u1);
     std::sort(u.begin(), u.end());
+    HallWall &f = face[w < 0];
+    f = {}, f.g = w, f.corner = {{V, 0}, {V, WALL}}, f.reach = V;
     for (size_t i = 0; i + 1 < u.size(); i++) {
       if (u[i + 1] - u[i] < .03f) continue;
       const HallDoor *d = nullptr;
       for (auto *e : dd)
         if ((u[i] + u[i + 1]) * .5f > e->u0 && (u[i] + u[i + 1]) * .5f < e->u1) d = e;
       const Cuts c = along(u[i], u[i + 1]), r = along(u[i], u[i + 1], .06f, 12);
+      f.add(c, u[i], u[i + 1]);
       const float y0 = UP + (d ? HallDoor::H : 0);
       laid(m, tile.k, [&] { sweep(c, {{V, y0, 0}, {V, UP + WALL, 0}}, {0, UP, 0}, false, tile.f); });
       wall(r, {V, 0}, w, .34f, d ? y0 : RAIL_BED - .5f, UP + EAVE, SF_BRICK);

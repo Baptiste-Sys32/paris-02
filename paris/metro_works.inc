@@ -262,12 +262,12 @@ void HallDress::figure(Dig &d, vec3 foot, float to, int who) const {
 }
 
 // The works along a wall, one for every code that wallThings does not know. nth: which of them it is, so that no two alike stand side by side.
-void HallDress::work(Dig &d, char what, float g, float out, int nth) const {
+void HallDress::work(Dig &d, float u, char what, float g, float out, int nth) const {
   const Finish night = S(0x111113, M_PLAIN, .28f);
   switch (what) {
     case 'A': seats(d, 0, g); break;
     case 'N':
-      slab(d, 0, g, k.pw, k.low, k.low + k.ph, out + (k.vault == 'L' ? .02f : 0), name, LookArt::shines(k) ? .30f : .05f, LookArt::rim(k));
+      slab(u, 0, g, k.pw, k.low, k.low + k.ph, out, name, LookArt::shines(k) ? .30f : .05f, LookArt::rim(k));
       seats(d, 0, g);
       break;
     case 'S': case 'C': {
@@ -294,16 +294,14 @@ void HallDress::work(Dig &d, char what, float g, float out, int nth) const {
       break;
     }
     case 'M': {
-      const float X = 4.55f, y0 = .30f, y1 = y0 + 9.1f * 290 / 900, v = V(g, 1) - g * .014f;
-      d.m.st = S(0xffffff, M_SIGN, .22f, .05f);
-      pane(d.m, {g * X, y0, v}, {-g * X, y0, v}, {-g * X, y1, v}, {g * X, y1, v}, {0, 0, -g}, LookArt::mural[nth % 3]);
+      paper(u, 0, g, 9.1f, .30f, .30f + 9.1f * 290 / 900, .014f, LookArt::mural[nth % 3], S(0xffffff, M_SIGN, .22f, .05f));
       break;
     }
-    case 'W': slab(d, 0, g, 4.05f, .28f, .28f + 4.05f * 262 / 410, .05f, LookArt::garden[nth % 3], .05f, S(0xd9d8d0, M_PLAIN, .25f)); break;
-    case 'e': poster(d, 0, g, LookArt::light, 2.75f, 2.62f, .55f, 'm', .05f); break;
+    case 'W': slab(u, 0, g, 4.05f, .28f, .28f + 4.05f * 262 / 410, out, LookArt::garden[nth % 3], .05f, S(0xd9d8d0, M_PLAIN, .25f)); break;
+    case 'e': poster(u, 0, g, LookArt::light, 2.75f, 2.62f, .55f, 'm'); break;
     case 'c':
-      for (float x : {-.74f, .74f}) {  // each map on a navy disc, a hand before the wall
-        const float v = V(g, 1.4f) - g * .10f, r = .70f;
+      for (float x : {-.74f, .74f}) {  // each map on a navy disc, close to the wall
+        const float v = V(g, 1.4f) - g * .035f, r = .70f;
         const int N = 18;
         for (int j = 0; j < 2; j++) {
           d.m.st = j ? S(0x233954, M_PLAIN, .3f) : S(0x3c5678, M_PLAIN, .3f);
@@ -314,11 +312,11 @@ void HallDress::work(Dig &d, char what, float g, float out, int nth) const {
         }
         d.sign({x, 1.27f, v - g * .02f}, 1.02f, .86f, {0, 0, -g}, LookArt::map[(x > 0) ^ (stn & 1)], .06f);
       }
-      slab(d, 0, g, k.pw, k.low, k.low + k.ph, out, name, .05f, LookArt::rim(k));
+      slab(u, 0, g, k.pw, k.low, k.low + k.ph, out, name, .05f, LookArt::rim(k));
       break;
-    case 'P': slab(d, 0, g, 5.0f, .92f, .92f + 5.0f * 150 / 640, .07f, LookArt::scenes, .07f, white); break;
+    case 'P': slab(u, 0, g, 5.0f, .92f, .92f + 5.0f * 150 / 640, out, LookArt::scenes, .07f, white); break;
     case 'K': chest(d, 0, g, .98f, 2.42f, k.vault == 'L' ? .26f : .50f, LookArt::screen[nth & 1], night, .20f); break;
-    case 'Q': slab(d, 0, g, 4.05f, .85f, .85f + 4.05f * 176 / 400, .06f, LookArt::blue[nth & 1], .12f, night); break;
+    case 'Q': slab(u, 0, g, 4.05f, .85f, .85f + 4.05f * 176 / 400, out, LookArt::blue[nth & 1], .12f, night); break;
   }
 }
 
