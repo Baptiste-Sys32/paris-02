@@ -118,6 +118,17 @@ void LookArt::nine(const std::function<void(vec4 &, int, int, const std::functio
         for (float e : {13.f, 108.f}) p.fill(0xe6e6e0, x + e, 3, 7, 34);
       }
     });
+  add(pane_, 200, 146, [](Paint &p) {  // the brass rim of a show case, nothing in its middle
+    p.frame(0x6a4c1c, 5.5f, 11), p.frame(0xd8ac4a, 5.5f, 8), p.frame(0xf4d88c, 4, 2);
+  });
+  add(lockers, 260, 170, [](Paint &p) {  // small square doors of steel, two and two over one another
+    p.all(0x9a9c9e);
+    for (int i = 0; i < 5; i++)
+      for (int k = 0; k < 3; k++) {
+        const float x = i * 52.f + 3, y = k * 56.f + 3;
+        p.fill(0x55575a, x - 1.5f, y - 1.5f, 49, 53), p.fill((i + k) & 1 ? 0xa6a8aa : 0xb0b2b4, x, y, 46, 50), p.fill(0xd0d2d4, x, y + 48, 46, 2), p.disc(0x3a3c3e, x + 39, y + 25, 2.6f);
+      }
+  });
 }
 
 // ---- frame l: a moulding of clay with leaves ----
@@ -236,9 +247,57 @@ void HallDress::item9(Dig &d, float u, char what, float g, int &ad) const {
       if (what == 'J') seats(d, 0, g);
       break;
     }
+    case 'w': case 'z': {  // three show cases in rims of brass: a bill in each but the last, which stands empty
+      const float v = g * STEEL9, y0 = .80f, y1 = 2.06f, X = .90f;
+      for (int i = 0; i < 3; i++) {
+        const float x = g * (1 - i) * 1.90f;
+        d.along(x - X, x + X, v - g * .012f, y0, y1, -g, S(0x2a2b2d, M_PLAIN, .5f));
+        const bool bare = i == 2 && what == 'w';
+        bare ? d.along(x - .80f, x + .80f, v - g * .020f, .88f, 1.98f, -g, S(0xc9cac4, M_PLAIN, .35f, .05f)) : d.sign({x, 1.43f, v - g * .020f}, 1.50f, 1.12f, {0, 0, -g}, Posters::wideAt(stn, ad++), .16f);
+        d.sign({x, (y0 + y1) * .5f, v - g * .055f}, 2 * X, y1 - y0, {0, 0, -g}, LookArt::pane_, .04f);
+        for (float e : {-X, X}) d.across(std::min(v, v - g * .055f), std::max(v, v - g * .055f), x + e, y0, y1, e, S(0xb98a34, M_METAL, .3f, 0, .7f));
+        d.deck(x - X, x + X, v - g * .055f, v, y1, S(0xb98a34, M_METAL, .3f, 0, .7f)), d.deck(x - X, x + X, v - g * .055f, v, y0, S(0x8a6420, M_METAL, .4f, 0, .6f), -1);
+      }
+      if (what == 'z') seats(d, 0, g);
+      break;
+    }
+    case 'k': {  // lockers of steel, and a map let into them
+      const float v = g * STEEL9, X = 1.02f;
+      d.block({-X, .76f, v - g * .14f}, {X, 2.09f, v}, S(0x8d8f92, M_METAL, .4f, 0, .5f), g > 0 ? 32 : 16);
+      d.sign({0, 1.425f, v - g * .146f}, 2 * X, 1.33f, {0, 0, -g}, LookArt::lockers, .02f), d.sign({0, 1.44f, v - g * .152f}, 1.18f, .99f, {0, 0, -g}, LookArt::map[(ad + stn) & 1], .06f);
+      break;
+    }
   }
 }
 
+// ---- z: a hall of steel and brass of the fifties. A liner stands upright before the walls: a dark recess, a plinth of ochre, show cases, a brushed band with the name in single letters, a
+// round moulding, and a lip with bare tubes under it; over the platforms sheets of steel lie level and then climb to the crown, where the old tiles show ----
+void HallDress::steel9(float g) const {
+  const Cuts all = along(-half + .27f, half - .27f);
+  const Finish sheet = S(0x8d8f92, M_METAL, .50f, 0, .35f), dull = S(0x808386, M_METAL, .62f, 0, .25f), dark = S(0x151517, M_PLAIN, .6f), ochre = S(0xd9a02e, M_PLAIN, .22f), seam = S(0x3a3c3f, M_PLAIN, .6f);
+  auto P = [&](float in, float y) { return vec3{g * (STEEL9 - in), UP + y, 0}; };  // in: how far it stands into the hall
+  const vec3 eye{0, UP + 1.5f, 0};
+  w.sweep(all, {P(-.12f, 0), P(-.12f, .11f), P(.06f, .11f)}, eye, false, dark);
+  w.sweep(all, {P(.06f, .11f), P(.06f, .70f), P(0, .74f)}, eye, false, ochre);
+  w.sweep(all, {P(0, .74f), P(0, 2.12f)}, eye, false, sheet);
+  w.sweep(all, {P(.02f, 2.12f), P(.03f, 2.72f)}, eye, false, S(0xa2a4a6, M_METAL, .34f, 0, .6f));
+  w.sweep(all, {P(.03f, 2.72f), P(.09f, 2.74f), P(.12f, 2.79f), P(.09f, 2.84f), P(.03f, 2.86f)}, {g * STEEL9, UP + 2.79f, 0}, true, S(0xb4b6b8, M_METAL, .25f, 0, .8f), true);
+  w.sweep(all, {P(.03f, 2.90f), P(.36f, 2.92f)}, eye, false, S(0xc9c9c2, M_PLAIN, .5f)), w.sweep(all, {P(.36f, 2.92f), P(.40f, 3.18f)}, eye, false, sheet);
+  const float in = 3.40f, up = 2.45f, top_ = h.top(up) + .02f;
+  w.sweep(all, {P(.40f, 3.20f), {g * in, UP + 3.20f, 0}}, eye, false, dull), w.sweep(all, {{g * in, UP + 3.20f, 0}, {g * up, UP + top_, 0}}, eye, false, sheet);
+  glow(7.2f, {{g * (STEEL9 - .30f), 2.905f}, {g * (STEEL9 - .12f), 2.895f}}, LookArt::gaps, .32f);
+  for (int i = 1, n = (int)roundf(2 * half / 2.1f); i < n; i++) {  // the joints of the sheets
+    Dig d = here(-half + i * 2 * half / n);
+    d.face({-.008f, 3.194f, g * in}, {.008f, 3.194f, g * in}, {.008f, 3.194f, g * (STEEL9 - .42f)}, {-.008f, 3.194f, g * (STEEL9 - .42f)}, {0, -1, 0}, seam);
+    const vec3 n_ = norm(vec3{0, -(in - up), -g * (top_ - 3.20f)}) * .006f;
+    d.face(vec3{-.008f, 3.20f, g * in} + n_, vec3{.008f, 3.20f, g * in} + n_, vec3{.008f, top_, g * up} + n_, vec3{-.008f, top_, g * up} + n_, n_, seam);
+  }
+  const int n = (int)roundf(2 * half / 13);
+  for (int i = 0; i < n; i++) here(-half + (i + .5f) * 2 * half / n).sign({0, 2.42f, g * (STEEL9 - .035f)}, k.pw, k.ph, {0, 0, -g}, name, .05f);
+  w.wall(all, {g * STEEL9, 0}, g, .32f, -.2f + UP, UP + 3.2f, SF_METAL);
+  HallWall &f = w.face[g < 0];  // from now on things hang on the steel
+  f.u.clear(), f.cut.clear(), f.corner = {{g * STEEL9, 0}, {g * STEEL9, 3.1f}}, f.add(all, -half + .27f, half - .27f);
+}
 
 // ---- under the deck of steel at La Muette: a net that sags from beam to beam, stones that carry the beams, short tubes across every other one ----
 void HallDress::netting() const {

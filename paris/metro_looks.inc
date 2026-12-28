@@ -20,6 +20,7 @@ struct HallLook {
   char plate;            // e white letters on blue enamel, t a name set in tiles, m yellow letters on maroon in a cream box, w enamel in a white frame; s the second line on a band of brown, q with the
                          // part of a large station it lies in, r bars with ways on under the name; g ivory letters that shine out of black, j the same on teal, v white on green, k black on champagne, b gold letters on black in a lip of brass with bolts
                          // z a band of blue light; there what stands before a # is the part of the station
+                         // a letters of brass, each by itself on the wall
                          // o an old one: a small line in capitals above a much larger one
                          // in a name of tiles beam is the colour of those tiles if it is not 0
   float pw, ph, low;     // its size, and its lower edge
@@ -37,6 +38,7 @@ struct HallLook {
                          // s spots under a cornice along the wall, d black drums with pinholes and a line of gold over the liner, p bare tubes under a tray with holes, and bent arms from the vault to the platform doors, g black arms that bend up from the wall and hang three milky globes over the edge; in the halls of M: l long tubes on rods, e a short one beside every door, q light from ledges and slits alone
                          // y a broad tray, pairs of short tubes in its open bays
                          // x such pairs of tubes under a slim rail on many thin rods
+                         // f none that hangs: tubes under the lip of a hall of steel
   unsigned iron;         // its colour
   const char *side[2];   // along the right wall and the left one, from the near end to the far one, see hallLen
   char ends = 0;         // the tiles of the walls at its two ends, if they are others
@@ -51,6 +53,7 @@ struct HallLook {
                          // 2 the seats of a row stand in pairs, e a bright line along the upper edge of the lamps a
                          // v large sheets screwed over holes in the vault, see HALL_SHEET, m single upright bands of paler tiles
                          // j the far end lies under a low deck on pillars
+                         // z a room of steel and brass instead of the liner of L
   unsigned shell2 = 0;   // of every other shell, or of one bowl in a row
   unsigned wing = 0;     // V: the colour of the panel behind the seats
   const char *under = nullptr;  // a narrow strip of enamel under the name, and what it says
@@ -67,6 +70,7 @@ static constexpr unsigned SK_BLACK = 0x232325, SK_GREEN = 0x4a654b, SK_BLUEGREY 
 // Z a box of white tiles with a steel door, E a long cabinet with a wave painted on its ends, x a frame with plain colour in it instead of a poster,
 // q seats under a poster, and beside them a shelf of steel to lean on,
 // H a poster in a steel frame that leans out over the platform, two short tubes over it, J the same with seats before it,
+// w three show cases in a hall of steel, z the same with seats before them, k lockers with a map,
 // In the halls of M every letter has a bay of 5 m from door to door for itself, and a dot leaves one bare. There T is two tall posters in lit frames, U one of them and a post to call for help, G a wide one that glows, on a field of grey
 static const HallLook HALL_LOOK[] = {
     {"1", "Nation", 'B', 'f', 0, 0, 0, 0, 0x3a3a3c, '-', 'e', 1.95f, .56f, 1.97f, nullptr, 'c', 0, '-', 0xc5c6c2, 0, 'w', 0x9a9da0, 'o', 0x552537, {"n p l d n p l p v b n p l d n p l p n D p", "v n p l d n b p l p n d l p n p l n d l p"}, 0, TILE_WHITE, "dr"},
@@ -182,6 +186,7 @@ static const HallLook HALL_LOOK[] = {
     {"9", "Trocadero", 'B', 'f', 0, 0, 0, 0, 0x93b52a, '-', 'e', 1.35f, .30f, 1.97f, nullptr, 'm', 0xe4e2d8, 'm', 0x3f9440, 6, 't', 0x93b52a, 'a', 0x55804f, {"n D n s b n D v n s n D n s n p n D n", "v n s n D n b n D n s n p n D v n s n D"}, 'u', TILE_WHITE, "reR", 0, 0, nullptr, 4, 0x93b52a},
     {"9", "Iena", 'B', 'b', 0, 0, 0x16246e, 0, 0x6e3a28, '-', 't', 2.70f, .70f, 1.95f, "I  \303\211  N  A", 'l', 0xb98f35, 'm', 0xd22a1c, 5, 'b', 0xb4b6b6, 'r', 0xe8e8e2, {"s n s n Z n s n s n s n Z n s n v s n s n p", "v n s n s n s n Z n s n s n s n Z n s n s"}, 0, TILE_WHITE, "r"},
     {"9", "Alma - Marceau", 'B', 'b', 0, 0, 0x16246e, 0, 0x29457c, 'y', 't', 2.66f, .70f, 1.95f, "ALMA-MARCEAU", 'l', 0xb98f35, 'm', 0x5b8fdc, 4, 't', 0x29457c, 'a', 0x27406e, {"s n s n b n s n p n v s n s n p n s n s n s", "v n s n p n s n s n b n s n p n s n v s n s"}, 'u', TILE_WHITE, "re2v", 0, 0, nullptr, 4, 0x29457c},
+    {"9", "Franklin D. Roosevelt", 'L', 'b', .35f, 0, 0, 0, 0, 'y', 'a', 5.30f, .30f, 2.28f, "F R A N K L I N   D .   R O O S E V E L T", '-', 0, 'm', 0xf5c400, 6, 'b', 0xd9a02e, 'f', 0x8d8f92, {"z k w k z v k z k w z k w v k z", "v z k w z k v z k w k z k z v w"}, 0, 0xc9c6be, "dz"},
     {"9", "Saint-Philippe du Roule", 'B', 'b', 0, 0, 0, 0, 0xcc7436, '-', 'o', 2.48f, .62f, 1.95f, "SAINT PHILIPPE|DU ROULE", 'l', 0xb98f35, 'm', 0xee7418, 4, 't', 0xcc7436, 'a', 0xc25d2c, {"s n s n Z n s n p n s v n s n p n s n s n", "v n s n p n s n s n Z n s n p n s n s n s"}, 'u', TILE_WHITE, "re2", 0, 0, nullptr, 4, 0xcc7436},
     {"9", "Miromesnil", 'P', 'e', .55f, 3.05f, 0, 0xd2cdc0, 0x77797a, 'y', 'e', 1.75f, .38f, 1.99f, nullptr, 'm', 0x9a9c9c, 'm', 0x4f86d6, 4, 'b', 0x2b2d30, 'x', 0xa23c2e, {"n D n s n b D n s n p n v v K n D n s n D n", "n s n D n b s n D n p n v v n s n K D n s n D"}, 0, 0xddd6c8, "drj"},
     {"9", "Saint-Augustin", 'B', 'b', 0, 0, 0x16246e, 0, 0x6e3a28, 'c', 't', 2.70f, .66f, 1.95f, "STAUGUSTIN", 'l', 0xc79a34, 'm', 0xe8632a, 6, 'b', 0x2f3133, 'r', 0xe8e8e2, {"s n s n s n s n p n s n s n s", "n s n s n p n s n s n s n s n v"}, 0, TILE_WHITE, "rg"},
@@ -329,6 +334,7 @@ static float wingWide(const HallLook &k) { return std::max(k.pw + .35f, (k.row -
 static constexpr float ARCH_WIDE = 2.70f, ARCH_PIER = 1.90f, ARCH_SPRING = 1.30f, ARCH_TOP = 2.20f;  // `a`: so wide is either opening and the pier between them, so high begins its arch and lies its crown
 static constexpr float SHELF9 = 1.02f;  // `q`: half the way from the middle of the seats to that of the shelf
 static constexpr float LOW9 = 14.0f, PILLAR9 = 1.95f;  // j: from there on the deck lies low; so far behind the edge stand its pillars
+static constexpr float STEEL9 = 6.58f;  // z: how far from the axis the steel stands
 static float hallLen(const HallLook &k, char c) {
   const bool small = k.vault == 'L' || k.plate == 'm' || k.lamp == 's' || strchr(k.has, 'H');
   const float one = small ? 3.2f : strchr("hl", k.frame) ? 4.45f : k.frame == '-' ? 4.05f : k.frame == 'm' ? 4.1f : 4.25f;
@@ -341,6 +347,8 @@ static float hallLen(const HallLook &k, char c) {
     case 'E': return 6.1f;
     case 'q': return one;
     case 'H': case 'J': return 4.06f;
+    case 'w': case 'z': return 5.72f;
+    case 'k': return 2.1f;
     case 'd': case 'D': return one * 2 - .05f;
     case 'b': return 1.9f;
     case 'L': return 3.6f;
@@ -479,7 +487,7 @@ static const HallSet &hallSet(int stn) {
         }
         if (!h.twin)
           for (auto &p : q.side[e])
-            if (strchr("sDFANVRyqJz", p.what)) sit(p.u - (p.what == 'R' ? .30f : p.what == 'q' ? SHELF9 : 0), h.wall(w, .5f) - w * (k->seat == 'a' ? .33f : k->on == 't' ? (h.flat ? .36f : .27f) : k->vault == 'L' ? .45f : strchr(k->has, 'H') ? .48f : .30f), -w);
+            if (strchr("sDFANVRyqJz", p.what)) sit(p.u - (p.what == 'R' ? .30f : p.what == 'q' ? SHELF9 : 0), h.wall(w, .5f) - w * (k->seat == 'a' ? .33f : strchr(k->has, 'z') ? h.wall(w, .5f) * w - STEEL9 + .30f : k->on == 't' ? (h.flat ? .36f : .27f) : k->vault == 'L' ? .45f : strchr(k->has, 'H') ? .48f : .30f), -w);
       }
     }
     return o;
@@ -498,6 +506,7 @@ struct LookArt {
   inline static std::vector<vec4> under;  // by row of HALL_LOOK: the strip under the name
   inline static vec4 clay, crest, cabin[2];  // see metro_nine.inc
   inline static vec4 pairs[2];
+  inline static vec4 pane_, lockers;
   static bool shines(const HallLook &k) { return k.plate == 'g' || k.plate == 'j' || k.plate == 'z'; }
   static Finish rim(const HallLook &k) {  // the edges of the plate
     switch (k.plate) {
@@ -555,6 +564,7 @@ struct LookArt {
     if (k.plate == 'z') return band(p, a);
     if (const size_t i = a.find('|'); i != a.npos) b = a.substr(i + 1), a = a.substr(0, i);
     if (k.plate == 'o') return p.all(0x141f66), p.text(a.c_str(), F_HELV, h * .30f, w * .5f, h * .80f, 0xefece4, w * .60f), p.text(b.c_str(), F_HELV, h * .60f, w * .5f, h * .36f, 0xefece4, w * .94f);
+    if (k.plate == 'a') return p.text(a.c_str(), F_HELV, h * .98f, w * .5f + 2, h * .5f - 2, 0x3a2c12, w * .98f), p.text(a.c_str(), F_HELV, h * .98f, w * .5f, h * .5f, 0xe2b654, w * .98f);
     if (k.plate == 't') {  // square tiles of 15 cm with letters of ivory on them, in a moulding of white clay
       const float e = w * .105f / 2.9f, c = (w - 2 * e) / 18;
       p.all(0xe9e5d8), p.frame(0xb9b4a6, 2, 3), p.fill(k.beam ? k.beam : 0x15264f, e, e, w - 2 * e, h - 2 * e);
@@ -1179,7 +1189,7 @@ struct HallDress {
     auto X = [&](int i) { return x + i * pitch - (k.row - 1) * pitch * .5f + hallPair(k, i); };
     if (k.seat == 'b') return long_(d, x, V(g, .5f) - g * .10f, to);
     if (k.seat == 'q') return lean(d, x, g);
-    const float V_ = V(g, .5f) - (h.up || h.flat ? 0 : g * .02f) - (k.vault == 'L' ? g * .20f : strchr(k.has, 'H') ? g * .18f : 0);
+    const float V_ = strchr(k.has, 'z') ? g * STEEL9 : V(g, .5f) - (h.up || h.flat ? 0 : g * .02f) - (k.vault == 'L' ? g * .20f : strchr(k.has, 'H') ? g * .18f : 0);
     if (k.seat == 'a') {
       for (int i = 0; i < k.row; i++) bowl(d.m, {X(i), .61f, V_ - g * .37f}, to, i);
       d.m.st = steel;
@@ -1588,6 +1598,7 @@ struct HallDress {
   void paler(float g) const;
   static std::vector<float> pillars9(float half);
   void lowHall() const;
+  void steel9(float g) const;
   void ornaments();
   void islands();
   void middle(bool fine);
@@ -1602,11 +1613,12 @@ struct HallDress {
 void HallDress::wallThings(float g) {
   if (h.mod) return modernThings(g);
   const int e = g < 0;
-  const bool liner = k.vault == 'L', net = k.plate == 'm', cloth = strchr(k.has, 'H') != nullptr, small = liner || net || cloth || k.lamp == 's';
+  const bool room = strchr(k.has, 'z') != nullptr, liner = k.vault == 'L' && !room, net = k.plate == 'm', cloth = strchr(k.has, 'H') != nullptr, small = liner || room || net || cloth || k.lamp == 's';
   const Finish sheet = liner && k.beam ? S(k.beam, M_PLAIN, .22f) : S(0xf0efe9, M_PLAIN, .16f), lath = liner && k.beam ? S(rgb(k.beam) * .85f, M_PLAIN, .18f) : white;
   int nth[128] = {};  // how many of the kind there were: no two alike side by side
   const float out = .035f, foot = k.on == 't' ? .54f : cloth ? 1.08f : small ? .62f : h.sky == 'A' ? .40f : .50f;  // under a folded roof the wall ends lower
   if (k.on == 't') bench(g);
+  if (room) steel9(g);
   auto curve = [&](std::vector<float> y, float o) {
     std::vector<vec3> p;
     for (float a : y) p.push_back({V(g, a) - g * o, UP + a, 0});
@@ -1698,6 +1710,7 @@ void HallDress::wallThings(float g) {
       case 'x': case 'Z': case 'E': item9(d, q.u, q.what, g, ad); break;
       case 'q': item9(d, q.u, q.what, g, ad); break;
       case 'H': case 'J': item9(d, q.u, q.what, g, ad); break;
+      case 'w': case 'z': case 'k': item9(d, q.u, q.what, g, ad); break;
       case 'b': chest(d, 0, g, 1.80f, 2.30f, .55f, LookArt::box, white); break;
       case 'B': chest(d, 0, g, 5.20f, 2.42f, .50f, LookArt::long_, white); break;
       case 'L': chest(d, 0, g, 3.50f, 2.24f, .55f, LookArt::letters[ad & 1], S(0x4a4b50, M_PLAIN, .3f)); break;
