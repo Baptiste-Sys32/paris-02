@@ -627,7 +627,7 @@ void HallDress::vaults() {
     });
   }
   if (has('P'))
-    for (float g : sides) glow(7.2f, {{g * E - g * .012f, -.22f}, {g * E - g * .012f, -.13f}}, LookArt::points, .45f);
+    for (float g : sides) glow(7.2f, {{g * E - g * .012f, -.42f}, {g * E - g * .012f, -.33f}}, LookArt::points, .45f);  // below the yellow plates that warn of the rails
   if (has('K'))  // over the posters; in a shaft it goes on along the plates
     for (float g : sides) {
       static const unsigned col[] = {0xd8611a, 0x17171a, 0x8f9294};
