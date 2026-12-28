@@ -22,9 +22,10 @@ enum HallTop : uint8_t {
   HT_BAYS,    // square bays between broad beams, a great round lamp in each
   HT_BARREL   // one wide vault in tile over everything
 };
-enum HallLamp : uint8_t { HL_NONE, HL_TUBES, HL_SAUCERS, HL_SHORT, HL_BOXES, HL_LONG, HL_PAIRS };  // LONG: rows of tubes from one end to the other; PAIRS: two and two round ones on short cylinders
+enum HallLamp : uint8_t { HL_NONE, HL_TUBES, HL_SAUCERS, HL_SHORT, HL_BOXES, HL_LONG, HL_PAIRS, HL_DISCS, HL_FIELDS, HL_RAILS };  // LONG: rows of tubes from one end to the other; PAIRS: two and two round ones on short cylinders;
+// DISCS: a few very broad flat ones; FIELDS: square panes with bars; RAILS: long dark rails that hang low, lit from below
 // The colours of the lowest row of tiles and of the band, as the platforms have them.
-enum : unsigned { TC_BLACK = 0x1c1c1e, TC_GREEN = 0x4a654b, TC_GREY = 0x8fa3a8, TC_PALE = 0xa9bcc4, TC_DUSK = 0x7f9a9b, TC_BROWN = 0x93583c, TC_DEEP = 0x2f4f3a, TC_NIGHT = 0x24336a, TC_WINE = 0x7a2a30, TC_RUST = 0x7d4030, TC_OCHRE = 0xb98a2c };
+enum : unsigned { TC_BLACK = 0x1c1c1e, TC_GREEN = 0x4a654b, TC_GREY = 0x8fa3a8, TC_PALE = 0xa9bcc4, TC_DUSK = 0x7f9a9b, TC_BROWN = 0x93583c, TC_DEEP = 0x2f4f3a, TC_NIGHT = 0x24336a, TC_WINE = 0x7a2a30, TC_RUST = 0x7d4030, TC_YELLOW = 0xe3b21c, TC_OCHRE = 0xb98a2c };
 struct RoomFace {
   const char *name;  // as in ROOM_GROUP
   const char *line;  // only its halls of this line; null: whatever else belongs to the name, its ways and openings too
@@ -40,7 +41,7 @@ struct RoomFace {
   // f the cream tiles of the floor go on from the gates to the walls, s they are slabs of grey stone, n there are none, but bands of grey stone, x only the black asphalt
   const char *has;
 };
-static constexpr unsigned HF_BLACK = 0x2a292c, HF_STONE = 0x9b9a96, HF_CREAM = 0xcdbfa8, HF_IRON = 0x565c61;
+static constexpr unsigned HF_BLACK = 0x2a292c, HF_STONE = 0x9b9a96, HF_CREAM = 0xcdbfa8, HF_PINK = 0xb58a80, HF_SALMON = 0xc99a82, HF_IRON = 0x565c61;
 static const RoomFace ROOM_FACE[] = {
     {"Louise Michel", nullptr, HT_SMALL, HL_SHORT, 0xe9e4d8, TC_BROWN, TC_BROWN, HF_BLACK, 0xffffff, 1, "Pr"},
     {"Porte de Champerret", nullptr, HT_FLAT, HL_TUBES, 0xe4dfd2, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 2, "NC"},
@@ -81,6 +82,7 @@ static const RoomFace ROOM_FACE[] = {
     {"Hotel de Ville", nullptr, HT_FLAT, HL_LONG, 0xeeeae0, TC_DEEP, TC_DEEP, HF_BLACK, 0xffffff, 4, "NBrkf"},
     {"Chatelet", "14", HT_GRID, HL_NONE, 0x8a9296, 0x6d7174, 0x6d7174, HF_STONE, 0xffffff, 5, "NCr"},
     {"Chatelet", "A", HT_GRID, HL_NONE, 0x4a4f55, TC_BLACK, TC_NIGHT, HF_STONE, 0xffffff, 5, "NBC"},
+    {"Chatelet", "4", HT_FLAT, HL_TUBES, 0xe4dfd2, TC_YELLOW, TC_YELLOW, HF_BLACK, 0xffffff, 5, "INBPC"},  // the halls under Les Halles
     {"Chatelet", nullptr, HT_BAYS, HL_NONE, 0xeeeae0, TC_NIGHT, TC_NIGHT, HF_BLACK, 0xfff6e8, 5, "OUNkBCf"},
     {"Louvre - Rivoli", nullptr, HT_BEAMS, HL_BOXES, 0x1b1c1e, TC_BLACK, 0x8f887a, HF_STONE, 0xfff2dc, 2, "hhrT"},
     {"Palais Royal - Musee du Louvre", nullptr, HT_GRID, HL_NONE, 0x9aa0a4, TC_GREEN, TC_GREEN, HF_STONE, 0xffffff, 4, "XANFP"},
@@ -109,6 +111,42 @@ static const RoomFace ROOM_FACE[] = {
     {"Dugommier", nullptr, HT_FLAT, HL_SAUCERS, 0xeeeae0, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 1, "ru"},
     {"Daumesnil", nullptr, HT_GRID, HL_NONE, 0xe4dfd2, TC_GREY, TC_GREY, HF_BLACK, 0xffffff, 2, "BP"},
     {"Picpus", nullptr, HT_FLAT, HL_SAUCERS, 0xeeeae0, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 1, "DIp"},
+    // line 4
+    {"Marcadet - Poissonniers", nullptr, HT_FLAT, HL_TUBES, 0xf0ede4, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 2, "XNP"},
+    {"Chateau Rouge", nullptr, HT_FLAT, HL_DISCS, 0xeeeae0, TC_GREEN, TC_GREEN, HF_BLACK, 0xfff8ec, 3, "OpNB"},
+    {"Barbes - Rochechouart", nullptr, HT_FLAT, HL_LONG, 0xe4dfd2, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 4, "KNPF"},
+    {"Gare du Nord", nullptr, HT_FLAT, HL_BOXES, 0xe4dfd2, TC_GREY, TC_GREY, HF_CREAM, 0xffffff, 5, "OINBPUC"},
+    {"Gare de l'Est", nullptr, HT_BARREL, HL_LONG, 0xe9e4d8, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 5, "KNBUI"},
+    {"Chateau d'Eau", nullptr, HT_RIBS, HL_TUBES, 0xefede6, TC_PALE, TC_PALE, HF_BLACK, 0xffffff, 2, "XaP"},
+    {"Strasbourg - Saint-Denis", nullptr, HT_FLAT, HL_FIELDS, 0xe4dfd2, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 4, "MNCF"},
+    {"Etienne Marcel", nullptr, HT_FLAT, HL_SAUCERS, 0x5a7fae, TC_NIGHT, TC_NIGHT, HF_BLACK, 0xffffff, 1, "Pr"},
+    {"Cite", nullptr, HT_BEAMS, HL_RAILS, HF_IRON, TC_GREY, TC_GREY, HF_STONE, 0xfff6e6, 3, "HbPNT"},
+    {"Saint-Michel", nullptr, HT_BEAMS, HL_TUBES, HF_IRON, TC_BLACK, TC_GREY, HF_STONE, 0xffffff, 4, "HNPT"},
+    {"Odeon", nullptr, HT_FLAT, HL_TUBES, 0xe4dfd2, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 3, "INP"},
+    {"Saint-Germain-des-Pres", nullptr, HT_FLAT, HL_SAUCERS, 0xd8d2c4, TC_GREY, TC_GREY, HF_BLACK, 0xfff6e8, 3, "UrNP"},
+    {"Saint-Sulpice", nullptr, HT_BEAMS, HL_TUBES, 0x4a5054, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 2, "KIPT"},
+    {"Saint-Placide", nullptr, HT_BARREL, HL_LONG, 0xe9e4d8, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 2, "XF"},
+    {"Vavin", nullptr, HT_FLAT, HL_DISCS, 0xeeeae0, TC_GREEN, TC_GREEN, HF_BLACK, 0xfff6e8, 2, "CP"},
+    {"Mouton-Duvernet", nullptr, HT_BARREL, HL_SHORT, 0xe9e4d8, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 1, "Mr"},
+    {"Alesia", nullptr, HT_FLAT, HL_TUBES, 0xe4dfd2, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 3, "DgN"},
+    {"Porte d'Orleans", nullptr, HT_VAULT, HL_SHORT, 0xeeeae0, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 4, "INPB"},
+    {"Mairie de Montrouge", nullptr, HT_SLATS, HL_NONE, 0xefeee9, TC_RUST, TC_RUST, HF_STONE, 0xffffff, 3, "hNP"},
+    // line 11
+    {"Rambuteau", nullptr, HT_FLAT, HL_SAUCERS, 0xeeeae0, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 3, "pNP"},
+    {"Goncourt", nullptr, HT_BARREL, HL_LONG, 0xe9e4d8, TC_BROWN, TC_BROWN, HF_BLACK, 0xffffff, 2, "hP"},
+    {"Belleville", nullptr, HT_FLAT, HL_FIELDS, 0xe4dfd2, TC_BROWN, TC_BROWN, HF_BLACK, 0xffffff, 4, "MNBF"},
+    {"Pyrenees", nullptr, HT_RIBS, HL_TUBES, 0xefede6, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 2, "KrBT"},
+    {"Jourdain", nullptr, HT_BARREL, HL_LONG, 0xe9e4d8, TC_BROWN, TC_BROWN, HF_BLACK, 0xffffff, 2, "pUF"},
+    {"Place des Fetes", nullptr, HT_RIBS, HL_LONG, 0xefede6, TC_PALE, TC_PALE, HF_BLACK, 0xffffff, 2, "uPN"},
+    {"Telegraphe", nullptr, HT_FLAT, HL_SAUCERS, 0xe4dfd2, TC_BROWN, TC_BROWN, HF_BLACK, 0xffffff, 1, "ar"},
+    // line 14
+    {"Madeleine", nullptr, HT_FLAT, HL_LONG, 0xeeeae0, TC_GREY, TC_GREY, HF_BLACK, 0xffffff, 4, "SNP"},
+    {"Pyramides", nullptr, HT_FLAT, HL_TUBES, 0xe4dfd2, TC_GREY, TC_GREY, HF_SALMON, 0xfff6e8, 3, "gIN"},
+    {"Pont Cardinet", nullptr, HT_LINES, HL_NONE, 0x2c3034, TC_BLACK, TC_NIGHT, HF_CREAM, 0xffffff, 3, "gINU"},
+    {"Cour Saint-Emilion", nullptr, HT_RIBS, HL_TUBES, 0xd8d2c6, TC_BLACK, TC_GREY, HF_PINK, 0xffffff, 3, "ONB"},
+    {"Bibliotheque Francois Mitterrand", nullptr, HT_LINES, HL_NONE, 0xe9dfc6, TC_BLACK, TC_OCHRE, HF_PINK, 0xfff0d8, 5, "gINCP"},
+    {"Olympiades", nullptr, HT_SLATS, HL_NONE, 0xb5824f, TC_BLACK, TC_GREY, HF_STONE, 0xfff2dc, 3, "gpNP"},
+    {"Maison Blanche", nullptr, HT_SLATS, HL_NONE, 0x191a1c, TC_BLACK, TC_GREY, HF_CREAM, 0xffffff, 2, "gPM"},
 };
 // What stands on the pavement round the stairs.
 enum MouthStyle : uint8_t {
@@ -1404,6 +1442,33 @@ struct RoomPieces {
               turned(d.m, c, {{.15f, 0}, {.165f, .03f}, {.13f, .06f}, {.13f, H - 2.52f}}, 10);
               disc(d.m, c + vec3{0, .004f, 0}, .15f, 10, glow);
             }
+        break;
+      case HL_DISCS:
+        for (int j = 0; j < 3; j++)
+          for (int l = 0; l < 3; l++) {
+            const vec3 c{lerp(-U, U, (j + .5f) / 3), 2.50f, (l - 1) * V * .62f};
+            d.m.st = S(0xe9e7e0, M_PLAIN, .4f);
+            turned(d.m, c, {{.62f, 0}, {.65f, .025f}, {.60f, .05f}, {.10f, .09f}, {.02f, .10f}, {.02f, H - 2.50f}}, 18);
+            disc(d.m, c + vec3{0, .002f, 0}, .62f, 18, S(rgb(q.light), M_GLOW, .4f, .10f));
+          }
+        break;
+      case HL_FIELDS:
+        for (int j = 0; j < 4; j++)
+          for (int l = -1; l < 2; l++) {
+            const vec3 c{lerp(-U, U, (j + .5f) / 4), H - .07f, l * V * .62f};
+            d.block(c - vec3{.58f, 0, .58f}, c + vec3{.58f, .07f, .58f}, S(0xb9bdbf, M_METAL, .4f, 0, .5f), 8 | 4);
+            d.m.st = S(rgb(q.light), M_SIGN, .55f, .22f, 1);
+            d.m.quadUV({c.x - .55f, c.y - .004f, c.z - .55f}, {c.x + .55f, c.y - .004f, c.z - .55f}, {c.x + .55f, c.y - .004f, c.z + .55f}, {c.x - .55f, c.y - .004f, c.z + .55f}, RoomArt::lattice);
+            d.face({c.x - .58f, c.y, c.z - .58f}, {c.x + .58f, c.y, c.z - .58f}, {c.x + .58f, c.y, c.z + .58f}, {c.x - .58f, c.y, c.z + .58f}, {0, -1, 0}, S(0xb9bdbf, M_METAL, .4f, 0, .5f));
+          }
+        break;
+      case HL_RAILS:
+        for (int l = -1; l < 2; l++) {
+          const float v = l * V * .60f, y = 2.30f;
+          d.block({-U + .3f, y, v - .07f}, {U - .3f, y + .11f, v + .07f}, S(0x1d1f22, M_METAL, .45f, 0, .4f), 4);
+          for (int j = 0; j < 6; j++) d.deck(lerp(-U + .4f, U - .4f, j / 6.f) + .04f, lerp(-U + .4f, U - .4f, (j + 1) / 6.f) - .04f, v - .05f, v + .05f, y - .002f, glow, -1);
+          for (int j = 0; j < 4; j++) d.block({lerp(-U, U, (j + .5f) / 4) - .01f, y + .11f, v - .01f}, {lerp(-U, U, (j + .5f) / 4) + .01f, H - .05f, v + .01f}, S(0x1d1f22, M_METAL, .45f), 12);
+        }
         break;
       case HL_BOXES:
         for (int j = 0; j < 4; j++)
