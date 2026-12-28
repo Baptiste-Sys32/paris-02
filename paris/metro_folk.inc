@@ -45,7 +45,8 @@ struct Quay {
   const std::vector<QuayBox> &box;
   Quay(const MetroStation &s_) : s(s_), box(quayBoxes((int)(&s_ - gMetro.stn.data()))) {}
   static vec2 span(const MetroStation &s, float v) {  // between which of its v one walks on the platform where v is
-    const float E = s.edge() - (s.island ? RIM : -RIM), g = s.form >= 2 || v > 0 ? 1.f : -1.f, W = std::max(6.5f, E + 1);
+    const ModernHall *q = modernHall((int)(&s - gMetro.stn.data()));  // there one also walks between the columns and the wall, to the benches
+    const float E = s.edge() - (s.island ? RIM : -RIM), g = s.form >= 2 || v > 0 ? 1.f : -1.f, W = std::max(q ? (g > 0 ? q->right : q->left) - .45f : 6.5f, E + 1);
     return s.island ? vec2{-E, E} : g > 0 ? vec2{E, W} : vec2{-W, -E};
   }
   bool in(const QuayBox &b, vec2 q) const { return q.x > b.u0 - BODY && q.x < b.u1 + BODY && q.y > b.v0 - BODY && q.y < b.v1 + BODY; }
