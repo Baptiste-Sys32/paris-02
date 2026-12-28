@@ -239,7 +239,7 @@ struct CarShape {
     float belt;                 // the lining is plastic below this height at the pillars, cloth above
     vec3 rear;                  // the hip of who sits on the bench
     float shelf, shelfX0, shelfX1;  // parcel shelf: height, from, to
-    float wall = 0;             // x of a wall behind the seats: vans
+    float wall = 0;             // x of a wall behind the seats: vans. None if it is 0
     int spokes = 3;             // of the steering wheel: 2, 3 or 4
     vec4 screen{0, 0, 0, 0};    // {x, height of its middle, half its width, half its height}: a big display that stands before the dashboard
     float screenZ = 0;
@@ -1362,7 +1362,7 @@ struct CarKit {
     b.st = dim(C.dashF, .8f);
     b.bbox({C.dash[4].x, C.dash.back().y, -.66f}, {C.dash[0].x, C.dash[1].y - .01f, .66f});
     if (C.shelf > 0) b.bbox({C.shelfX1, C.shelf - .03f, -.52f}, {C.shelfX0, C.shelf, .52f});
-    if (C.wall < 0) b.bbox({C.wall - .03f, C.floor, -.8f}, {C.wall, s.cy + s.half.y - .15f, .8f});
+    if (C.wall != 0) b.bbox({C.wall - .03f, C.floor, -.8f}, {C.wall, s.cy + s.half.y - .15f, .8f});
   }
   // The inner walls of the wheel houses and the underside
   void houses(Mesh &m, int lod) {
@@ -1709,7 +1709,7 @@ struct CarKit {
     for (auto &q : in.skin) {
       vec3 m{0, 0, 0};
       for (int i = 0; i < 3; i++) m += q.p[i] / 3;
-      if (q.sheet & (HOOD | COWL | DECK | SHELF) || m.x > C.firewall + .12f || (q.sheet == TUB && m.y < C.floor - .06f) || (C.wall < 0 && m.x < C.wall - .1f) || (c.engine == CarShape::BEHIND && m.x < s.seat.x - .62f) || (deck() && q.sheet == TUB && m.x < (C.rear.y > 0 ? C.rear.x - .55f : s.seat.x - .55f))) continue;  // nobody sees the inside of a boot or behind the wall of a van
+      if (q.sheet & (HOOD | COWL | DECK | SHELF) || m.x > C.firewall + .12f || (q.sheet == TUB && m.y < C.floor - .06f) || (C.wall != 0 && m.x < C.wall - .1f) || (c.engine == CarShape::BEHIND && m.x < s.seat.x - .62f) || (deck() && q.sheet == TUB && m.x < (C.rear.y > 0 ? C.rear.x - .55f : s.seat.x - .55f))) continue;  // nobody sees the inside of a boot or behind the wall of a van
       t.push_back(q);
     }
     for (auto &k : c.cut)
@@ -1927,8 +1927,8 @@ struct CarKit {
       if (deck()) m.bbox({C.shelfX0 - .02f, C.floor, -room(C.shelfX0, .7f)}, {C.shelfX0, C.shelf, room(C.shelfX0, .7f)});  // the wall to the boot
       else m.bbox({C.shelfX0 + .04f, C.floor + .12f, -.60f}, {C.shelfX1, C.floor + .14f, .60f});
     }
-    if (C.wall < 0) {  // vans: a wall behind the seats, with a door in it
-      const float y1 = s.cy + s.half.y - .12f, w = room(C.wall, lerp(C.floor, y1, .4f)) + .02f;
+    if (C.wall != 0) {  // vans: a wall behind the seats, with a door in it
+      const float y1 = s.cy + s.half.y - .12f, w = std::min(room(C.wall, lerp(C.floor, y1, .4f)), room(C.wall, y1 - .05f)) + .02f;  // tall ones lean inwards
       m.st = C.pillar;
       m.bbox({C.wall - .03f, C.floor, -w}, {C.wall, y1, w});
       m.st = dkp;
