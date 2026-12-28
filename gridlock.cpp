@@ -2080,8 +2080,16 @@ struct Fall {
   const Cull &view;
   vec3 way;    // along the light, for every metre downwards
   float base;  // the lowest ground about
+  // The shadow of a thing lies behind it as seen from the sun. What stands wholly within the finer map before this one only darkens what looks itself up there:
+  // it can be left out here. room: half the width of that part of it, unit: its scale.
+  const mat4 *finer = nullptr;
+  float room = 0, unit = 0;
   Fall(const Cull &v, vec3 sun, float y) : view(v), way(sun * (-1 / std::max(sun.y, .02f))), base(y) {}
   bool out(vec3 c, vec3 h) const {
+    if (finer) {
+      const float *m = finer->m, r = room - len(h) * unit;
+      if (fabsf(m[0] * c.x + m[4] * c.y + m[8] * c.z + m[12]) < r && fabsf(m[1] * c.x + m[5] * c.y + m[9] * c.z + m[13]) < r) return true;
+    }
     const vec3 w = way * std::max(0.f, c.y + h.y - base);
     for (int i = 0; i < view.n; i++) {
       const vec4 &q = view.p[i];
@@ -3836,7 +3844,7 @@ struct Renderer {
     if (unseen.n) dy.push_back(&unseen);
     for (int k = 0; k < 2; k++) {
       if (k ? !moving : !still_) continue;
-      see(cu, k ? dy : statics, at ? *at : vec3{0, 0, 0}, at ? FAINT : 0, k ? 0 : fine, 1e9f, nullptr, k ? nullptr : fall);
+      see(cu, k ? dy : statics, at ? *at : vec3{0, 0, 0}, at ? FAINT : 0, k ? 0 : fine, 1e9f, nullptr, fall);
       for (int cut = 0; cut < 2; cut++) {
         Prog &p = cut ? depthCut : depth;
         p.use();
@@ -3988,9 +3996,15 @@ struct Renderer {
     if (any)
       for (int k = 0; k < 3; k++) inThin[k] = pick(view, v.eye, px, 0, 1e9f, nullptr, k + 1);
     if (mirror) inMirror = pick(Cull(RVP, true), rcam, px * rough, 0, 130 * far_);
-    const Fall fall(view, shSun, lowest(v.eye)), *const fall_ = mirror ? nullptr : &fall;  // a puddle shows things that the view itself does not
+    Fall fall[3] = {{view, shSun, lowest(v.eye)}, {view, shSun, lowest(v.eye)}, {view, shSun, lowest(v.eye)}};
+    for (int c = 1; c < 3; c++) {  // see shadowAt: up to .88 of its half width a map is all that counts. The third is drawn every other time, and the second may have taken a step since
+      fall[c].finer = &fr.sh[c - 1];
+      fall[c].unit = 1 / R[c - 1];
+      fall[c].room = .88f - (c == 2 ? (SNAP[1] + 1) * fall[c].unit : .02f);
+    }
+    auto falls = [&](int c) { return mirror || c > 2 ? nullptr : &fall[c]; };  // a puddle shows things that the view itself does not
     if (lit)
-      for (int c = 0; c < 3; c++) inSh[c] = pick(Cull(fr.sh[c], false), v.eye, c ? .004f : FAINT, TX(c), 1e9f, nullptr, -1, fall_);
+      for (int c = 0; c < 3; c++) inSh[c] = pick(Cull(fr.sh[c], false), v.eye, c ? .004f : FAINT, TX(c), 1e9f, nullptr, -1, falls(c));
     glBindBuffer(GL_ARRAY_BUFFER, ivb);
     if (!iv.empty()) glBufferData(GL_ARRAY_BUFFER, iv.size() * sizeof(InstV), iv.data(), GL_STREAM_DRAW);
     tex(TU_DEF, GL_TEXTURE_2D, defTex);
@@ -4029,7 +4043,7 @@ struct Renderer {
           if (!redo[c]) continue;
           glBindFramebuffer(GL_FRAMEBUFFER, smFb[c]);
           glClear(GL_DEPTH_BUFFER_BIT);
-          cast(M_, true, c ? nullptr : &inSh[0], TX(c), &cs[c].at, c ? nullptr : fall_);  // the far map is kept while he looks about, so it holds all there is
+          cast(M_, true, c ? nullptr : &inSh[0], TX(c), &cs[c].at, c ? nullptr : falls(0));  // the far map is kept while he looks about, so it holds all there is
           continue;
         }
         if (redo[c]) {
@@ -4042,7 +4056,7 @@ struct Renderer {
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, smFb[c]);
         glBlitFramebuffer(0, 0, SM, SM, 0, 0, SM, SM, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
         glBindFramebuffer(GL_FRAMEBUFFER, smFb[c]);
-        cast(M_, false, &inSh[c], 0, &cs[c].at, fall_);
+        cast(M_, false, &inSh[c], 0, &cs[c].at, falls(c));
       }
     if (raining && (len(ra - roofAt) > .1f || roofVer != statVer)) {
       roofAt = ra;
