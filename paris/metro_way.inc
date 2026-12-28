@@ -480,7 +480,8 @@ void WayKit::hall() {
   const bool rer = l.wide(), isle = s.form == 1, one = s.form >= 2, twin = shape.twin, upright = shape.up;  // one: a platform on the right only
   const float half = s.half, G = s.gap * .5f, E = s.edge(), UP = RAIL_UP, BED = RAIL_BED - RAIL_UP, THICK = .35f, END = .25f;  // THICK: of the floor; END: of the walls at the ends
   auto part = [&](float u) { return (u / half + 1) * .5f; };
-  auto along = [&](float a, float b, float tol = .02f, float most = 1e9f) { return span(part(a), part(b), tol, most); };
+  const float TOL = hallTol(stn);
+  auto along = [&](float a, float b, float tol = 0, float most = 1e9f) { return span(part(a), part(b), tol > 0 ? tol : TOL, most); };
   // the walls: where they stand at the floor, and the vault from one to the other
   const float R_ = shape.R, L_ = shape.L, C = shape.C, W0 = shape.W0, SP = shape.SP, CROWN = shape.CROWN, RISE = shape.RISE, W = shape.W;
   auto top = [&](float v) { return shape.top(v); };
@@ -910,7 +911,13 @@ void WayKit::hall() {
       for (auto &b : bore) {
         std::vector<vec3> p = arch(false, isle || one || b.c != 0 ? RAIL_BED : UP);
         for (auto &a : p) a.x = b.c + a.x * b.h / tube.side;
-        sweep(deep, p, {b.c, 1, 0}, false, kit.trim, true);
+        if (o >= 0 && RAIL_PART[o].kind == 2 && !two) {  // that tunnel reaches a little into the wall: the lining closes in by a finger's breadth towards it, or both would lie in one place
+          auto less = [&](vec3 a) { return vec3{b.c + (a.x - b.c) * (1 - .008f / b.h), a.y > RAIL_BED + .02f ? 1 + (a.y - 1) * (1 - .008f / b.h) : a.y, 0}; };
+          for (size_t j = 0; j + 1 < p.size(); j++) {
+            const vec3 A = p[j], B = p[j + 1], A_ = less(A), B_ = less(B), to = in.r * (b.c - (A.x + B.x) * .5f) + vec3{0, 1 - (A.y + B.y) * .5f, 0};
+            Dig::face(m, at(in, A.x, A.y), at(end, A_.x, A_.y), at(end, B_.x, B_.y), at(in, B.x, B.y), norm(to), kit.trim);
+          }
+        } else sweep(deep, p, {b.c, 1, 0}, false, kit.trim, true);
         if (twin && b.c != 0) continue;
         for (float w : sides) {  // what the tunnel sees of the end of a platform
           const float a = w * E, z = b.c - (isle ? w : -w) * b.h;
@@ -923,7 +930,9 @@ void WayKit::hall() {
           const float v = w > 0 ? d->v1 : d->v0, h = std::min(y1, UP + top(v));
           if (h > y0) sweep(deep, {{v, y0, 0}, {v, h, 0}}, {(d->v0 + d->v1) * .5f, 0, 0}, false, kit.trim);
         }
-        sheet(deep, {d->v0, y1, 0}, {d->v1, y1, 0}, false, kit.trim);
+        bool own = false;  // stairs that have their vault already before they come to the wall: a ceiling here would hang in their way
+        for (auto &q : lintel) own |= q.d == d || (q.d->way == d->way && q.d->u1 * g > 0);
+        if (!own) sheet(deep, {d->v0, y1, 0}, {d->v1, y1, 0}, false, kit.trim);
       }
       if (!fine) continue;
       // solid: whatever is left between the openings, and above each of them

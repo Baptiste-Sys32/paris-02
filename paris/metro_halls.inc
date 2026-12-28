@@ -1989,16 +1989,16 @@ struct RoomPieces {
     });
     const float o = W + T * .5f, top = 2.52f;
     static const unsigned DAY[] = {0xd22c1c, 0xf08a22, 0xf4c430, 0xe04a54, 0xc01c34, 0xf6e08a}, NIGHT[] = {0x2446b4, 0x3a8cd8, 0x7446bc, 0x4cb4c4, 0x8e70d8, 0xb8dcf0};
-    auto bead = [&](vec3 p, float r, unsigned c) { d.m.st = S(c, M_GLOW, .15f, .030f), d.m.ball(p, {r, r, r}, 7, 5); };
+    auto bead = [&](vec3 p, float r, unsigned c, bool shut = false) { d.m.st = S(c, M_GLOW, .15f, .030f), orb(d.m, p, {r, r, r}, r < .07f ? 5 : 6, r < .07f ? 2 : 3, shut); };  // nobody looks down on the crowns: theirs stay open at the top
     for (int j = 0; j < 3; j++)
       for (float s : {-1.f, 1.f}) {
         const vec3 p{A - j * A, 0, s * o};
         std::vector<vec2> q{{.13f, -.05f}, {.13f, .10f}};
         for (int i = 0; i < 9; i++) q.push_back({.038f, .14f + i * .262f}), q.push_back({.078f, .205f + i * .262f}), q.push_back({.078f, .275f + i * .262f});
         q.push_back({.035f, top});
-        d.m.st = silver, turned(d.m, p, q, 7);
+        d.m.st = silver, turned(d.m, p, q, 6);
         d.hard(p - vec3{.08f, .1f, .08f}, p + vec3{.08f, 2.4f, .08f}, SF_METAL, true);
-        bead(p + vec3{0, 1.10f, 0}, .115f, j > 1 || (j == 1 && s > 0) ? NIGHT[j] : DAY[j + (s > 0)]);
+        bead(p + vec3{0, 1.10f, 0}, .115f, j > 1 || (j == 1 && s > 0) ? NIGHT[j] : DAY[j + (s > 0)], true);
       }
     for (int q = 0; q < 2; q++) {
       const unsigned *C = q ? NIGHT : DAY;
@@ -2013,19 +2013,19 @@ struct RoomPieces {
       const int n = 8;
       std::vector<vec3> ring;
       for (int j = 0; j <= n * 2; j++) ring.push_back(at(TAU * j / (n * 2), 0));
-      d.m.st = silver, rod(d.m, ring, .036f, .036f, 5);
+      d.m.st = silver, rod(d.m, ring, .036f, .036f, 4);
       for (int j = 0; j < n; j++) {
         const float t = TAU * j / n;
         std::vector<vec3> r;
         for (float k : {0.f, .22f, .45f, .68f, .86f, .985f}) r.push_back(at(t, k));
-        d.m.st = silver, rod(d.m, r, .021f, .015f, 4);
+        d.m.st = silver, rod(d.m, r, .021f, .015f, 3);
         for (int i = 0; i < 4; i++) bead(at(t, .13f + i * .235f), .105f - i * .011f, C[(j * 2 + i) % 6]);
         bead(at(t + PI / n, 0) + vec3{0, .05f, 0}, .10f, C[(j + 3) % 6]);
       }
       for (float k : {.42f}) {  // a second ring half way up, with small ones on it
         std::vector<vec3> r;
         for (int j = 0; j <= n * 2; j++) r.push_back(at(TAU * j / (n * 2), k));
-        d.m.st = silver, rod(d.m, r, .016f, .016f, 4);
+        d.m.st = silver, rod(d.m, r, .016f, .016f, 3);
         for (int j = 0; j < n; j++) bead(at(TAU * (j + .5f) / n, k), .066f, C[(j + 1) % 6]);
       }
       d.m.st = silver, turned(d.m, c + vec3{0, high - .06f, 0}, {{.10f, 0}, {.12f, .05f}, {.03f, .10f}, {.02f, .34f}}, 8);

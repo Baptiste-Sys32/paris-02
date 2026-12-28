@@ -1692,12 +1692,17 @@ struct RoomBuild : RoomPieces {
     const Finish iron = S(0x2f4a3a, M_METAL, .45f);
     d.deck(-.3f, .02f, -.95f, .95f, .004f, look.floor);
     d.hard({-.3f, -.4f, -.95f}, {.05f, 0, .95f}, SF_CONCRETE);
-    const vec2 p = RoomGraph::world(q, 1, 0);
-    const float g = terrainY(p.x, p.y) - fl;
-    if (fabsf(g) > .02f) {  // a step or two down or up to the pavement
-      const int n = std::max(1, (int)ceilf(fabsf(g) / .17f));
-      if (g > 0) d.flight(.05f, .05f + n * .3f, -.95f, .95f, 0, g, n, look.step, HALL_NOSE);
-      else d.flight(.05f + n * .3f, .05f, -.95f, .95f, g, 0, n, look.step, HALL_NOSE);
+    if (const DoorSteps t(q); t.n) {  // a step or two down or up to the pavement
+      if (t.g > 0) {
+        d.flight(.05f, t.end, -.95f, .95f, 0, t.g, t.n, look.step, HALL_NOSE);
+        for (float s : {-1.f, 1.f}) {  // up through the land: what one sees of it on either side
+          auto y = [&](float u) {
+            const vec2 p = RoomGraph::world(q, u, s * .95f);
+            return std::max(0.f, terrainY(p.x, p.y) - fl) + .01f;
+          };
+          d.face({-.2f, -.1f, s * .95f}, {t.end, -.1f, s * .95f}, {t.end, y(t.end), s * .95f}, {-.2f, y(0), s * .95f}, {0, 0, -s}, S(0xb3aca0, M_STONE, .8f, 0, .3f));
+        }
+      } else d.flight(t.end, .05f, -.95f, .95f, t.g, 0, t.n, look.step, HALL_NOSE);
     }
     for (float s : {-1.f, 1.f}) {  // two leaves that stand open
       d.both({-1.0f, 0, s * .97f}, {-.12f, 2.2f, s * 1.02f}, iron, SF_METAL, true);

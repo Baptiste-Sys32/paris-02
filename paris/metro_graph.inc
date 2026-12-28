@@ -654,8 +654,8 @@ struct RoomGraph {
     return o;
   }
   static vec3 street(const RoomMouthRow &m) {  // where one stands before the stairs, or before the door
-    const vec2 p = m.kind ? world(m, 1.0f, 0) : world(m, 3.6f, 0);
-    return {p.x, m.y + CURB, p.y};
+    const vec2 p = m.kind ? world(m, std::max(1.f, DoorSteps(m).end + .35f), 0) : world(m, 3.6f, 0);
+    return {p.x, m.kind ? terrainY(p.x, p.y) : m.y + CURB, p.y};
   }
   void link(Net &g, int a, int b, float L, int way_, int hall_) {
     g.out[a].push_back({b, L, way_, hall_});

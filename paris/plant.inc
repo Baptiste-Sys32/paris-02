@@ -59,7 +59,9 @@ struct Plants {
       return hit;
     }
   };
-  Grid kerb, wall;
+  static constexpr float CAR = 1.35f;  // so far from the middle of a lane nothing stands: where cars turn at a junction they pass close to the kerb
+  Grid kerb, wall, lane;
+  mutable std::atomic<int> road{0};  // how many things that rule has moved or left out
   std::vector<std::vector<int>> block;  // built blocks per tile, as Paris::front
   std::vector<vec2> low;                // the road down by the river
 
@@ -109,6 +111,14 @@ struct Plants {
       if (wall.near(p, room * .8f, f) || built(p)) return false;
     } else if (z < 0)
       return false;
+    if (vec2 g; lane.near(p, CAR, g)) {  // a little further from it, or not at all
+      road++;
+      const float d = len(g - p);
+      if (d < .7f) return false;
+      p = g + (p - g) * ((CAR + .02f) / d);
+      if (P.zone(p.x, p.y) < 0 || lane.near(p, CAR, g) || wall.near(p, room * .8f, f) || built(p)) return false;
+      if (vec2 h; kerb.near(p, back * .8f, h)) return false;
+    }
     if (P.byMouth(p, 2.6f) || siteAt(p, true) >= 0) return false;
     y = P.land(p.x, p.y) + CURB;
     if (clear) *clear = wall.near(p, 9, f) ? len(f - p) : 9;
@@ -144,6 +154,8 @@ Plants::Plants() {
   tree.resize(n), item.resize(n), block.resize(n);
   for (auto &t : C.kerb)
     for (auto &e : t) kerb.add(e.a, e.b);
+  for (auto &l : gMap.lane)
+    for (size_t i = 0; i + 1 < l.p.size(); i++) lane.add({l.p[i].x, l.p[i].z}, {l.p[i + 1].x, l.p[i + 1].z});
   for (int k = 0; k < (int)P.front.size(); k++) {
     const auto &f = P.front[k];
     for (size_t i = 0; i < f.p.size(); i++) wall.add(f.p[i], f.p[(i + 1) % f.p.size()]);

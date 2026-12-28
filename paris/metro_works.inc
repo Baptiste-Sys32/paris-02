@@ -206,14 +206,14 @@ void HallDress::figure(Dig &d, vec3 foot, float to, int who) const {
   Ring q[11];
   int n = 0;
   for (auto &c : body[who]) q[n++] = {P(c.x, c.y, c.z), {c.a, 0, 0}, {0, 0, c.b}, f.col, M_PLAIN, f.rough};
-  d.m.loft(q, n, 8);
+  d.m.loft(q, n, 6);
   const vec3 top = q[n - 1].c;
   auto limb = [&](vec3 a, vec3 b, float r0, float r1) { d.m.cyl(a, b, r0, r1, 5, false); };
-  auto head = [&](vec3 c, float s) { d.m.ball(c, {.074f * s, .105f * s, .088f * s}, 7, 5); };
+  auto head = [&](vec3 c, float s) { orb(d.m, c, {.074f * s, .105f * s, .088f * s}, 6, 3); };
   switch (who) {
     case 0:
-      head(top + P(.005f, .095f, .015f) - foot, 1), d.m.ball(top + P(0, .12f, -.08f) - foot, {.05f, .045f, .05f}, 6, 4), d.m.ball(top + P(0, .13f, 0) - foot, {.082f, .085f, .088f}, 7, 4);
-      limb(P(-.19f, 1.38f, 0), P(-.24f, 1.20f, .02f), .05f, .04f), d.m.ball(P(.155f, 1.375f, 0), {.05f, .05f, .05f}, 6, 4);
+      head(top + P(.005f, .095f, .015f) - foot, 1), orb(d.m, top + P(0, .12f, -.08f) - foot, {.05f, .045f, .05f}, 5, 2), orb(d.m, top + P(0, .13f, 0) - foot, {.082f, .085f, .088f}, 6, 3);
+      limb(P(-.19f, 1.38f, 0), P(-.24f, 1.20f, .02f), .05f, .04f), orb(d.m, P(.155f, 1.375f, 0), {.05f, .05f, .05f}, 5, 2);
       d.m.st = S(rgb(COL[0]) * .80f, M_PLAIN, .6f);  // folds
       for (int i = 0; i < 5; i++) Kit::strut(d.m, P(-.15f + i * .07f, .90f - i * .015f, .165f), P(-.12f + i * .055f, .03f, .20f), .018f, .018f);
       return;
@@ -222,16 +222,16 @@ void HallDress::figure(Dig &d, vec3 foot, float to, int who) const {
       for (float e : {-1.f, 1.f}) {
         const float z = e > 0 ? .17f : -.05f;
         limb(P(e * .085f, .55f, z * .4f), P(e * .085f, .02f, z), .078f, .052f), d.m.box(P(e * .085f, .03f, z + .06f), {.05f, .03f, .12f}, 4);
-        limb(P(e * .225f, 1.38f, 0), P(e * .235f, 1.02f, 0), .05f, .042f), limb(P(e * .235f, 1.02f, 0), P(e * .215f, .74f, .04f), .042f, .036f), d.m.ball(P(e * .213f, .70f, .045f), {.04f, .05f, .045f}, 6, 4);
+        limb(P(e * .225f, 1.38f, 0), P(e * .235f, 1.02f, 0), .05f, .042f), limb(P(e * .235f, 1.02f, 0), P(e * .215f, .74f, .04f), .042f, .036f), orb(d.m, P(e * .213f, .70f, .045f), {.04f, .05f, .045f}, 5, 2);
         d.m.st = S(rgb(COL[1]) * .82f, M_PLAIN, .5f);
         d.m.quad(P(e * .075f, 1.72f, .03f), P(e * .155f, 1.50f, .01f), P(e * .12f, 1.34f, .085f), P(e * .055f, 1.50f, .085f)), d.m.quad(P(e * .055f, 1.50f, .085f), P(e * .12f, 1.34f, .085f), P(e * .155f, 1.50f, .01f), P(e * .075f, 1.72f, .03f));
         d.m.st = f;
       }
-      d.m.st = S(rgb(COL[1]) * .82f, M_PLAIN, .5f), d.m.ball(top + P(0, .14f, -.015f) - foot, {.098f, .085f, .10f}, 7, 4), d.m.box(P(0, .90f, 0), {.158f, .022f, .118f}, 4 | 8), d.m.box(P(0, .02f, .06f), {.24f, .03f, .34f}, 4);
+      d.m.st = S(rgb(COL[1]) * .82f, M_PLAIN, .5f), orb(d.m, top + P(0, .14f, -.015f) - foot, {.098f, .085f, .10f}, 6, 3), d.m.box(P(0, .90f, 0), {.158f, .022f, .118f}, 4 | 8), d.m.box(P(0, .02f, .06f), {.24f, .03f, .34f}, 4);
       return;
     case 2:
       head(top + P(0, .09f, .015f) - foot, .95f);
-      d.m.st = S(0x2a2b2f, M_PLAIN, .3f), d.m.ball(top + P(0, .11f, -.02f) - foot, {.105f, .105f, .10f}, 7, 4);
+      d.m.st = S(0x2a2b2f, M_PLAIN, .3f), orb(d.m, top + P(0, .11f, -.02f) - foot, {.105f, .105f, .10f}, 6, 3);
       for (float e : {-1.f, 1.f}) limb(top + P(e * .088f, .10f, .02f) - foot, P(e * .085f, 1.16f, .08f), .035f, .03f);
       d.m.box(top + P(0, .30f, 0) - foot, {.045f, .11f, .035f}), d.m.box(top + P(0, .43f, 0) - foot, {.10f, .022f, .07f});
       d.m.st = f;
@@ -239,7 +239,7 @@ void HallDress::figure(Dig &d, vec3 foot, float to, int who) const {
       d.m.box(P(0, .02f, .02f), {.16f, .03f, .20f}, 4);
       return;
     case 4:
-      d.m.ball(top + P(-.05f, .07f, .01f) - foot, {.078f, .10f, .088f}, 7, 5);
+      orb(d.m, top + P(-.05f, .07f, .01f) - foot, {.078f, .10f, .088f}, 6, 3);
       limb(P(-.02f, .84f, 0), P(-.03f, .44f, .06f), .095f, .062f), limb(P(-.03f, .44f, .06f), P(-.05f, .02f, 0), .062f, .042f);  // the leg he stands on, and the bent one
       limb(P(.12f, .84f, .02f), P(.15f, .46f, .14f), .095f, .062f), limb(P(.15f, .46f, .14f), P(.10f, .04f, .02f), .062f, .042f);
       limb(P(-.20f, 1.38f, 0), P(-.36f, 1.60f, .02f), .055f, .046f), limb(P(-.36f, 1.60f, .02f), P(-.14f, 1.68f, -.04f), .046f, .036f);
@@ -247,8 +247,8 @@ void HallDress::figure(Dig &d, vec3 foot, float to, int who) const {
       Kit::strut(d.m, P(.06f, 0, -.12f), P(.04f, .80f, -.10f), .16f, .12f);  // the rock behind him
       return;
     case 5:
-      head(top + P(.01f, .09f, .02f) - foot, 1), d.m.ball(top + P(0, .12f, -.02f) - foot, {.088f, .09f, .095f}, 7, 4);
-      limb(P(-.18f, 1.38f, .02f), P(-.27f, 1.18f, .12f), .06f, .05f), limb(P(-.27f, 1.18f, .12f), P(-.25f, 1.44f, .22f), .05f, .034f), d.m.ball(P(-.248f, 1.49f, .225f), {.034f, .055f, .03f}, 6, 4);
+      head(top + P(.01f, .09f, .02f) - foot, 1), orb(d.m, top + P(0, .12f, -.02f) - foot, {.088f, .09f, .095f}, 6, 3);
+      limb(P(-.18f, 1.38f, .02f), P(-.27f, 1.18f, .12f), .06f, .05f), limb(P(-.27f, 1.18f, .12f), P(-.25f, 1.44f, .22f), .05f, .034f), orb(d.m, P(-.248f, 1.49f, .225f), {.034f, .055f, .03f}, 5, 2);
       limb(P(.19f, 1.38f, 0), P(.22f, 1.06f, .06f), .07f, .06f), limb(P(.22f, 1.06f, .06f), P(.04f, 1.02f, .16f), .06f, .045f);
       d.m.st = S(rgb(COL[5]) * .80f, M_PLAIN, .6f);
       for (int i = 0; i < 6; i++) Kit::strut(d.m, P(.17f - i * .015f, 1.32f - i * .12f, .12f), P(-.13f + i * .05f, .06f, .19f), .02f, .02f);
@@ -272,20 +272,24 @@ void HallDress::work(Dig &d, char what, float g, float out, int nth) const {
       break;
     case 'S': case 'C': {
       const bool two = what == 'C';
+      const int back = g > 0 ? 32 : 16;  // what stands against the wall there
       const float X = two ? 1.70f : 1.12f, w0 = V(g, .5f), b = w0 - g * .05f, f = w0 - g * .74f, H = 2.86f;
       for (int i = 0; i < (two ? 2 : 1); i++) {
         const float c = two ? (i - .5f) * 1.70f : 0, Y = two ? .30f : .46f;
         d.m.st = print(.34f);
         pane(d.m, {c + g * .84f, .10f, b}, {c - g * .84f, .10f, b}, {c - g * .84f, 2.62f, b}, {c + g * .84f, 2.62f, b}, {0, 0, -g}, LookArt::arch);
-        d.block({c - .40f, .06f, f + g * .10f}, {c + .40f, Y, b}, S(0x242427, M_PLAIN, .35f), 4);
+        d.block({c - .40f, .06f, f + g * .10f}, {c + .40f, Y, b}, S(0x242427, M_PLAIN, .35f), 4 | back);
         d.face({c - .24f, Y - .20f, f + g * .06f}, {c + .24f, Y - .20f, f + g * .06f}, {c + .24f, Y - .05f, f + g * .12f}, {c - .24f, Y - .05f, f + g * .12f}, {0, .4f, -g}, S(0xe6dfd0, M_PLAIN, .5f, .04f));  // its label
         static const int row[] = {5, 3, 0, 2, 4, 1};
+        Unseen body(d.m);
         figure(d, {c, Y, f + g * .38f}, -g, two ? (i ? 1 : 6) : row[nth % 6]);
+        const float n = f - g * .30f, far = f - g * 5;  // eyes come no nearer than this; what only shows itself from further round than 50 degrees is left out too
+        body.drop(d.m, {{c - .8f, .5f, n}, {c + .8f, .5f, n}, {c - .8f, 2.9f, n}, {c + .8f, 2.9f, n}, {c - 6.4f, .5f, far}, {c + 6.4f, .5f, far}});
         d.m.st = S(0xffe6b8, M_GLOW, .4f, .22f), d.m.quad({c - .10f, 2.575f, f + g * .16f}, {c + .10f, 2.575f, f + g * .16f}, {c + .10f, 2.575f, f + g * .30f}, {c - .10f, 2.575f, f + g * .30f});
       }
-      for (float e : two ? std::vector<float>{-X, -.0f, X} : std::vector<float>{-X, X}) d.block({e - .06f, 0, f + (e == 0 ? g * .06f : 0)}, {e + .06f, 2.60f, w0}, night, 4);
-      d.block({-X - .06f, 2.58f, f}, {X + .06f, H, w0}, night);
-      d.block({-X, 0, f + g * .02f}, {X, .08f, w0}, night, 4);
+      for (float e : two ? std::vector<float>{-X, -.0f, X} : std::vector<float>{-X, X}) d.block({e - .06f, 0, f + (e == 0 ? g * .06f : 0)}, {e + .06f, 2.60f, w0}, night, 4 | 8 | back);
+      d.block({-X - .06f, 2.58f, f}, {X + .06f, H, w0}, night, back);
+      d.block({-X, 0, f + g * .02f}, {X, .08f, w0}, night, 4 | back);
       d.hard({-X - .06f, 0, f}, {X + .06f, H, w0}, SF_CONCRETE);
       break;
     }
@@ -340,17 +344,19 @@ void HallDress::ornaments() {
         for (auto &q : hallDoors(stn)) shut |= ((q.kind == (g > 0 ? HallDoor::RIGHT : HallDoor::LEFT)) || ((q.kind == HallDoor::DOWN || q.kind == HallDoor::UP) && (q.v0 + q.v1) * g > 0)) && std::max(q.u0, q.u1) > x - .8f && std::min(q.u0, q.u1) < x + .8f;
         if (shut) continue;
         Dig d = here(x);
-        d.m.st = foot, d.m.cyl({0, 0, v}, {0, .07f, v}, .24f, .24f, 8);
+        Unseen body(d.m);
+        d.m.st = foot, d.m.cyl({0, 0, v}, {0, .07f, v}, .24f, .205f, 8, false);
         d.m.st = f;
         d.m.cyl({0, .07f, v}, {0, .30f, v}, .21f, .145f, 10, false), d.m.cyl({0, .30f, v}, {0, 3.24f, v}, .135f, .12f, 10, false);
-        for (float y : {.46f, .60f}) d.m.cyl({0, y, v}, {0, y + .045f, v}, .165f, .15f, 8);
+        for (float y : {.46f, .60f}) d.m.cyl({0, y, v}, {0, y + .045f, v}, .168f, .134f, 8, false);
         d.m.cyl({0, 3.24f, v}, {0, 3.42f, v}, .13f, .25f, 10, false), d.m.box({0, 3.56f, v}, {.27f, .14f, .27f}, 8);
         for (int j = 0; j < 10; j++) {
           const float a = TAU * (j + .5f) / 10;
           const vec3 r{cosf(a), 0, sinf(a)}, t{-sinf(a) * .014f, 0, cosf(a) * .014f};
           const vec3 p0 = vec3{0, .68f, v} + r * .132f, p1 = vec3{0, 3.20f, v} + r * .119f;
-          Dig::face(d.m, p0 - t, p0 + t, p1 + t, p1 - t, r, dark);
+          if (r.z * g < .9f) Dig::face(d.m, p0 - t, p0 + t, p1 + t, p1 - t, r, dark);  // but for the one towards the wall
         }
+        body.drop(d.m, {{-30, .75f, v - 15}, {30, .75f, v - 15}, {-30, .75f, v + 15}, {30, .75f, v + 15}, {-30, 3.9f, v - 15}, {30, 3.9f, v - 15}, {-30, 3.9f, v + 15}, {30, 3.9f, v + 15}});
         d.hard({-.15f, 0, v - .15f}, {.15f, 3.6f, v + .15f}, SF_METAL);
       }
   }
@@ -392,8 +398,8 @@ void HallDress::ornaments() {
         Dig d = here(x);
         const float v = V(g, .95f) - g * .28f;
         d.m.st = S(0x55595c, M_METAL, .5f, 0, .5f);
-        d.m.cyl({0, .93f, v}, {0, .97f, v}, .20f, .20f, 10, false), d.m.box({0, .95f, v + g * .24f}, {.02f, .02f, .05f});
-        d.g.st = S(0xb9cdb2, M_PANE, .45f, 0, .5f), d.g.cyl({0, .28f, v}, {0, .945f, v}, .12f, .195f, 10, false);
+        d.m.cyl({0, .93f, v}, {0, .97f, v}, .20f, .20f, 8, false), d.m.box({0, .95f, v + g * .24f}, {.02f, .02f, .05f}, 4 | 16 | 32);
+        d.g.st = S(0xb9cdb2, M_PANE, .45f, 0, .5f), d.g.cyl({0, .28f, v}, {0, .945f, v}, .12f, .195f, 8, false);
         d.hard({-.2f, .28f, v - .2f}, {.2f, .97f, v + .2f}, SF_METAL, true);
       }
     }

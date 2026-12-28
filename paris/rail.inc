@@ -82,6 +82,7 @@ static float railRoom(const RailPartRow &q, float g, bool wide) {  // from the m
   return q.kind == 0 ? (wide ? 9.9f : !strcmp(RAIL_STN[q.flags].name, "Porte de Champerret") ? 10.9f : 7.5f) : q.kind == 6 ? g * .5f + 3.2f : g * .5f + (wide ? 2.6f : 2.f) + (q.kind == 9 ? .6f : 0);
 }
 
+static void roomPits(MetroMap &m);  // see paris/rooms_load.inc
 void MetroMap::paris() {
   for (auto &w : RAIL_STN) {
     MetroStation s{w.name, w.line, w.x, w.z, w.yaw, w.y, w.half, {MetroStation::NONE, MetroStation::NONE}, w.look};
@@ -162,4 +163,5 @@ void MetroMap::paris() {
         }
     }
   }
+  roomPits(*this);
 }

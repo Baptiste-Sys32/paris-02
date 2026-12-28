@@ -166,18 +166,18 @@ static void gateLine(Kit &kit, int stn, int w, bool fine) {
       Dig d = frame(lerp(a, b, (float)i / m), lerp(a, b, (i + 1.f) / m), L);
       const float X = L * .5f, z0 = -.005f, z1 = .045f, top = k.glass + .02f;
       d.m.st = n % 3 == 1 ? S(rgb(k.foot) * .55f, M_PLAIN, .4f) : foot;
-      d.m.bbox({-X, 0, z0}, {X, .32f, z1}, 1 | 2 | 4);
+      d.m.bbox({-X, 0, z0}, {X, .32f, z1}, 1 | 2 | 4 | 16);  // so thin that from the track one may as well see its front
       if (!fine) continue;
       d.m.st = rail;
-      d.m.bbox({-X, .93f, z0}, {X, .975f, z1}, 1 | 2 | 4);
+      d.m.bbox({-X, .93f, z0}, {X, .975f, z1}, 1 | 2 | 4 | 16);
       d.m.st = n & 1 ? dark : pale;
       if (n % 4 == 2 && L > 2 && k.pale != k.dark) {  // here a narrow door for the staff stands between two panes
         d.m.bbox({-.30f, .32f, z0 - .01f}, {.30f, top, z1 + .01f}, 4 | 32);
         d.sign({0, (.32f + top) * .5f, z1 + .012f}, .60f, top - .32f, {0, 0, 1}, GateArt::hatch, .01f);
       } else if (L > 1.2f)
-        d.m.bbox({-.028f, .32f, z0}, {.028f, top, z1}, 4);
-      if (i) d.m.bbox({-X - .028f, .32f, z0}, {-X + .028f, top, z1}, 4);
-      if (k.beam <= 0) d.m.st = S(0xd4e6e0, M_PLAIN, .1f, .04f), d.m.quad({-X, k.glass - .010f, .024f}, {X, k.glass - .010f, .024f}, {X, k.glass, .024f}, {-X, k.glass, .024f}), d.m.quad({-X, k.glass, .024f}, {X, k.glass, .024f}, {X, k.glass, .016f}, {-X, k.glass, .016f});  // its bare upper edge catches the light
+        d.m.bbox({-.028f, .32f, z0}, {.028f, top, z1}, 4 | 8 | 16);
+      if (i) d.m.bbox({-X - .028f, .32f, z0}, {-X + .028f, top, z1}, 4 | 8 | 16);
+      if (k.beam <= 0) d.m.st = S(0xd4e6e0, M_PLAIN, .1f, .04f), d.m.quad({-X, k.glass - .010f, .024f}, {X, k.glass - .010f, .024f}, {X, k.glass, .024f}, {-X, k.glass, .024f});  // its bare upper edge catches the light
       d.g.st = GATE_GLASS;
       d.g.quad({-X, .32f, .02f}, {X, .32f, .02f}, {X, k.glass, .02f}, {-X, k.glass, .02f});
     }

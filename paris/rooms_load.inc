@@ -68,6 +68,18 @@ static std::vector<std::vector<vec2>> railGround() {
       }
     if (runs) o.push_back(p);
   }
+  for (int i = 0; i < (int)(sizeof ROOM_HALL / sizeof *ROOM_HALL); i++) {  // and where steps lead down from the door of a hall on the street, the houses leave room for them and for whoever comes down
+    const RoomHallRow &h = ROOM_HALL[i];
+    if (!h.kind || !railOpen(RAIL_LINE[RAIL_STN[h.stn].line].name)) continue;
+    float more[4] = {0, 0, 0, 0};  // ahead, right, back, left
+    bool any = false;
+    for (auto &m : ROOM_MOUTH)
+      if (const int n = (int)ceilf(fabsf(m.y + CURB - m.floor) / .17f); m.kind && m.hall == i && n > 2) more[(int)lroundf((m.yaw - h.yaw) / (PI / 2) + 8) & 3] = .05f + n * .3f + 1.25f, any = true;
+    if (!any) continue;
+    const vec2 u{cosf(h.yaw), sinf(h.yaw)}, v{-u.y, u.x}, c{h.x, h.z};
+    const float a = h.hl + more[0], b = h.hw + more[1], d = -h.hl - more[2], e = -h.hw - more[3];
+    o.push_back({c + u * d + v * e, c + u * a + v * e, c + u * a + v * b, c + u * d + v * b});
+  }
   return o;
 }
 
@@ -80,6 +92,60 @@ struct RoomNode {
     return k == 2 ? RoomNode{PLATFORM, w / 4, w % 4 - 1} : RoomNode{(Kind)k, w, 0};
   }
 };
+// The steps before a door on the street: how far the pavement a metre outside lies above the floor of the hall, and where it is reached.
+struct DoorSteps {
+  float g = 0, end = 0;  // 0: no steps
+  int n = 0;
+  explicit DoorSteps(const RoomMouthRow &m) {
+    g = terrainY(m.x + cosf(m.yaw), m.z + sinf(m.yaw)) - m.floor;
+    if (fabsf(g) > .02f) n = std::max(1, (int)ceilf(fabsf(g) / .17f)), end = .05f + n * .3f;
+  }
+};
+// Halls on the street and the stairs that end there: where the land slopes and lies higher than their floors it is taken away, or one would walk through it knee-deep.
+static void roomPits(MetroMap &m) {
+  auto dig = [&](vec2 o, float yaw, float u0, float u1, float w) {
+    const vec2 u{cosf(yaw), sinf(yaw)}, v{-u.y, u.x};
+    MetroMap::Pit q{{o + u * u0 - v * w, o + u * u1 - v * w, o + u * u1 + v * w, o + u * u0 + v * w}};
+    q.room = true;
+    m.addPit(q);
+  };
+  auto runs = [](int stn) { return railOpen(RAIL_LINE[RAIL_STN[stn].line].name); };
+  for (auto &h : ROOM_HALL) {
+    if (!h.kind || !runs(h.stn)) continue;
+    const float c = cosf(h.yaw), s = sinf(h.yaw), hl = h.hl - .1f, hw = h.hw - .1f;
+    bool high = false;
+    for (int i = -6; i <= 6; i++)
+      for (int j = -6; j <= 6; j++) {
+        const float a = hl * i / 6, b = hw * j / 6;
+        high |= terrainY(h.x + c * a - s * b, h.z + s * a + c * b) > h.y + .02f;
+      }
+    if (high) dig({h.x, h.z}, h.yaw, -hl, hl, hw);
+  }
+  for (auto &q : ROOM_MOUTH)
+    if (q.kind && runs(ROOM_HALL[q.hall].stn))
+      if (const DoorSteps d(q); d.g > .02f) dig({q.x, q.z}, q.yaw, -.2f, d.end, .95f);
+  for (auto &w : ROOM_WAY) {
+    bool air = false, street = false;
+    for (int v : {w.a, w.b}) {
+      const RoomNode n = RoomNode::of(v);
+      air |= n.kind == RoomNode::PLATFORM && RAIL_STN[n.i].air == 6 && runs(n.i), street |= n.kind == RoomNode::HALL && ROOM_HALL[n.i].kind;
+    }
+    if (!air || !street) continue;
+    for (int j = w.p0; j + 1 < w.p1; j++) {
+      const RoomPoint &a = ROOM_PT[j], &b = ROOM_PT[j + 1];
+      const vec2 A{a.x, a.z}, e = vec2{b.x, b.z} - A;
+      const float L = len(e), hw = w.hw - .05f, yaw = atan2f(e.y, e.x);
+      if (L < .05f) continue;
+      const vec2 u = e * (1 / L), v{-u.y, u.x};
+      float lo = 1e9f, hi = -1e9f;
+      const int n = std::max(1, (int)ceilf(L / .25f));
+      for (int i = 0; i <= n; i++)
+        for (float x : {-hw, 0.f, hw})
+          if (const vec2 p = A + e * ((float)i / n) + v * x; terrainY(p.x, p.y) > lerp(a.y, b.y, (float)i / n) + .02f) lo = std::min(lo, L * i / n), hi = std::max(hi, L * i / n);
+      if (hi >= lo) dig(A, yaw, std::max(-.1f, lo - .3f), std::min(L + .1f, hi + .3f), hw);
+    }
+  }
+}
 struct MetroRooms {
   static constexpr float C = 64;
   static const int NX = 160, NZ = 138;

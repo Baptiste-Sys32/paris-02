@@ -654,6 +654,66 @@ template <class F> static void laid(MB &m, vec2 k, const F &fn) {
   if (k.x != 1 || k.y != 1)
     for (; n < m.out->v.size(); n++) m.out->v[n].uv = {m.out->v[n].uv.x * k.x, m.out->v[n].uv.y * k.y};
 }
+// A ball of few faces: rings of corners, each turned by half a step against the one before, which is rounder than MB::ball with as many. rings: 2 or 3.
+static void orb(MB &m, vec3 c, vec3 r, int seg, int rings, bool shut = true) {
+  auto put = [&](vec3 n, float k) { return m.vert(c + n * r * k, {n.x / r.x, n.y / r.y, n.z / r.z}, {0, 0}); };
+  auto ring = [&](int j) {
+    const float a = rings == 2 ? (j ? .4636f : -.4636f) : (j - 1) * .80f;
+    uint32_t v = 0;
+    for (int i = 0; i <= seg; i++) {
+      const float t = TAU * (i + (j & 1) * .5f) / seg;
+      const uint32_t x = put({cosf(a) * cosf(t), sinf(a), cosf(a) * sinf(t)}, 1.04f);  // the corners a little outside it, the faces a little inside
+      if (!i) v = x;
+    }
+    return v;
+  };
+  const uint32_t low = put({0, -1, 0}, 1);
+  uint32_t last = ring(0);
+  for (int i = 0; i < seg; i++) m.tri(low, last + i, last + i + 1);
+  for (int j = 1; j < rings; j++) {
+    const uint32_t b = ring(j);
+    for (int i = 0; i < seg; i++)
+      if (j & 1) m.tri(last + i, b + i, last + i + 1), m.tri(last + i + 1, b + i, b + i + 1);
+      else m.tri(last + i, b + i, b + i + 1), m.tri(last + i, b + i + 1, last + i + 1);
+    last = b;
+  }
+  if (!shut) return;
+  const uint32_t top = put({0, 1, 0}, 1);
+  for (int i = 0; i < seg; i++) m.tri(top, last + i + 1, last + i);
+}
+
+// Takes the faces out again that nobody can see, of closed bodies built since the marks were set. from: the corners of the window, or of the room, everybody looks out of.
+struct Unseen {
+  Mesh &o;
+  const size_t v0, i0;
+  explicit Unseen(const MB &m) : o(*m.out), v0(o.v.size()), i0(o.i.size()) {}
+  void drop(const MB &m, const std::vector<vec3> &from) {
+    std::vector<vec3> eye;
+    for (vec3 p : from) eye.push_back(xform(m.X, p));
+    std::vector<uint32_t> kept;
+    std::vector<int> to(o.v.size() - v0, -1);
+    std::vector<Vtx> v;
+    for (size_t j = i0; j + 2 < o.i.size(); j += 3) {
+      const Vtx &a = o.v[o.i[j]], &b = o.v[o.i[j + 1]], &c = o.v[o.i[j + 2]];
+      vec3 n = cross(b.p - a.p, c.p - a.p);
+      if (len(n) < 1e-7f) continue;  // the poles of a ball
+      if (dot(n, a.n + b.n + c.n) < 0) n = -n;
+      bool seen = false;
+      for (vec3 p : eye) seen |= dot(n, p - a.p) > 0;
+      for (int k = 0; seen && k < 3; k++) {
+        int &t = to[o.i[j + k] - v0];
+        if (t < 0) t = (int)v.size(), v.push_back(o.v[o.i[j + k]]);
+        kept.push_back((uint32_t)(v0 + t));
+      }
+    }
+    o.v.resize(v0), o.i.resize(i0);
+    o.v.insert(o.v.end(), v.begin(), v.end()), o.i.insert(o.i.end(), kept.begin(), kept.end());
+  }
+};
+
+// How far the pieces of a hall may lie beside its bend. In the long one of Nation a little more: at 20 mm it would be cut into 32 pieces, at 27 into 16.
+static float hallTol(int stn) { return !strcmp(gMetro.line[gMetro.stn[stn].line].name, "1") ? .027f : .02f; }
+
 struct HallDress {
   typedef std::vector<WayCut> Cuts;
   WayKit &w;
@@ -664,12 +724,13 @@ struct HallDress {
   const HallSet &set;
   const vec4 name;  // the picture of its plate
   const float half, E;
+  const bool spare = !strcmp(k.line, "1") || !strcmp(k.line, "6");  // seats in fewer pieces; the lines that opened before keep theirs
   static constexpr float UP = RAIL_UP;
   const Finish steel = S(0x9a9da0, M_METAL, .35f, 0, .7f), black = S(0x1a1a1c, M_PLAIN, .5f), white = S(0xf1f0ea, M_PLAIN, .2f);
   HallDress(WayKit &w_, const HallLook &k_, const HallShape &h_, int stn_) : w(w_), k(k_), h(h_), s(gMetro.stn[stn_]), stn(stn_), set(hallSet(stn_)), name(LookArt::plate.empty() ? vec4{} : LookArt::plate[&k_ - HALL_LOOK]), half(s.half), E(s.edge()) {}
 
   float part(float u) const { return (u / half + 1) * .5f; }
-  Cuts along(float a, float b) const { return w.span(part(a), part(b), .02f); }
+  Cuts along(float a, float b) const { return w.span(part(a), part(b), hallTol(stn)); }
   Dig here(float u) const {  // along, up from the platforms, across
     const WayCut c = w.cut(part(u));
     return Dig(w.k, c.p + vec3{0, UP, 0}, atan2f(-c.r.x, c.r.z));
@@ -713,7 +774,8 @@ struct HallDress {
   }
   // A sheet of paper on the wall that bends with it, and what frames it. off: how far before the wall it hangs.
   void poster(Dig &d, float x, float g, vec4 uv, float W, float H, float foot, char frame, float off = .03f) const {
-    const int N = h.flat ? 1 : 5;
+    const int N = h.flat ? 1 : spare ? 4 : 5;
+    if (s.bend != 0 && hallTol(stn) > .02f) off += .035f;  // the wall is flat between two cuts and would come through it
     float y[6], y_ = foot, L = 0;  // the heights of its bends, measured along the wall
     for (int i = 0; i <= N; i++) {
       for (; L < H * i / N - 1e-4f; L += h.flat ? H : .02f) y_ += h.flat ? H : .02f * .02f / len(vec2{.02f, V(g, y_ + .02f) - V(g, y_)});
@@ -734,7 +796,7 @@ struct HallDress {
       for (int i = N; i >= 0; i--) e.push_back({at(-X - r, y[i], off), vec3{-1, 0, 0} + (i == 0 ? low * -1.f : i == N ? up : vec3{}), in(y[i])});
       for (auto &q : e)
         if (fabsf(q.o.y) > .3f) q.p += (q.o - vec3{q.o.x, 0, 0}) * r;  // the corners lie outside the paper both ways
-      bead(d.m, e, r, f, frame == 'o' ? .6f : .8f, .03f);
+      bead(d.m, e, r, f, frame == 'o' ? .6f : .8f, std::max(.03f, off));
       if (frame == 'h') {  // scrolls at its corners, a crest in the middle of its upper edge
         auto lump = [&](vec3 p, vec3 a, vec3 b, vec3 n, int m) {
           d.m.st = S(0xa87a30, M_PLAIN, .22f);
@@ -756,6 +818,35 @@ struct HallDress {
     const float st = .629f, ct = .777f;
     const vec3 a{0, ct, to * st}, e{0, -st, to * ct};
     m.st = S(shellOf(nth), M_PLAIN, .22f);
+    if (spare) {  // its middle is level; from behind and below only as much as can be seen past the wall
+      auto at = [&](float t, float r, float y, bool in, float up) {
+        const vec3 q = vec3{1, 0, 0} * cosf(t) + e * sinf(t);
+        return m.vert(c + q * r + a * y, in ? norm(a * up - q * .8f) : norm(q - a * .7f), {0, 0});
+      };
+      static constexpr int N = 10;
+      const float s = TAU / N, t0 = PI * .5f - s;
+      uint32_t r0 = 0, l0 = 0, flat_ = 0;
+      for (int i = 0; i <= N; i++) {
+        const uint32_t r1 = at(i * s, .30f, 0, true, .55f), l1 = at(i * s, .21f, -.135f, true, 1.2f);
+        if (i) m.tri(l0, r0, r1), m.tri(l0, r1, l1);
+        r0 = r1, l0 = l1;
+      }
+      for (int i = 0; i < N; i++) {
+        const uint32_t v = m.vert(c + (vec3{1, 0, 0} * cosf(i * s) + e * sinf(i * s)) * .21f - a * .135f, a, {0, 0});
+        if (!i) flat_ = v;
+        if (i > 1) m.tri(flat_, v - 1, v);
+      }
+      for (int i = -1; i <= 2; i++) {
+        const float t = t0 + i * 2 * s;
+        const uint32_t r1 = at(t, .30f, 0, false, 0), l1 = at(t, .13f, -.21f, false, 0);
+        if (i >= 0) {
+          const uint32_t m_ = at(t - s, .30f, 0, false, 0);
+          m.tri(l0, r0, m_), m.tri(l0, m_, l1), m.tri(l1, m_, r1);
+        }
+        r0 = r1, l0 = l1;
+      }
+      return;
+    }
     static const vec3 ring[] = {{.30f, 0, 1}, {.21f, -.135f, 1}, {.30f, 0, 0}, {.13f, -.21f, 0}};  // radius, along its axis, inside
     static constexpr int N = 11;
     uint32_t b[4];
@@ -774,10 +865,13 @@ struct HallDress {
   void shell(MB &m, float x, float y, float v, float to, int nth = 0) const {  // one smooth piece; y: how high its seat lies, v: the hollow of its back
     static const vec3 q[] = {{-.055f, .37f, .115f}, {-.04f, .29f, .20f}, {-.005f, .14f, .23f}, {.06f, .025f, .237f}, {.22f, 0, .24f}, {.42f, -.05f, .21f}};  // forward, up, half its width
     static const float T[] = {-1, -.78f, 0, .78f, 1}, CURL[] = {.06f, .012f, 0, .012f, .06f};
-    static constexpr int NJ = 6, NI = 5;
-    vec3 p[NJ][NI];
+    const int NJ = spare ? 5 : 6, NI = spare ? 4 : 5;  // without the lines down its middle and across its seat, where it is flat
+    vec3 p[6][5];
     for (int j = 0; j < NJ; j++)
-      for (int i = 0; i < NI; i++) p[j][i] = {x + q[j].z * T[i], y + q[j].y + (j > 3 ? CURL[i] : j == 3 ? CURL[i] * .7f : 0), v + to * (q[j].x + (j < 3 ? CURL[i] : j == 3 ? CURL[i] * .7f : 0))};
+      for (int i = 0; i < NI; i++) {
+        const int o = spare && i > 1 ? i + 1 : i, J = spare && j > 3 ? j + 1 : j;
+        p[j][i] = {x + q[J].z * T[o], y + q[J].y + (j > 3 ? CURL[o] : j == 3 ? CURL[o] * .7f : 0), v + to * (q[J].x + (j < 3 ? CURL[o] : j == 3 ? CURL[o] * .7f : 0))};
+      }
     m.st = S(shellOf(nth), M_PLAIN, .25f);
     const uint32_t b = (uint32_t)m.out->v.size();
     for (int j = 0; j < NJ; j++)
@@ -786,8 +880,8 @@ struct HallDress {
         if (n.y + n.z * to < 0) n = -n;
         m.vert(p[j][i], n, {0, 0});
       }
-    for (uint32_t j = 0; j + 1 < NJ; j++)
-      for (uint32_t i = 0; i + 1 < NI; i++) m.tri(b + j * NI + i, b + j * NI + i + 1, b + j * NI + i + NI + 1), m.tri(b + j * NI + i, b + j * NI + i + NI + 1, b + j * NI + i + NI);
+    for (uint32_t j = 0; j + 1 < (uint32_t)NJ; j++)
+      for (uint32_t i = 0; i + 1 < (uint32_t)NI; i++) m.tri(b + j * NI + i, b + j * NI + i + 1, b + j * NI + i + NI + 1), m.tri(b + j * NI + i, b + j * NI + i + NI + 1, b + j * NI + i + NI);
   }
   void slats(Dig &d, float x, float v, float to) const {  // a bench 1.9 m long; v: the foot of its back
     d.m.st = S(k.shell, M_WOOD, .45f);
@@ -1041,7 +1135,10 @@ struct HallDress {
             const vec3 a_{X + r * cosf(t0), y0, v + r * sinf(t0)}, b_{X + r * cosf(t1), y0, v + r * sinf(t1)}, up{0, .36f, 0};
             pane(d.m, a_, b_, b_ + up, a_ + up, {cosf((t0 + t1) * .5f), 0, sinf((t0 + t1) * .5f)}, uv);
           }
-          d.m.st = S(0xffd58a, M_GLOW, .4f, .20f), d.m.cyl({X, y0 + .012f, v}, {X, y0 + .01f, v}, .001f, .17f, 8, false);
+          d.m.st = S(0xffd58a, M_GLOW, .4f, .20f);
+          const uint32_t c = d.m.vert({X, y0 + .012f, v}, {0, 1, 0}, {0, 0});
+          for (int q = 0; q <= 8; q++) d.m.vert({X + .17f * cosf(TAU * q / 8), y0 + .01f, v + .17f * sinf(TAU * q / 8)}, {0, 1, 0}, {0, 0});
+          for (uint32_t q = 0; q < 8; q++) d.m.tri(c, c + 1 + q, c + 2 + q);
           rod(d, X, v, y0 + .36f, h.top(v), .008f, black);
         }
       }
@@ -1148,7 +1245,7 @@ struct HallDress {
           const float x = (i - NI * .5f) / (NI * .5f), y = (j - 1.6f) / (j > 1 ? NJ - 1.6f : 2.2f), f = smooth(1.f, 0.f, sqrtf(x * x + y * y));
           m.st = t.f, m.st.col = t.f.col * lerp(vec3{1, 1, 1}, c, i == 0 || i == NI || j == NJ ? 0 : f);
           const vec3 no = norm(e.r * (-g * cosf(a) / h.W) - vec3{0, sinf(a) / h.RISE, 0});
-          const uint32_t x_ = m.vert(at(e, a, .006f), no, {e.s * t.k.x, (g > 0 ? s_ : all - s_) * t.k.y});
+          const uint32_t x_ = m.vert(at(e, a, s.bend != 0 ? .034f : .006f), no, {e.s * t.k.x, (g > 0 ? s_ : all - s_) * t.k.y});
           if (!i) v = x_;
         }
         if (j)

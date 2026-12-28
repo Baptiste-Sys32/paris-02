@@ -7389,6 +7389,7 @@ struct MetroMap {
   std::vector<Vault> vault;
   struct Pit {
     vec2 p[4];
+    bool room = false;  // part of a hall on the street or of its steps: the land is taken away, but one is not below the street there
   };  // Paris: where a line lies in the open below the level of the street there is no land over it. Convex, counter-clockwise as x goes to z
   std::vector<Pit> pit;
   std::unordered_map<int, std::vector<int>> pitIn;  // per cell of the mask, those that reach into it (its bit is 16)
@@ -7419,12 +7420,12 @@ struct MetroMap {
       for (float x = lo.x; x < hi.x + MC; x += MC)
         if (const int c = cell(std::min(x, hi.x), std::min(z, hi.y)); c >= 0 && (pitIn[c].empty() || pitIn[c].back() != n)) pitIn[c].push_back(n);
   }
-  bool dugOut(float x, float z) const {  // over a line in a cutting?
+  bool dugOut(float x, float z, bool rooms = true) const {  // over a line in a cutting? rooms: or in a hall on the street that the land would reach into
     if (!(bits(x, z) & 16)) return false;
     if (const auto c = pitIn.find(cell(x, z)); c != pitIn.end())
       for (int i : c->second) {
         const Pit &q = pit[i];
-        bool in = true;
+        bool in = rooms || !q.room;
         for (int k = 0; k < 4 && in; k++) {
           const vec2 a = q.p[k], e = q.p[(k + 1) & 3] - a;
           in = e.x * (z - a.y) - e.y * (x - a.x) >= 0;
@@ -7433,8 +7434,8 @@ struct MetroMap {
       }
     return false;
   }
-  bool open(float x, float z) const {  // over a stair opening?
-    if (dugOut(x, z)) return true;
+  bool open(float x, float z, bool rooms = true) const {  // over a stair opening?
+    if (dugOut(x, z, rooms)) return true;
     if (!(bits(x, z) & 2)) return false;
     for (int i : holes(x, z))
       if (const StairMouth &m = mouth[i]; m.sn == 0 ? x > m.x0 && x < m.x1 && z > m.z0 && z < m.z1 : m.gap(x, z) <= 0) return true;
@@ -7445,7 +7446,7 @@ struct MetroMap {
     const int b = bits(p.x, p.z);
     if (!b) return false;
     const float y = terrainY(p.x, p.z);
-    return p.y < y - (b & 8 ? .5f : .9f) || (p.y < y + .05f && open(p.x, p.z));
+    return p.y < y - (b & 8 ? .5f : .9f) || (p.y < y + .05f && open(p.x, p.z, false));
   }
   // In the catacombs? Where the metro passes close by their own shape decides, everywhere else that there is nothing but them.
   bool catacomb(vec3 p) const {
