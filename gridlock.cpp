@@ -54849,6 +54849,8 @@ enum Sfx {
   SX_STOP,
   SX_JET,
   SX_CALL,
+  SX_GATE_OPEN,
+  SX_GATE_SHUT,
   SX_N
 };
 
@@ -56528,6 +56530,29 @@ struct Noises : Foley {
           add(w, .55f);
         }
         break;
+      case SX_GATE_OPEN:
+      case SX_GATE_SHUT: {  // the doors along a platform, glass on a belt: a small latch, a light motor, rubber that meets rubber. As long as MetroLine::OPENS and SHUTS
+        const bool shut = kind == SX_GATE_SHUT;
+        const float T = shut ? 1.64f : 1.24f;
+        Wave w = len(T + .40f);
+        Svf a, b;
+        a.set(shut ? 520 : 610, 1.1f);
+        b.set(3000, .8f);
+        float ph = 0;
+        mode(w, .01f, shut ? 860 : 1020, 70, .20f);
+        burst(w, .01f, 2500, .9f, 240, .16f);
+        for (size_t i = 0; i < w.size(); i++) {
+          const float t = i / SR, u = sat((t - .06f) / (T - .06f)), e = smooth(0, .16f, u) * smooth(1, .66f, u), f = (shut ? 172 : 204) * (1 + .32f * sinf(PI * u));
+          ph += f / SR;
+          ph -= floorf(ph);
+          const float x = nz();
+          w[i] += (osc(ph) * .10f + osc(ph * 2) * .045f + osc(ph * 5) * .014f + a.bp(x) * .15f + b.bp(x) * .03f) * e;
+        }
+        mode(w, T, shut ? 78 : 92, 30, shut ? .42f : .26f);
+        burst(w, T, 360, .6f, 75, shut ? .26f : .14f, .002f);
+        room(w, .16f);
+        add(w, .42f);
+      } break;
       case SX_TONE: {  // the doors are about to close
         Wave w = len(2.2f);
         float p = 0, q = 0;
@@ -79204,6 +79229,16 @@ static void metroDoors(float dt) {
   if (past(MetroLine::TONE)) noiseAt(oldCar(kind) || kind == CK_MF77 ? SX_TONE_OLD : kind == CK_MF19 ? SX_TONE_NEW : kind == CK_MI09 ? SX_TONE_RER : SX_TONE, p, .6f);
   if (past(MetroLine::SHUT)) noiseAt(SX_SLIDE, p, loud, pitch * .93f);
   if (oldCar(kind) && past(MetroLine::SHUT + MetroLine::SHUTS - .1f)) noiseAt(SX_DOOR, p, .5f, .8f);  // they slam
+  if (NEW_YORK || !(past(MetroLine::OPEN + .05f) || past(MetroLine::SHUT + .05f))) return;
+  const MetroLine &m = gMetro.line[b->line];  // the doors of the platform itself, on lines 1, 4 and 14: softer, and hardly heard inside the train
+  if (const TrainPos t = m.at(b->train, gTrains.clock); t.stop >= 0)
+    if (const MetroStop &s = m.stop[t.stop]; const GateRow *r = gateRow(s.station, s.v < 0 ? -1 : 1)) {
+      vec3 at = p;
+      float near = 1e9f;
+      for (auto &g : r->door)
+        if (const float e = len(g.p - hero.p); e < near) near = e, at = g.p + vec3{0, 1.2f, 0};
+      noiseAt(past(MetroLine::OPEN + .05f) ? SX_GATE_OPEN : SX_GATE_SHUT, at, gTrains.ride >= 0 ? .09f : .22f);
+    }
 }
 
 // ---- the passengers ----

@@ -570,12 +570,26 @@ void WayKit::skyHall(const HallLook &look, const HallShape &h, int stn) {
           const float a = lo[j].x, b_ = lo[j + 1].x, l = std::max(1.f, roundf((a - b_) / .55f));
           d.m.quadUV({0, lo[j].y, w * a}, {0, lo[j + 1].y, w * b_}, {0, Y(b_) - .05f, w * b_}, {0, Y(a) - .05f, w * a}, {0, 0, l, 1});
         }
+        if (strchr(look.has, 'u') && i % 2) {  // a floodlight at the foot of the truss that shines up along it. Lamps of stations in the open burn after dark only
+          const float v = w * (R - .42f), y = 3.02f, x_ = i % 4 == 1 ? .55f : -.55f;  // beside it, now on this side and now on that, so that its bars catch the light
+          d.block({x_ - .09f, y - .10f, v - .07f}, {x_ + .09f, y + .04f, v + .07f}, S(0x23262a, M_METAL, .5f, 0, .3f));
+          Kit::strut(d.m, {x_, y - .04f, v}, {0, y - .04f, v}, .03f, .03f);
+          k.lights.push_back({xform(d.m.X, vec3{x_, y + .10f, v}), vec3{.10f, .13f, 1} * 13.f, 6.4f, xdir(d.m.X, norm(vec3{-x_ * .5f, .50f, -w * .86f})), .50f});
+        }
       } else {  // a post in the fold of the roof, arms to both sides
         bool hole = false;
         for (auto &q_ : doors) hole |= (q_.kind == HallDoor::DOWN || q_.kind == HallDoor::UP) && w * KINK > q_.v0 - .3f && w * KINK < q_.v1 + .3f && std::max(q_.u0, q_.u1) > x - .3f && std::min(q_.u0, q_.u1) < x + .3f;
         d.m.st = iron;
         for (float v : {R, in}) Kit::strut(d.m, {0, Y(KINK) - .10f, w * KINK}, {0, Y(v) - .06f, w * v}, .08f, .11f);
         if (hole) continue;
+        if (strchr(look.has, 'k')) {  // a round shaft on a black foot, a moulded ring, and from there two bent arms to the roof
+          const float v = w * KINK;
+          for (float g : {-1.f, 1.f}) Kit::strut(d.m, {0, 2.34f, v}, {0, 2.86f, v + g * .34f}, .09f, .10f), Kit::strut(d.m, {0, 2.86f, v + g * .34f}, {0, Y(KINK + g * w * 1.25f) - .08f, v + g * 1.25f}, .08f, .10f);
+          d.m.cyl({0, .36f, v}, {0, 2.30f, v}, .085f, .075f, 8, false), d.m.cyl({0, 2.24f, v}, {0, 2.40f, v}, .09f, .15f, 8), d.m.cyl({0, .36f, v}, {0, .44f, v}, .12f, .10f, 8);
+          d.m.st = S(0x161719, M_PLAIN, .45f), d.m.cyl({0, 0, v}, {0, .36f, v}, .135f, .125f, 8);
+          d.hard({-.11f, 0, v - .11f}, {.11f, 2.6f, v + .11f}, SF_METAL);
+          continue;
+        }
         d.m.cyl({0, 0, w * KINK}, {0, .5f, w * KINK}, .11f, .10f, 8, false), d.m.cyl({0, .5f, w * KINK}, {0, Y(KINK) - .5f, w * KINK}, .075f, .065f, 8, false), d.m.cyl({0, Y(KINK) - .72f, w * KINK}, {0, Y(KINK) - .5f, w * KINK}, .07f, .16f, 8);
         d.hard({-.09f, 0, w * KINK - .09f}, {.09f, 2.6f, w * KINK + .09f}, SF_METAL);
       }
@@ -591,6 +605,16 @@ void WayKit::skyHall(const HallLook &look, const HallShape &h, int stn) {
     }
   }
   if (glass) bar(all, 0, 0, T(0) - .10f, T(0) + .10f, .06f, iron, true);
+  if (fine && strchr(look.has, 'k'))
+    for (float x = -half + 1.6f; x < half - 1.2f; x += 2.4f) {
+      Dig d = here(x);
+      for (float w : {-1.f, 1.f})
+        for (float o : {-.55f, .55f}) {
+          bool hole = false;
+          for (auto &q_ : doors) hole |= (q_.kind == HallDoor::DOWN || q_.kind == HallDoor::UP) && w * (KINK + o) > q_.v0 - .3f && w * (KINK + o) < q_.v1 + .3f && std::max(q_.u0, q_.u1) > x - .6f && std::min(q_.u0, q_.u1) < x + .6f;
+          if (!hole) d.deck(-.40f, .40f, w * (KINK + o) - .04f, w * (KINK + o) + .04f, .006f, S(0xdcd9d0, M_PLAIN, .6f));
+        }
+    }
   // ---- its two ends: walls across the platforms, over the tracks the open arch of a glazed gable ----
   for (float g : {-1.f, 1.f}) {
     const WayCut e = cut(part(g * half));

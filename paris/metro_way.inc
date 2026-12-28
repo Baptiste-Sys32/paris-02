@@ -801,6 +801,7 @@ void WayKit::hall() {
   };
   std::vector<Lintel> lintel;
   if (!s.air) {
+    auto foot0 = [&](float w) { return platform(w) ? UP : RAIL_BED; };
     const float a0 = upright ? 0 : kit.flat ? -atanf(SP / RISE) : -asinf(SP / RISE), aDoor = kit.flat ? atanf((HallDoor::H - SP) / RISE) : asinf(clampf((HallDoor::H - SP) / RISE, -1, 1));
     auto over = [&](float v) { return kit.flat ? atan2f(1, (v - C) / W) : acosf(clampf((v - C) / W, -1, 1)); };  // the angle of what is above a place on the floor
     const float paint = look && look->vault == 'P' ? look->paint : 0;
@@ -831,6 +832,12 @@ void WayKit::hall() {
       laid(m, laid_, [&] { sweep(c, p, {C, UP + SP, 0}, false, kit.wall, !kit.flat); });
     };
     std::vector<float> u{-half, half};
+    std::vector<vec3> arches;  // from u to u, and in which wall: openings of passages that are shut, see HallDress::arched
+    for (int e = 0; e < 2 && fine && look && paint > 0 && !twin; e++)
+      for (auto &p : hallSet(stn).side[e])
+        for (float x : {-1.f, 1.f})
+          if (const float mid = p.u + x * (ARCH_WIDE + ARCH_PIER) * .5f; p.what == 'a') arches.push_back({mid - ARCH_WIDE * .5f, mid + ARCH_WIDE * .5f, e ? -1.f : 1.f}), u.push_back(arches.back().x), u.push_back(arches.back().y);
+    const float aArch = paint > 0 ? asinf((paint - SP) / RISE) : 0;
     for (auto &d : doors) {
       if (d.kind == HallDoor::RIGHT || d.kind == HallDoor::LEFT) u.push_back(d.u0), u.push_back(d.u1);
       if (d.kind != HallDoor::UP) continue;
@@ -894,7 +901,10 @@ void WayKit::hall() {
         if (mid > d.u0 && mid < d.u1) (d.kind == HallDoor::RIGHT ? dr : d.kind == HallDoor::LEFT ? dl : dr) = &d;
       if (dr && dr->kind != HallDoor::RIGHT) dr = nullptr;
       const Cuts c = along(u[i], u[i + 1]), r = along(u[i], u[i + 1], .06f);
-      const float A = dr ? aDoor : a0, B = PI - (dl ? aDoor : a0);
+      bool ar = false, al = false;
+      for (auto &a : arches)
+        if (mid > a.x && mid < a.y) (a.z > 0 ? ar : al) = true;
+      const float A = dr ? aDoor : ar ? aArch : a0, B = PI - (dl ? aDoor : al ? aArch : a0);
       const vec4 *h = nullptr;
       for (auto &e : roof)
         if (mid > e.x && mid < e.y) h = &e;
@@ -902,8 +912,18 @@ void WayKit::hall() {
       else if (look && kit.flat) {  // its ceiling hangs below: see HallDress::extras
         vault(c, A, PI / 4, !dr, false), vault(c, PI * 3 / 4, B, false, !dl);
         if (!fine) sheet(c, {L_, UP + CROWN, 0}, {R_, UP + CROWN, 0}, false, S(rgb(look->beam) * .4f + rgb(look->arch) * .5f, M_PLAIN, .7f));
-      } else vault(c, A, B, !dr, !dl);
+      } else vault(c, A, B, !dr && !ar, !dl && !al);
       for (float w : {1.f, -1.f}) {
+        if (w > 0 ? ar : al) {
+          std::vector<vec2> edge;
+          for (float a : ang)
+            if (w > 0 ? a < aArch + 1e-4f : a > PI - aArch - 1e-4f) edge.push_back({C + W * cosf(a), SP + RISE * sinf(a)});
+          std::sort(edge.begin(), edge.end(), [](vec2 a, vec2 b) { return a.y < b.y; });
+          HallDress(*this, *look, shape, stn).arched(c, w, edge);
+          wall(r, {w * 7.70f, 0}, w, .75f, foot0(w) - .4f, UP + 3.2f, SF_BRICK);
+          w > 0 ? floor(r, {R_, 0}, {7.9f, 0}, UP, THICK, SF_CONCRETE) : floor(r, {-7.9f, 0}, {L_, 0}, UP, THICK, SF_CONCRETE);
+          continue;
+        }
         const HallDoor *d = w > 0 ? dr : dl;
         const float V = w > 0 ? R_ : L_, foot = platform(w) ? UP : RAIL_BED;
         if (!d) {
@@ -1066,7 +1086,7 @@ void WayKit::hall() {
     HallDress d(*this, *look, shape, stn);
     bool ways[2] = {false, false};  // can one get out at that end?
     for (auto &q : doors) ways[(q.u0 + q.u1) > 0] = true;
-    for (float g : sides) d.wallThings(g), d.lamps(g), d.boards(g, whither(stn, g > 0 ? 0 : 1), ways), d.alarms(g);
+    for (float g : sides) d.wallThings(g), d.lamps(g), d.boards(g, whither(stn, g > 0 ? 0 : 1), ways), d.change(g), d.alarms(g);
     if (isle || twin) d.islands();
     return d.extras();
   }

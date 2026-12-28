@@ -9,6 +9,28 @@ void LookArt::more(const std::function<void(vec4 &, int, int, const std::functio
     p.all(0x121214);
     for (int i = 0; i < 5; i++) p.fill(0x4a4338, i * 102.4f + 24, 3, 54, 20), p.fill(0xffe9c0, i * 102.4f + 30, 6, 42, 14), p.fill(0xfffaf0, i * 102.4f + 38, 9, 26, 8);
   });
+  add(memorial, 730, 290, [](Paint &p) {  // the arena for cycling that stood near Bir-Hakeim, people before it in grey, and what happened there in July 1942
+    p.all(0xe9dfc6);
+    Rng r(1942);
+    for (int y = 0; y < 120; y++) p.fill(Kit::hex(lerp(vec3{.90f, .87f, .78f}, vec3{.80f, .80f, .77f}, y / 119.f)), 0, 170 + y, 470, 1.2f);
+    p.fill(0xd8caa6, 0, 92, 452, 118), p.fill(0xb9ab8a, 0, 206, 452, 6), p.fill(0xc9ba96, 0, 160, 452, 3);  // its long front
+    for (int i = 0; i < 15; i++) p.fill(0x9c9179, 9 + i * 30.f, 168, 17, 30), p.fill(0x7f7666, 11 + i * 30.f, 170, 13, 26), p.fill(0xa79b80, 7 + i * 30.f, 98, 21, 52);
+    p.fill(0xcdbf9b, 170, 210, 112, 26), p.fill(0xb9ab8a, 166, 234, 120, 5);
+    for (int row = 3; row >= 0; row--)  // those behind first, paler
+      for (float x = r.r(-8, 12); x < 455; x += r.r(15, 24)) {
+        const float h = r.r(52, 70) * (r.chance(.25f) ? .68f : 1), y = 14 + row * 21.f, g = .17f + row * .10f + r.r(-.03f, .05f), w = h * .17f;
+        const unsigned coat = Kit::hex(vec3{g, g, g * .98f}), skin = Kit::hex(vec3{1, .98f, .94f} * (.62f + row * .05f));
+        p.poly(coat, {{x - w * 1.25f, y - 16}, {x + w * 1.25f, y - 16}, {x + w * .85f, y + h * .74f}, {x - w * .85f, y + h * .74f}}), p.disc(skin, x, y + h * .87f, h * .095f);
+        r.chance(.6f) ? p.fill(coat, x - h * .11f, y + h * .91f, h * .22f, h * .07f) : p.disc(coat, x, y + h * .93f, h * .09f);
+      }
+    std::vector<vec2> f{{730, 0}, {730, 290}};  // a field of dark blue with a bowed edge
+    for (int i = 0; i <= 14; i++) f.push_back({430 + 44 * sinf(PI * i / 14.f), 290 - 290 * i / 14.f});
+    p.poly(0x263954, f);
+    const char *const say[] = {"16 AND 17 JULY 1942", "In memory of the 13,000 Jewish", "men, women and children arrested", "in Paris and its suburbs.", "Over 8,000 of them, half of them", "children, were held in the arena that", "stood near here, and then sent", "to the camps.", "LET US NEVER FORGET"};
+    const float at[] = {258, 222, 201, 180, 149, 128, 107, 86, 44};
+    for (int i = 0; i < 9; i++) p.text(say[i], F_HELV, i == 0 ? 21 : i == 8 ? 17 : 14.5f, 606, at[i], i == 0 || i == 8 ? 0xf4ecd8 : 0xd9dde4, 226);
+    p.fill(0xb9a878, 496, 66, 220, 1.5f);
+  });
   add(holes, 40, 96, [](Paint &p) {  // a side of a drum
     p.all(0x141416), p.fill(0x3a3a3e, 0, 90, 40, 6);
     Rng r(3);
@@ -314,9 +336,145 @@ void HallDress::work(Dig &d, float u, char what, float g, float out, int nth) co
       }
       slab(u, 0, g, k.pw, k.low, k.low + k.ph, out, name, .05f, LookArt::rim(k));
       break;
+    case 'm': {
+      const float V0 = V(g, 1);
+      slab(u, 0, g, k.pw, k.low, k.low + k.ph, out, name, .05f, LookArt::rim(k)), slab(u, 0, g, 3.90f, .26f, 1.80f, .07f, LookArt::memorial, .07f, S(0x3a4552, M_PLAIN, .3f));
+      const Finish iron = S(k.beam, M_METAL, .5f, 0, .3f);
+      for (float x : {-2.10f, 2.10f}) d.block({x - .10f, 0, std::min(V0, V0 - g * .09f)}, {x + .10f, 3.05f, std::max(V0, V0 - g * .09f)}, iron);
+      d.block({-1.98f, .17f, std::min(V0, V0 - g * .11f)}, {1.98f, .23f, std::max(V0, V0 - g * .11f)}, S(k.wall, M_PLAIN, .15f));
+      break;
+    }
     case 'P': slab(u, 0, g, 5.0f, .92f, .92f + 5.0f * 150 / 640, out, LookArt::scenes, .07f, white); break;
     case 'K': chest(d, 0, g, .98f, 2.42f, k.vault == 'L' ? .26f : .50f, LookArt::screen[nth & 1], night, .20f); break;
     case 'Q': slab(u, 0, g, 4.05f, .85f, .85f + 4.05f * 176 / 400, out, LookArt::blue[nth & 1], .12f, night); break;
+  }
+}
+
+// One arch of a passage that is shut, where the wall is left out from the floor to where the paint begins. c: the cuts at its two sides; edge: the corners of the wall as it is
+// built, from the floor up to there. Between two of them it is flat.
+void HallDress::arched(const Cuts &c, float g, const std::vector<vec2> &edge) const {
+  static constexpr float RISE = ARCH_TOP - ARCH_SPRING, BARS = 7.74f, DARK = 8.75f, RIM = .14f;  // the bars stand so near that nobody looks out of the hall from there
+  MB &m = w.m;
+  const WayCut &A = c.front(), &B = c.back();
+  const Finish clay = hallSkin(k.tile, k.wall).f, cream = hallSkin('f', 0xf2e4c2).f, rim = S(0xc9622a, M_TILE, .14f, 0, TI_FLAT / 8.f), night = S(0x14110d, M_PLAIN, .9f);
+  const float top = edge.back().y;
+  auto on = [&](float y) {  // the wall at that height
+    for (size_t j = 0; j + 1 < edge.size(); j++)
+      if (y <= edge[j + 1].y || j + 2 == edge.size()) return lerp(edge[j].x, edge[j + 1].x, sat((y - edge[j].y) / (edge[j + 1].y - edge[j].y)));
+    return edge[0].x;
+  };
+  auto Q = [&](float x, float y, float v) { return lerp(w.at(A, v, UP + y), w.at(B, v, UP + y), x); };  // x: 0 to 1 from one side to the other
+  auto P = [&](float x, float y, float in = 0) { return Q(x, y, on(y) - g * in); };
+  auto face = [&](vec3 a, vec3 b, vec3 e, vec3 f, vec3 to, const Finish &fi) { Dig::face(m, a, b, e, f, to, fi); };
+  const vec3 in = A.r * -g, ahead = norm(flat(B.p - A.p));
+  // the line of the arch, with a corner wherever it crosses one of the wall
+  std::vector<float> t;
+  for (int i = 0; i <= 10; i++) t.push_back(PI * i / 10);
+  for (auto &e : edge)
+    if (e.y > ARCH_SPRING + .02f && e.y < ARCH_TOP - .02f) t.push_back(asinf((e.y - ARCH_SPRING) / RISE)), t.push_back(PI - t.back());
+  std::sort(t.begin(), t.end());
+  auto X = [&](float a, float more = 0) { return .5f - .5f * cosf(a) * (1 + 2 * more / ARCH_WIDE); };
+  auto Y = [&](float a, float more = 0) { return ARCH_SPRING + (RISE + more) * sinf(a); };
+  float arc = 0;
+  std::vector<float> len_{0};
+  for (size_t j = 0; j + 1 < edge.size(); j++) len_.push_back(arc += len(edge[j + 1] - edge[j]));
+  auto along_ = [&](float y) {
+    for (size_t j = 0; j + 1 < edge.size(); j++)
+      if (y <= edge[j + 1].y || j + 2 == edge.size()) return lerp(len_[j], len_[j + 1], sat((y - edge[j].y) / (edge[j + 1].y - edge[j].y)));
+    return 0.f;
+  };
+  auto tile = [&](float x, float y) { return m.vert(P(x, y), in, {lerp(A.s, B.s, x), g > 0 ? along_(y) : arc - along_(y)}); };
+  for (size_t i = 0; i + 1 < t.size(); i++) {
+    const float x0 = X(t[i]), x1 = X(t[i + 1]), y0 = Y(t[i]), y1 = Y(t[i + 1]);
+    for (size_t j = 0; j + 1 < edge.size(); j++) {  // the wall above it
+      const float a = std::max(y0, edge[j].y), b = std::max(y1, edge[j].y), hi = std::min(edge[j + 1].y, top);
+      if (std::min(a, b) > hi - .002f) continue;
+      m.st = clay;
+      const uint32_t v = tile(x0, std::min(a, hi));
+      tile(x1, std::min(b, hi)), tile(x1, hi), tile(x0, hi);
+      if (dot(cross(m.out->v[v + 1].p - m.out->v[v + 2].p, m.out->v[v + 3].p - m.out->v[v + 2].p), in) > 0) m.tri(v, v + 2, v + 1), m.tri(v, v + 3, v + 2);
+      else m.tri(v, v + 1, v + 2), m.tri(v, v + 2, v + 3);
+    }
+    const vec3 to = Q(.5f, ARCH_SPRING, on(1)) - Q(X((t[i] + t[i + 1]) * .5f), Y((t[i] + t[i + 1]) * .5f), on(1));
+    face(P(x0, y0), P(x1, y1), Q(x1, y1, g * DARK), Q(x0, y0, g * DARK), to, cream);  // the return
+    face(P(x0, y0, .012f), P(x1, y1, .012f), P(X(t[i + 1], RIM), Y(t[i + 1], RIM), .012f), P(X(t[i], RIM), Y(t[i], RIM), .012f), in, rim);
+  }
+  for (float e : {0.f, 1.f})
+    for (size_t j = 0; j + 1 < edge.size() && edge[j].y < ARCH_SPRING; j++) {
+      const float y0 = edge[j].y, y1 = std::min(edge[j + 1].y, ARCH_SPRING), o = e + (e > 0 ? RIM : -RIM) / ARCH_WIDE;
+      face(P(e, y0), P(e, y1), Q(e, y1, g * DARK), Q(e, y0, g * DARK), ahead * (e > 0 ? -1.f : 1.f), cream);
+      face(P(e, y0, .012f), P(e, y1, .012f), P(o, y1, .012f), P(o, y0, .012f), in, rim);
+    }
+  face(Q(0, -.004f, edge[0].x - g * .05f), Q(1, -.004f, edge[0].x - g * .05f), Q(1, -.004f, g * DARK), Q(0, -.004f, g * DARK), {0, 1, 0}, HallKit::of(k).floor);
+  face(Q(0, 0, g * DARK), Q(1, 0, g * DARK), Q(1, ARCH_TOP, g * DARK), Q(0, ARCH_TOP, g * DARK), in, night);
+  for (int i = 0; i < 3; i++) {  // stairs that go up in there
+    const float v = g * (BARS + .30f + i * .24f), y = .16f * i;
+    face(Q(0, y, v), Q(1, y, v), Q(1, y + .16f, v), Q(0, y + .16f, v), in, S(0x9a958a, M_STONE, .8f)), face(Q(0, y + .16f, v), Q(1, y + .16f, v), Q(1, y + .16f, v + g * .24f), Q(0, y + .16f, v + g * .24f), {0, 1, 0}, S(0x6f6b63, M_STONE, .8f));
+  }
+  const vec3 mid = Q(.5f, 0, g * BARS);
+  Dig d(w.k, mid, atan2f(-A.r.x, A.r.z));  // x along, z across
+  const float H_ = ARCH_WIDE * .5f;
+  const Finish iron = S(0x4d5a55, M_METAL, .5f, 0, .3f);
+  d.m.st = S(0x5c6b65, M_LATTICE, .5f, 0, .25f);
+  pane(d.m, {g * H_, .06f, 0}, {-g * H_, .06f, 0}, {-g * H_, ARCH_TOP, 0}, {g * H_, ARCH_TOP, 0}, {0, 0, -g}, {0, 0, 9, 7});
+  for (float y : {.06f, 1.02f, 1.84f}) d.face({-H_, y, -g * .02f}, {H_, y, -g * .02f}, {H_, y + .07f, -g * .02f}, {-H_, y + .07f, -g * .02f}, {0, 0, -g}, iron);
+  for (float x : {-.035f, .035f}) d.face({x - .03f, .06f, -g * .024f}, {x + .03f, .06f, -g * .024f}, {x + .03f, ARCH_TOP, -g * .024f}, {x - .03f, ARCH_TOP, -g * .024f}, {0, 0, -g}, iron);
+  d.sign({g * .55f, 1.45f, -g * .04f}, .30f, .30f, {0, 0, -g}, MetroSigns::nogo, .03f);
+  // what stops people beside the wall behind the bars, which hall() puts up: the two sides, what is above the arch, its shoulders
+  const float back = g * (6.95f - BARS), front = -g * .05f;
+  for (float e : {-1.f, 1.f}) d.hard({std::min(e * H_, e * (H_ + .25f)), -.3f, std::min(back, front)}, {std::max(e * H_, e * (H_ + .25f)), 3.2f, std::max(back, front)}, SF_BRICK), d.hard({std::min(e * H_, e * (H_ - .35f)), 1.85f, std::min(back, front)}, {std::max(e * H_, e * (H_ - .35f)), 3.2f, std::max(back, front)}, SF_BRICK);
+  d.hard({-H_, ARCH_TOP, std::min(back, front)}, {H_, 3.2f, std::max(back, front)}, SF_BRICK);
+}
+
+// Which other lines one gets to by the doors at one end of a hall from the platform on side g. far_: the end where u is above 0.
+static std::vector<int> changesAt(int stn, float g, bool far_) {
+  std::vector<int> o;
+  const int gi = metroRooms().group[stn];
+  if (gi < 0) return o;
+  const RoomGraph::Net &n = roomGraph().net[gi];
+  for (int a : n.goal) {
+    if (n.spot[a].stn != stn || (n.spot[a].side && n.spot[a].side * g < 0)) continue;
+    for (size_t b = 0; b < n.goal.size(); b++) {
+      const RoomGraph::Spot &t = n.spot[n.goal[b]];
+      if (t.stn < 0 || RAIL_STN[t.stn].line == RAIL_STN[stn].line || n.next[b][a] < 0) continue;
+      const int way = n.spot[n.out[a][n.next[b][a]].to].way, l = RAIL_STN[t.stn].line;
+      for (auto &d : hallDoors(stn))
+        if (d.way == way && (d.u0 + d.u1 > 0) == far_ && std::find(o.begin(), o.end(), l) == o.end()) o.push_back(l);
+    }
+  }
+  std::sort(o.begin(), o.end());
+  return o;
+}
+// White signs across the platform, beside those for the way out: the lines one changes to at the end he walks to, or with the arrow turned round behind him.
+void HallDress::change(float g) const {
+  if (!strchr(k.has, 'x') || s.form == 1 || h.twin) return;
+  for (float x0 : {-half * .52f, half * .52f}) {
+    Dig d = here(x0 - sgn(x0) * 5.5f);
+    const std::vector<int> to[2] = {changesAt(stn, g, false), changesAt(stn, g, true)};
+    if (to[0].empty() && to[1].empty()) return;
+    size_t rows = 1;
+    for (auto &q : to) rows = std::max(rows, q.size());
+    const float tall = rows > 1 ? .29f : .36f, wide = tall * 640 / 110, high = tall * rows, v = lampV(g) - g * (.65f + .16f + wide * .5f), H = std::min(2.47f, lampY() - .30f);
+    d.block({-.05f, H - high * .5f - .02f, v - wide * .5f - .03f}, {.05f, H + high * .5f + .02f, v + wide * .5f + .03f}, S(0xe2e4e6, M_METAL, .4f));
+    for (float f : {-1.f, 1.f}) {  // -1 is read on the way to where u grows
+      const bool on = !to[f < 0].empty();
+      const auto &l = on ? to[f < 0] : to[f > 0];
+      const vec3 r = cross({0, 1, 0}, vec3{f, 0, 0});
+      for (size_t i = 0; i < l.size(); i++) {
+        const vec4 u = MetroSigns::onward[l[i] * 3 + 2];
+        const vec3 c{f * .056f, H + high * .5f - tall * (i + .5f), v};
+        d.sign(c, wide, tall, {f, 0, 0}, u, .06f);
+        const float a = 92 / 640.f;
+        for (int j = 0; j < (int)gMetro.stn.size(); j++)  // where that line begins only one of its ends is worth a name
+          if (gMetro.stn[j].line == l[i] && metroRooms().group[j] == metroRooms().group[stn])
+            for (int e = 0; e < 2; e++)
+              if (gMetro.line[l[i]].ends(j, 1 - e) && !gMetro.line[l[i]].ends(j, e)) d.sign(c + r * (wide * a * .5f) + vec3{f * .002f, 0, 0}, wide * (1 - a), tall, {f, 0, 0}, MetroSigns::onto[l[i] * 2 + e], .06f);
+        if (on) continue;
+        const float y0 = lerp(u.y, u.w, 14 / 110.f), y1 = lerp(u.y, u.w, 106 / 110.f);  // the arrow, upside down over the other one
+        d.sign(c + r * (wide * (a - 1) * .5f) + vec3{f * .003f, tall * 5 / 110.f, 0}, wide * a, tall * 92 / 110.f, {f, 0, 0}, {u.x, y1, lerp(u.x, u.z, a), y0}, .06f);
+      }
+    }
+    for (float z : {-.42f, .42f}) rod(d, 0, v + z * wide, H + high * .5f, h.top(v + z * wide), .014f, black);
   }
 }
 

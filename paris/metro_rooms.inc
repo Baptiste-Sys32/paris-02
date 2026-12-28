@@ -395,7 +395,7 @@ struct RoomBuild : RoomPieces {
     d.block({-.03f, -H * .5f - .03f, -W * .5f - .04f}, {hung ? .03f : .012f, H * .5f + .03f, W * .5f + .04f}, S(0x2c2f33, M_METAL, .4f, 0, .4f));
     if (hung)
       for (float s : {-1.f, 1.f}) d.block({-.012f, H * .5f, s * W * .4f - .012f}, {.012f, H * .5f + .6f, s * W * .4f + .012f}, S(0x2c2f33, M_METAL, .4f, 0, .4f), 12);
-    if (hung || door) {  // its back tells those who come the other way where they are
+    if (hung || (door && !led())) {  // its back tells those who come the other way where they are; where led() is true another board hangs right before it
       const float h = std::min(H, W * .15f) * .5f, w = h * 2 * 400 / 60;
       const vec3 b = c - n * .034f, L = r * (W * .5f), U{0, H * .5f, 0};
       m.st = S(0xffffff, M_SIGN, .45f, .04f);
@@ -430,6 +430,58 @@ struct RoomBuild : RoomPieces {
       }
     }
     return H;
+  }
+  // Names where so many ways meet that every fork in a hall, and long passages in their middle, tell where to go on.
+  bool led() const {
+    static const char *const NAME[] = {"Charles de Gaulle - Etoile"};
+    for (auto *q : NAME)
+      if (!strcmp(ROOM_GROUP[group].name, q)) return true;
+    return false;
+  }
+  static Item bound(Item q) {  // where the trains of a line end only its other end is worth a name on a board
+    for (int e : {0, 1})
+      if (q.line >= 0 && q.dir == 2 && gMetro.line[q.line].ends(q.stn, e) && !gMetro.line[q.line].ends(q.stn, 1 - e)) q.dir = 1 - e;
+    return q;
+  }
+  // Where to turn for whom comes to a place in a hall, walking the way u: 0 right, 1 left, 2 straight on.
+  static int turn(vec2 at, vec2 u, vec3 to) {
+    const vec2 d{to.x - at.x, to.z - at.y};
+    const float a = dot(d, u), b = dot(d, RoomGraph::right(u));
+    return a > fabsf(b) * .9f ? 2 : b > 0 ? 0 : 1;
+  }
+  // The rows of a board at a door of a hall for whom comes in there. own: the line whose platform he comes from, -1 for none; street: he comes from there and wants no exit.
+  std::vector<Row> leads(int hall, int spot, vec2 at, vec2 u, int own, bool street) const {
+    const RoomGraph::Net &n = G.net[group];
+    Row to[3], out[3];
+    std::vector<Row> o;
+    for (size_t g = 0; spot >= 0 && g < n.goal.size(); g++) {
+      const int k_ = n.next[g][spot];
+      if (k_ < 0 || n.out[spot][k_].hall != hall) continue;
+      const RoomGraph::Spot &t = n.spot[n.goal[g]];
+      const int a = turn(at, u, n.spot[n.out[spot][k_].to].p);
+      Item q;
+      if (t.mouth >= 0) {
+        q.mouth = t.mouth, out[a].item.push_back(q);
+        continue;
+      }
+      q.line = RAIL_STN[t.stn].line, q.dir = t.side > 0 ? 0 : t.side < 0 ? 1 : 2, q.stn = t.stn;
+      if (q.line == own || (q.dir < 2 && gMetro.line[q.line].ends(q.stn, q.dir))) continue;  // nobody gets in where trains end
+      bool have = false;
+      for (auto &e : to[a].item)
+        if (e.line == q.line) have = true, e.dir = e.dir == q.dir ? q.dir : 2;
+      if (!have) to[a].item.push_back(q);
+    }
+    int most = -1;
+    for (int a : {2, 1, 0}) {
+      to[a].arrow = out[a].arrow = a;
+      if (!to[a].item.empty()) o.push_back(to[a]);
+      if (!out[a].item.empty() && (most < 0 || out[a].item.size() > out[most].item.size())) most = a;
+    }
+    if (!street && most >= 0 && o.size() < 2) {  // the exits, all of them that lie on one side
+      std::stable_sort(out[most].item.begin(), out[most].item.end(), [](const Item &a, const Item &b) { return ROOM_MOUTH[a.mouth].no < ROOM_MOUTH[b.mouth].no; });
+      o.push_back(out[most]);
+    }
+    return o;
   }
   int spotOn(int way, float s) const {  // the spot of the net on a way nearest to s
     const auto &v = G.net[group].spot;
@@ -1154,7 +1206,29 @@ struct RoomBuild : RoomPieces {
         for (auto &j : G.join[i]) told |= fabsf(j.s - s) < 4.5f;
         if (!told) hang(s + to * 1.5f, -to, {{2, {t}}});
       }
+      if (end[e].kind == RoomNode::HALL && led()) {  // he is about to step into a hall with several doors
+        vec2 u;
+        const vec3 p = G.onWay(i, s, &u);
+        const RoomNode from = end[1 - e];
+        if (const auto r = leads(end[e].i, at, {p.x, p.z}, u * -to, from.kind == RoomNode::PLATFORM ? RAIL_STN[from.i].line : -1, q.kind == 2); !r.empty()) hang(s + to * .45f, -to, r);
+      }
     }
+    if (led() && q.kind == 1 && d.back() > 60)  // a long passage: twice on the way that one is still right
+      for (float to : {1.f, -1.f}) {
+        std::vector<Item> l;
+        for (auto &t : beyond(spotOn(i, to > 0 ? 0 : d.back()), [&](const RoomGraph::Step &t) { return t.way == i; }))
+          if (t.line >= 0) l.push_back(bound(t));
+        for (float f : {.36f, .70f}) {
+          const float s = to > 0 ? d.back() * f : d.back() * (1 - f);
+          for (float o : {0.f, 3.f, -3.f, 6.f, -6.f, 9.f, -9.f}) {  // not over stairs
+            bool level = true;
+            for (float x : {-1.5f, 0.f, 1.5f}) level &= fabsf(G.onWay(i, clampf(s + o + x, 0, d.back())).y - G.onWay(i, clampf(s + o, 0, d.back())).y) < .02f;
+            if (!level) continue;
+            if (!l.empty()) hang(s + o, to, {{2, l}});
+            break;
+          }
+        }
+      }
   }
 
   // ---- a ticket hall ----
@@ -1354,8 +1428,26 @@ struct RoomBuild : RoomPieces {
           q.line = RAIL_STN[s].line, q.dir = 2, q.stn = s;
           if (!have) l.push_back(q);
         }
+      if (std::none_of(G.door[i].begin(), G.door[i].end(), [](const RoomGraph::Door &q) { return q.in; })) l.clear();  // behind these gates everything is still shut: no train is to be had there (Concorde, the hall of line 12)
       const vec2 c = RoomGraph::world(h, GATE_, 0), by = RoomGraph::right(u) * (look.row ? 1.25f : clampf(V - 1.9f, 0, 1.25f));  // side by side: one hides the name on the back of the other otherwise
-      board({c.x + u.x * .05f + by.x, h.y + H - .36f, c.y + u.y * .05f + by.y}, u, {{2, l}}, 3.4f, true, l.size() > 2 ? .34f : .24f);
+      std::vector<Row> rows{{2, l}};
+      if (led() && l.size() > 1) {  // each line by itself: behind the gates one turns left for this one and right for that one
+        const auto &net = G.net[group];
+        rows.clear();
+        for (auto &q : l) {
+          int a = 2;
+          for (size_t t = 0; t < net.goal.size(); t++)
+            for (int j = 0; j < (int)net.spot.size(); j++) {
+              const RoomGraph::Spot &z = net.spot[j];
+              if (net.spot[net.goal[t]].stn != q.stn || z.hall != i || z.door < 0 || G.door[i][z.door].in || net.next[t][j] < 0) continue;
+              const auto &e = net.out[j][net.next[t][j]];
+              if (e.hall == i && net.spot[e.to].door >= 0 && G.door[i][net.spot[e.to].door].in) a = turn(c, u * -1.f, net.spot[e.to].p);
+            }
+          rows.push_back({a, {bound(q)}});
+        }
+      }
+      const float tall = rows.size() > 1 ? std::min(.24f, .64f / (1.12f * rows.size())) : l.size() > 2 ? .34f : .24f;  // three or four rows still end below the ceiling and over the heads
+      board({c.x + u.x * .05f + by.x, h.y + H - std::max(.36f, .04f + rows.size() * tall * .56f), c.y + u.y * .05f + by.y}, u, rows, 3.4f, true, tall);
       std::vector<Item> x;
       for (int s = ROOM_GROUP[group].mouth0; s < ROOM_GROUP[group].mouth1; s++)
         if (G.mouth[s]) {
