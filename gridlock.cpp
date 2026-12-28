@@ -1329,7 +1329,7 @@ void main(){ vec3 p=aP,n=aN.xyz,sq=vec3(0.); float amt=0.; int m=int(aM.x*255.+.
 #ifdef COLOUR
   vE=w.xyz-uOrg;
 #else
-  vP=w.xyz;
+  vP=w.xyz-uOrg;
 #endif
   vUV=aUV; vId=m|int(aM.w*255.+.5)<<8|int(aM.z*255.+.5)<<16; if(m==17&&aTint.w>0.&&fract(sin(dot(floor(aTint.rgb*63.),vec3(1.,7.,31.)))*43.7)>.42) vId|=1<<24; if(aDef>.5) vId|=1<<25;      // bit 24: this colour of car paint carries flakes; 25: the body is bent
 #endif
@@ -1725,7 +1725,7 @@ R"GLSL(  if(lid){ float g=texture(uNoise,vP.xz*.9).b,l=ns(vP.xz*.031); alb=mix(v
     if(dot(N,V)<0.) N=-N; alpha=mix(a,min(.92,t*9.),smoothstep(.12,.5,w)); if(alpha<.06) discard; metal=.05; rough=.62; alb*=.85+.3*ns(vP.xz*.2+vP.y*.15);
     float hw=vP.y-mod(uTime*20.,760.)+60.,wv=exp(-hw*hw/900.); emi=mix(vec3(1.,.56,.20),vec3(.50,.72,1.),wv)*(em*uNight*(.55+.9*wv+.35*ns(vec2(vP.x+vP.z,vP.y)*.05)));      // the lamps are inside the frame, and now and then a cool wave climbs it
   } else if(id==12){                               // foliage: cards cut out by a picture of twigs, lit as one soft crown
-    vec2 dx=dFdx(uv),dy=dFdy(uv); float lay=leafLayer(par,length(dFdx(vP))/max(length(dx),1e-7)); vec4 t=textureGrad(uLeaf,vec3(leafUV(uv,par),lay),dx,dy); alpha=clamp((t.a-.5)/max(fwidth(t.a),.02)+.5,0.,1.); if(alpha<.02) discard;
+    vec2 dx=dFdx(uv),dy=dFdy(uv); float lay=leafLayer(par,length(dFdx(vE))/max(length(dx),1e-7)); vec4 t=textureGrad(uLeaf,vec3(leafUV(uv,par),lay),dx,dy); alpha=clamp((t.a-.5)/max(fwidth(t.a),.02)+.5,0.,1.); if(alpha<.02) discard;
     float sh=t.r*1.35+.10,hue=t.g-.5; alb=desat(alb,.86)*mix(vec3(1.),vec3(1.22,.96,.62),hue)*sh*(.60+.62*t.b); N=normalize(vN.xyz+vec3(0,.25,0)+V*.6*max(1.-length(vN.xyz),0.)); wrap=.45; rough=.72; spec=.03; alb*=mix(1.,.8,uWet);
     float back=max(dot(-N,uSun),0.)*.55+pow(max(dot(-V,uSun),0.),4.)*.8; if(uSunCol.g>.002) emi+=alb*vec3(1.05,1.,.55)*uSunCol*back*shadowAt(vP+uSun*.35,uSun)*.62;      // the sun shining through
   } else if(par>.7&&par<.9){                       // the cast iron of a Paris balcony: bars, a band of rings, scrolls that cross between them
@@ -1826,6 +1826,13 @@ void main(){ int id=vId&255; if(id==13){ vec2 g=vec2(vUV.x+vUV.y,vUV.x-vUV.y)/.0
   if(id==35){ float t=float((vId>>8)&255)/255.*.5; vec2 c=fract(vUV); if(min(min(abs(c.x-c.y),abs(c.x+c.y-1.))*.7071,min(min(c.x,1.-c.x),min(c.y,1.-c.y)))>t) discard; }
   if(id==12){ float par=float((vId>>8)&255)/255.; vec2 dx=dFdx(vUV),dy=dFdy(vUV); if(textureGrad(uLeaf,vec3(leafUV(vUV,par),leafLayer(par,length(dFdx(vP))/max(length(dx),1e-7))),dx,dy).a<.5) discard; }
   if(id==6&&texture(uAtlas,vec3(fract(vUV.x),vUV.y,floor(vUV.x))).a<.4) discard; }
+)GLSL";
+
+// The depth of foliage close by, drawn before anything is lit: leaves lie ten deep over each other, and only the foremost need light. Which samples a leaf
+// covers has to come out just as in FS_SCENE.
+static const char *FS_LEAVES = R"GLSL(
+in vec3 vP; in vec2 vUV; flat in int vId; layout(location=0) out vec4 oC;
+void main(){ if((vId&255)!=12) discard; float par=float((vId>>8)&255)/255.; vec2 uv=vUV,dx=dFdx(uv),dy=dFdy(uv); float a=textureGrad(uLeaf,vec3(leafUV(uv,par),leafLayer(par,length(dFdx(vP))/max(length(dx),1e-7))),dx,dy).a; a=clamp((a-.5)/max(fwidth(a),.02)+.5,0.,1.); if(a<.02) discard; oC=vec4(0.,0.,0.,a); }
 )GLSL";
 
 static const char *VS_FULL = R"GLSL(
@@ -2825,7 +2832,7 @@ struct Renderer {
   int SM = 0;
   static const int CASC = 4, GRID = 96, LMAX = 480 /* at most 511, see lamps() */, DMAX = 80;
   static constexpr float CELL = 7;  // shadow map size and cascades, light grid cells and their size in metres, lights and bent vehicles per frame
-  Prog scene[FM_N], hard[FM_N], soft[FM_N], low[FM_N], depth, depthCut, pre, sky, part, rainP, linz, ssr, ssrMix, air, copy, meter, ao, blur, down, up, post, ui;
+  Prog scene[FM_N], hard[FM_N], soft[FM_N], low[FM_N], depth, depthCut, pre, preLeaf, sky, part, rainP, linz, ssr, ssrMix, air, copy, meter, ao, blur, down, up, post, ui;
   GpuMesh dyn, unseen;  // unseen: moves too, but only its shadow is drawn
   std::vector<const GpuMesh *> statics, glassy;
   struct Fade {
@@ -2953,6 +2960,7 @@ struct Renderer {
     }
     depth = makeProg("depth", VS_SCENE, "void main(){}", "", false, false);
     pre = makeProg("depth first", VS_SCENE, "void main(){}", "#define PRE\n", false, false);
+    preLeaf = makeProg("leaves first", VS_SCENE, FS_LEAVES, std::string("#define PRE\n#define CUTDEPTH\n") + LEAF_GLSL, false, false);
     depthCut = makeProg("depth cut-out", VS_SCENE, FS_DEPTH, std::string("#define CUTDEPTH\n") + LEAF_GLSL, false, false);
     sky = makeProg("sky", VS_FULL, FS_SKY);
     part = makeProg("particles", VS_PART, FS_PART, "", true);
@@ -4100,6 +4108,14 @@ struct Renderer {
         solidSides(f, false);
         playFore(f, inMain);
       }
+      preLeaf.use();
+      preLeaf.m("uVP", NVP);
+      preLeaf.v3("uOrg", v.eye);
+      preLeaf.f("uGust", gTime);
+      glDisable(GL_CULL_FACE);
+      glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+      playFore(FM_CUT, inMain);
+      glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
       glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     }
     opaque(scene, NVP, v.eye, fw, fh, inMain);
