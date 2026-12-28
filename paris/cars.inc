@@ -935,10 +935,20 @@ struct CarKit {
     skin.swap(out);
   }
   // Where a corner of one piece lies on the edge of another, that one gets a corner there too: the edges of gaps move, and the pieces beside them must follow.
-  static void stitch(std::vector<Piece> &skin) {
+  void stitch(std::vector<Piece> &skin) const {
     std::vector<vec3> v;
+    auto pressed = [&](const Piece &q) {  // the same where a line is pressed into the metal: without it dark slits open along the line
+      for (auto &d : c.press)
+        if (const View w = view(d.from); dot(q.m[0], w.d) > .1f)
+          for (int i = 0; i < q.n; i++)
+            for (size_t k = 0; k + 1 < d.p.size(); k++) {
+              const vec2 e = d.p[k + 1] - d.p[k], a = flat(w, q.p[i]) - d.p[k];
+              if (len(a - e * clampf(dot(a, e) / dot(e, e), 0, 1)) < d.w) return true;
+            }
+      return false;
+    };
     for (auto &q : skin)
-      if (q.by[0])
+      if (q.by[0] || pressed(q))
         for (int i = 0; i < q.n; i++) v.push_back(q.p[i]);
     std::sort(v.begin(), v.end(), [](vec3 a, vec3 b) { return a.x < b.x; });
     for (auto &q : skin)
