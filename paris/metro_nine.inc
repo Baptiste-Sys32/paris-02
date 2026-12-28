@@ -523,6 +523,15 @@ void HallDress::canopy() const {
   }
 }
 
+// ---- c: a storey of concrete under another one: a level ceiling, deep beams across it, and lengthwise ribs over the tracks ----
+void HallDress::concrete() const {
+  const Cuts all = along(-half + .27f, half - .27f);
+  const float y1 = h.CROWN - .02f, L = 2 * half - .54f;
+  const Finish f = tiles(TI_PLASTER, k.arch, .85f), rib = S(k.beam, M_PLAIN, .8f), worn = hallSkin('p', k.arch, .45f).f;
+  w.sheet(all, {h.L, UP + y1, 0}, {h.R, UP + y1, 0}, false, worn);
+  for (int i = 0, n = (int)roundf(L / 3.0f); i <= n; i++) here(-half + .27f + L * i / n).block({-.17f, y1 - .50f, h.L}, {.17f, y1 + .01f, h.R}, i % 5 == 2 ? f : rib, 8 | 16 | 32);
+  for (float v : {-2.35f, -1.45f, -.62f, .62f, 1.45f, 2.35f}) w.bar(all, v, 0, UP + y1 - .27f, UP + y1, .08f, rib, true);
+}
 
 // What a hall has besides, by the letters of HallLook::has that only this file knows.
 void HallDress::extras9() {

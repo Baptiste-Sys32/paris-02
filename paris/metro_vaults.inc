@@ -368,10 +368,15 @@ struct HallMid {
   int bays, n;                          // so many equal stretches, and openings in each of them
   float at[2], hw, sill, top, round;    // where they lie, half their width, from where to where, how round their upper corners are: as much as hw makes an arch of it
   bool ads;                             // posters where the stretches meet
+  char kind = 0;                        // o: their lower corners are round too, b: and upright bars stand in them
+  int bills = 1;                        // so many posters side by side
+  bool named = false;                   // over every other opening the name
 };
 static const HallMid HALL_MID[] = {
     {"4", "Les Halles", 13, 1, {0, 0}, 2.60f, -.62f, 2.62f, .55f, false},
     {"11", "Telegraphe", 11, 2, {-.95f, .95f}, .62f, -.62f, 1.78f, .62f, true},
+    {"9", "Grands Boulevards", 7, 1, {0, 0}, .48f, -.62f, 1.44f, .48f, true, 0, 4},
+    {"9", "Strasbourg - Saint-Denis", 9, 1, {0, 0}, 1.05f, .12f, 1.32f, .60f, true, 'b', 2, true},
 };
 void HallDress::divide(bool fine) {
   static constexpr float T = .09f;  // half as thick as that: trains pass close by on either side
@@ -380,7 +385,8 @@ void HallDress::divide(bool fine) {
     if (!strcmp(r.line, k.line) && !strcmp(r.name, k.name)) q = &r;
   if (!q) return;
   const float roof = h.split ? 2 * h.SP : h.CROWN, foot = RAIL_BED - RAIL_UP, step = 2 * half / q->bays, a = -step * .5f, b = step * .5f;
-  const HallSkin t = h.split ? hallSkin(k.tile, k.wall, k.worn) : HallSkin{S(0xe6e4dc, M_PLAIN, .32f), {1, 1}};
+  const bool oval = q->kind != 0, gates = gateRow(stn, 1) != nullptr;
+  const HallSkin t = h.split || !gates ? hallSkin(k.tile, k.wall, k.worn) : HallSkin{S(0xe6e4dc, M_PLAIN, .32f), {1, 1}};
   std::vector<vec2> o;  // the upper outline of an opening, from its left side to the right one
   for (int e = 0, N = fine ? 4 : 1; e < 2; e++)
     for (int i = 0; i <= N; i++) {
@@ -398,6 +404,10 @@ void HallDress::divide(bool fine) {
           d.along(x, q->at[i] - q->hw, z, q->sill, q->top, g, t.f), x = q->at[i] + q->hw;
           for (size_t p = 0; p + 1 < o.size(); p++)
             if (o[p].y < q->top - .01f || o[p + 1].y < q->top - .01f) d.face({q->at[i] + o[p].x, o[p].y, z}, {q->at[i] + o[p + 1].x, o[p + 1].y, z}, {q->at[i] + o[p + 1].x, q->top, z}, {q->at[i] + o[p].x, q->top, z}, {0, 0, g}, t.f);
+          for (size_t p = 0; oval && p + 1 < o.size(); p++) {  // the same below, upside down
+            const float a_ = q->sill + q->top - o[p].y, b_ = q->sill + q->top - o[p + 1].y;
+            if (std::max(a_, b_) > q->sill + .01f) d.face({q->at[i] + o[p].x, q->sill, z}, {q->at[i] + o[p + 1].x, q->sill, z}, {q->at[i] + o[p + 1].x, b_, z}, {q->at[i] + o[p].x, a_, z}, {0, 0, g}, t.f);
+          }
         }
         d.along(x, b, z, q->sill, q->top, g, t.f);
       }
@@ -405,12 +415,23 @@ void HallDress::divide(bool fine) {
       for (int i = 0; i < q->n; i++) {  // the returns
         const float c = q->at[i];
         for (size_t p = 0; p + 1 < o.size(); p++) d.face({c + o[p].x, o[p].y, -T}, {c + o[p + 1].x, o[p + 1].y, -T}, {c + o[p + 1].x, o[p + 1].y, T}, {c + o[p].x, o[p].y, T}, {-(o[p].x + o[p + 1].x), -1, 0}, t.f);
-        for (float e : {-1.f, 1.f}) d.across(-T, T, c + e * q->hw, q->sill, q->top - q->round, -e, t.f);
-        d.deck(c - q->hw, c + q->hw, -T, T, q->sill, t.f);
+        for (float e : {-1.f, 1.f})
+          if (const float y0 = q->sill + (oval ? q->round : 0); q->top - q->round - y0 > .005f) d.across(-T, T, c + e * q->hw, y0, q->top - q->round, -e, t.f);
+        if (!oval) d.deck(c - q->hw, c + q->hw, -T, T, q->sill, t.f);
+        for (size_t p = 0; oval && p + 1 < o.size(); p++) {
+          const float a_ = q->sill + q->top - o[p].y, b_ = q->sill + q->top - o[p + 1].y;
+          d.face({c + o[p].x, a_, -T}, {c + o[p + 1].x, b_, -T}, {c + o[p + 1].x, b_, T}, {c + o[p].x, a_, T}, {-(o[p].x + o[p + 1].x), 1, 0}, t.f);
+        }
+        for (float x = -q->hw + .10f; q->kind == 'b' && x < q->hw - .05f; x += .17f) {
+          const float in = std::max(0.f, fabsf(x) - (q->hw - q->round)), y = sqrtf(std::max(0.f, q->round * q->round - in * in));
+          rod(d, c + x, 0, q->sill + q->round - y, q->top - q->round + y, .014f, S(0x6c7074, M_METAL, .4f, 0, .5f));
+        }
       }
     });
     if (!fine) continue;
-    if (!h.split)
+    if (q->named && !(j & 1))
+      for (float g : {-1.f, 1.f}) d.sign({0, q->top + .16f + k.ph * .5f, g * (T + .012f)}, k.pw, k.ph, {0, 0, g}, name, .05f);
+    if (gates)
       for (float g : {-1.f, 1.f}) d.along(-q->hw, q->hw, g * (T + .004f), -.98f, -.80f, g, S(0x17181a, M_PLAIN, .6f));  // a slit for the air
     d.hard({a, foot - .3f, -T}, {b, q->sill, T}, SF_BRICK), d.hard({a, q->top, -T}, {b, roof, T}, SF_BRICK);
     float x = a;
@@ -420,19 +441,23 @@ void HallDress::divide(bool fine) {
     }
   }
   if (!fine) return;
+  const float r = k.frame == 'l' ? .10f : .055f, pitch = k.frame == 'l' ? 4.6f : 2.95f;
   for (int j = 1; j < q->bays && q->ads; j++) {
     Dig d = here(-half + j * step);
-    static constexpr float X = 1.42f, y0 = -.02f, y1 = 2.11f, r = .055f;
-    for (float g : {-1.f, 1.f}) {
-      const float z = g * (T + .004f);
-      std::vector<Knot> e;
-      for (vec2 c : {vec2{1, -1}, vec2{1, 1}, vec2{-1, 1}, vec2{-1, -1}}) e.push_back({{c.x * (X + r), c.y > 0 ? y1 + r : y0 - r, z}, {c.x, c.y, 0}, {0, 0, g}});
-      bead(d.m, e, r, S(k.rim, M_PLAIN, .2f)), d.sign({0, (y0 + y1) * .5f, z + g * .006f}, 2 * X, y1 - y0, {0, 0, g}, Posters::wideAt(stn, 40 + j * 2 + (g > 0)), .15f);
-    }
+    static constexpr float X = 1.42f, y0 = -.02f, y1 = 2.11f;
+    for (int b_ = 0; b_ < q->bills; b_++)
+      for (float g : {-1.f, 1.f}) {
+        const float z = g * (T + .004f), x = (b_ - (q->bills - 1) * .5f) * pitch;
+        std::vector<Knot> e;
+        for (vec2 c : {vec2{1, -1}, vec2{1, 1}, vec2{-1, 1}, vec2{-1, -1}}) e.push_back({{x + c.x * (X + r), c.y > 0 ? y1 + r : y0 - r, z}, {c.x, c.y, 0}, {0, 0, g}});
+        if (k.frame == 'l') leafy(d.m, e, r), palm(d.m, {x, y1 + 2 * r, z}, {1, 0, 0}, {0, 1, 0}, {0, 0, g}, X + r, true);
+        else bead(d.m, e, r, S(k.rim, M_PLAIN, .2f));
+        d.sign({x, (y0 + y1) * .5f, z + g * .006f}, 2 * X, y1 - y0, {0, 0, g}, Posters::wideAt(stn, 40 + (j * q->bills + b_) * 2 + (g > 0)), .15f);
+      }
   }
   if (h.split)  // what a driver would see over the two vaults out of the tunnel
     for (float e : {-1.f, 1.f}) w.curtain(w.cut(part(e * (half - .02f))), 0, -2.6f, 2.6f, {0}, [&](float, float v) { return vec2{UP + h.top(v) - .02f, std::max(UP + h.top(v) - .02f, w.tube.crown + .1f)}; }, e, tiles(TI_BORE, BORE_COL, .92f));
-  else  // a white beam along the heads of the doors
+  else if (gates)  // a white beam along the heads of the doors
     for (float g : {-1.f, 1.f}) w.bar(along(-half + .3f, half - .3f), g * (E + .52f), 0, UP + 3.22f, UP + 3.60f, .20f, S(0xe9e7e0, M_PLAIN, .35f), true);
 }
 

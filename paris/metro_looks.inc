@@ -56,6 +56,7 @@ struct HallLook {
                          // j the far end lies under a low deck on pillars
                          // z a room of steel and brass instead of the liner of L
                          // f a canopy of painted sheets over the tracks, and above the tiles slats of metal
+                         // 1 the seats of a row stand one by one, with the room of another between them, c level concrete with deep beams instead of the little arches
   unsigned shell2 = 0;   // of every other shell, or of one bowl in a row
   unsigned wing = 0;     // V: the colour of the panel behind the seats
   const char *under = nullptr;  // a narrow strip of enamel under the name, and what it says
@@ -195,6 +196,8 @@ static const HallLook HALL_LOOK[] = {
     {"9", "Havre - Caumartin", 'P', 'o', .75f, 3.05f, 0, 0x733a30, 0, 'y', 'e', 2.00f, .30f, 1.99f, nullptr, '-', 0, 'm', 0xf47a1c, 6, 't', 0xd8601e, 'y', 0xb9bbb8, {"n D n s b n p n D n s v n D n", "v n s n D n b s n p n D n s n p"}, 'f', 0xe2671f, "rvm", 0, 0, nullptr, 4, TILE_WHITE},
     {"9", "Chaussee d'Antin - La Fayette", 'P', 'f', 0, 3.05f, 0, 0xdcdad2, 0, '-', 'e', 2.00f, .47f, 1.95f, "Chauss\303\251e d'Antin|La Fayette", 'm', 0xa8abae, 'm', 0x3f64a8, 3, 't', 0x9c4c2b, 'h', 0x8d9092, {"n s n D n b n s n D v n s n p n", "v n s n p n D n b s n D n s n p"}, 0, TILE_WHITE, "rpf"},
     {"9", "Richelieu - Drouot", 'B', 'b', 0, 0, 0x232c8c, 0, 0xe07029, '-', 't', 2.36f, .66f, 1.95f, "^RICHELIEU-DROUOT", 'l', 0xa0803a, 'm', 0xf07a1e, 4, 't', 0xe07029, 'a', 0xb8603a, {"s n p n s n Z n s n s n v p n s n s", "v n s n s n b n p n s n s n K s n s"}, 0, TILE_WHITE, "reR", 0, 0, nullptr, 9},
+    {"9", "Grands Boulevards", 'I', 'i', .15f, 0, 0xcfccc2, 0xd8d5cc, 0, '-', 'e', 2.15f, .30f, 2.11f, nullptr, 'm', 0xe4e2d8, 'm', 0x4fae3c, 7, 't', 0x96b32c, 'a', 0x75882f, {"n A n K A n p n b A n K A n A n v K n A n s", "v n A n K A n A n b n p A n K A n A n K n A"}, 0, 0xeeece4, "rec1W"},
+    {"9", "Strasbourg - Saint-Denis", 'I', 'i', .35f, 0, 0xcfccc2, 0xdad8d0, 0x8a8d8e, 'c', 'e', 1.50f, .55f, 2.09f, "Strasbourg|Saint-Denis", 'm', 0xe4e2d8, 'a', 0xf0cf1a, 5, 'w', 0x9a9da0, 'a', 0xa98d3c, {"n D n s b n D n s n p v n D n s n D n s n", "v n s n D n s n D n b s n D n p n D v n s"}, 0, 0xeae8df, "recW"},
     {"9", "Oberkampf", 'B', 'b', 0, 0, 0x16205a, 0, 0x6e3a28, '-', 't', 2.60f, .66f, 1.95f, "OBERKAMPF", 'l', 0xb98f35, 'm', 0xf07a1e, 4, 'b', 0x2f3133, 'r', 0xe8e8e2, {"s n s n E E n s n p n s n s n p n s n v s", "v n s n p n s n b n s n s n p n s n s n s n"}, 0, TILE_WHITE, "rp", 0, 0, nullptr, 5},
     {"9", "Saint-Ambroise", 'B', 'b', 0, 0, 0x1d2556, 0, 0xefede5, 'c', 't', 2.50f, .66f, 1.95f, "^STAMBROISE", 'l', 0xcf9d33, 'a', 0xee6f1e, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"s n p n s n Z n s n s n p n s n v s n s n p", "v n s n s n p n s n b n s n s n p n s n s n"}, 0, TILE_WHITE, "rh", 0, 0, nullptr, 8},
     {"9", "Voltaire", 'B', 'b', 0, 0, 0, 0, 0x6e3a28, '-', 'e', 1.65f, .48f, 1.95f, "Voltaire|L\303\251on Blum", 'l', 0xa98434, 'a', 0xf0d020, 5, 'w', 0x5a5c5e, 'a', 0xcdb02f, {"s n s n p n s n s n p n s n v s n s n p n s n", "s n p n Z B Z n s n p n s n s b n p n v s n s"}, 0, TILE_WHITE, "rep"},
@@ -233,6 +236,7 @@ struct HallSkin {
 // r smooth metal, c metal in level folds, h large courses of masonry, k small ones as smooth as a mirror, a 0.15 x 0.15; b bevelled 0.15 x 0.075, f flat 0.20 x 0.10; without bond, one above the other: u 0.10 wide and 0.20 high, v 0.25 x 0.50, q 0.50 x 0.50, s 0.05 x 0.05. p: paint
 // o as f but without bond
 // e tiny upright ones, 0.025 x 0.05, in bond
+// i 0.0775 wide and 0.1525 high, one above the other
 static HallSkin hallSkin(char kind, unsigned col, float worn = 0) {
   auto of = [&](float look, float rough, float w, float h) { return HallSkin{S(col, M_TILE, rough, 0, (look + worn * .4f) / 8), {.15f / w, .075f / h}}; };  // the renderer reads how worn it is from what is over a whole number
   if (kind == 'f') return of(TI_FLAT, .12f, .20f, .10f);
@@ -240,6 +244,7 @@ static HallSkin hallSkin(char kind, unsigned col, float worn = 0) {
   if (kind == 'v') return of(8, .12f, .25f, .50f);
   if (kind == 'o') return of(8, .12f, .20f, .10f);
   if (kind == 'e') return of(TI_FLAT, .30f, .025f, .05f);
+  if (kind == 'i') return of(8, .12f, .0775f, .1525f);
   if (kind == 'q') return of(8, .12f, .50f, .50f);
   if (kind == 's') return of(8, .16f, .05f, .05f);
   if (kind == 'h') return of(TI_FLAT, .62f, .60f, .30f);
@@ -331,7 +336,7 @@ struct HallSet {
   float lane = 0;                 // people walk along the platform so far from its edge, 0: as everywhere
 };
 static bool colours(const HallLook &k) { return k.iron == 0x1f5a46 || k.iron == 0x552537 || strchr(k.has, 'C'); }  // lamp o: the green rail throws four colours, the blue one hardly more than blue
-static float hallPitch(const HallLook &k) { return k.seat == 'a' ? .65f : k.seat == 'w' ? 2.0f : k.seat == 'h' ? 1.15f : .60f; }
+static float hallPitch(const HallLook &k) { return strchr(k.has, '1') ? 1.2f : k.seat == 'a' ? .65f : k.seat == 'w' ? 2.0f : k.seat == 'h' ? 1.15f : .60f; }
 static float hallPair(const HallLook &k, int i) { return strchr(k.has, '2') ? .55f * (i / 2 - ((k.row - 1) / 2) * .5f) : 0; }  // so far aside stands seat i of a row that falls into pairs
 static float wingWide(const HallLook &k) { return std::max(k.pw + .35f, (k.row - 1) * hallPitch(k) + 1.60f); }
 static constexpr float ARCH_WIDE = 2.70f, ARCH_PIER = 1.90f, ARCH_SPRING = 1.30f, ARCH_TOP = 2.20f;  // `a`: so wide is either opening and the pier between them, so high begins its arch and lies its crown
@@ -1605,6 +1610,7 @@ struct HallDress {
   void lowHall() const;
   void steel9(float g) const;
   void canopy() const;
+  void concrete() const;
   void ornaments();
   void islands();
   void middle(bool fine);
@@ -1900,6 +1906,8 @@ void HallDress::extras() {
   if (h.mod) return;
   vaults();
   if (strchr(k.has, 'D')) girders(-7.5f, 7.5f, -5.85f, 5.85f, 4.36f);  // its ends are ribs of tiles, see HALL_RIB
+  if (k.vault == 'I' && strchr(k.has, 'c')) concrete();
+  else
   if (k.vault == 'I' && strchr(k.has, 's')) {  // a slab, and broad beams below it
     const float y1 = h.CROWN, L = 2 * half - .54f;
     const Finish beam = S(k.beam, M_PLAIN, .45f);
