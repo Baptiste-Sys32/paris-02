@@ -1088,7 +1088,7 @@ struct CityKit {
             m.quad(up(p, l), up(s, l), up(s, ts), up(p, tp));
           }
         }
-        if (nr) solids(c[i - 1], c[i], h.y0 - (!NEW_YORK && roomGraph().below({c[i - 1].out, c[i].out, c[i - 1].in, c[i].in}) ? .15f : 1.5f), std::max(top[i - 1], top[i]) + parapet);
+        if (nr) solids(c[i - 1], c[i], h.y0 - (roomGraph().below({c[i - 1].out, c[i].out, c[i - 1].in, c[i].in}) ? .15f : 1.5f), std::max(top[i - 1], top[i]) + parapet);
       }
     }
     // the walls at its two ends, where they rise over the neighbour

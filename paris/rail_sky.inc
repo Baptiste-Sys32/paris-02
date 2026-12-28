@@ -12,7 +12,6 @@ struct RailSky {
   std::unordered_map<int, std::vector<int>> in;
   static int key(float x, float z) { return (int)floorf((x - MAP_X0) / C) + 8 + ((int)floorf((z - MAP_Z0) / C) + 8) * 4096; }
   RailSky() {
-    if (NEW_YORK) return;
     for (auto &p : gMetro.part) {
       if (p.kind >= 20 || !railAir(p.b)) continue;
       const RailPartRow &q = RAIL_PART[p.b];

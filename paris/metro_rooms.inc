@@ -1872,7 +1872,7 @@ struct RoomBuild : RoomPieces {
         break;
       case 'w': {
         e.block({-2.68f, .50f, 0}, {2.68f, 2.08f, .03f}, dark);
-        const bool old = NEW_YORK && t.kind == 3;  // the picture over the block party hung there
+        const bool old = false;  // the picture over the block party hung there
         if (t.kind == 9) {
           e.block({-2.75f, .36f, 0}, {2.75f, 2.37f, .045f}, dark), e.sign({0, 1.365f, .05f}, 5.4f, 1.98f, {0, 0, 1}, RoomArt::splinters, .05f);
           e.block({-2.5f, 0, .10f}, {2.5f, .10f, .24f}, dark), e.deck(-2.45f, 2.45f, .12f, .22f, .102f, S(0xfff0d8, M_GLOW, .4f, .12f));

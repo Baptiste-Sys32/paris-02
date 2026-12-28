@@ -1492,7 +1492,6 @@ static const RoomGraph &roomGraph() {
 }
 // Is there an opening of a station whose trains run so near that nothing may stand here, or a hall on the street? Returns its number (halls count on from NM), or -1.
 static int openingBy(vec2 p, float room) {
-  if (NEW_YORK) return -1;
   const RoomGraph &g = roomGraph();
   if (const int c = MetroRooms::at(p.x, p.y); c >= 0)
     for (int i : g.house[c])

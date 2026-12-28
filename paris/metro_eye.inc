@@ -76,7 +76,7 @@ struct MetroEye {
 };
 static MetroEye gEye;
 int MetroEye::gate(vec3 p, float R) {
-  if (NEW_YORK || !gMetro.runs) return -1;
+  if (!gMetro.runs) return -1;
   const RoomGraph &g = roomGraph();
   for (int k = 0; k < 4; k++) {  // openings lie in squares by their middle, which may be the one next door
     const int c = MetroRooms::at(p.x + (k & 1 ? 3 + R : -3 - R), p.z + (k & 2 ? 3 + R : -3 - R));
@@ -111,7 +111,6 @@ bool MetroEye::stop(vec3 &p, float r, vec3 &n) {
   return true;
 }
 bool MetroEye::poles(const Rolling &q, int cab, vec3 &l, float r) {
-  if (NEW_YORK) return false;
   bool hit = false;
   const float side = q.kind == CK_MI09 ? .45f : q.kind == CK_MF67 && q.look ? .38f : 0;  // two in a doorway, or one in the middle; look 0 is line 3
   const float along = q.kind == CK_MF77 && q.look != 3 ? .43f : 0;                       // or two one after the other, but not on line 13
@@ -130,7 +129,7 @@ bool MetroEye::poles(const Rolling &q, int cab, vec3 &l, float r) {
 // ---- is he below? ----
 // Everything under the street but the catacombs counts, on the stairs from a certain step on; in the open the halls, the ways and the platforms of the viaducts, and every train.
 bool MetroEye::below(vec3 p, bool was) const {
-  if (NEW_YORK || !use || !gMetro.runs) return false;
+  if (!use || !gMetro.runs) return false;
   if (gTrains.ride >= 0) return true;
   const RoomGraph &g = roomGraph();
   const int bits = gMetro.bits(p.x, p.z);

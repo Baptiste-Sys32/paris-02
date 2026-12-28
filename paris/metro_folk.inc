@@ -295,7 +295,7 @@ template <class Road> static void roomRoad(int stn, int side, uint32_t h, Road &
       for (int i = 1; i <= 6; i++) pit |= gMetro.dugOut(g0.x + (g.x - g0.x) * i / 6, g0.y + (g.y - g0.y) * i / 6, false);
       if (pit) continue;
       const vec3 e{g.x, terrainY(g.x, g.y), g.y}, r = norm(flat(e - door)), out{-r.z * .3f, .7f, r.x * .3f}, in{r.z * .3f, .7f, -r.x * .3f}, mid{0, .7f, 0}, a = lerp(door, e, .15f);
-      if (!NEW_YORK && !(W.clear(a + out, e + out) && W.clear(a + mid, e + mid) && W.clear(a + in, e + in))) continue;  // the corner of a house, a kiosk, a lamp
+      if (!(W.clear(a + out, e + out) && W.clear(a + mid, e + mid) && W.clear(a + in, e + in))) continue;  // the corner of a house, a kiosk, a lamp
       if (down) k[0] = 3, p.insert(p.begin(), e), k.insert(k.begin(), 0);
       else p.push_back(e), k.push_back(3);
       break;

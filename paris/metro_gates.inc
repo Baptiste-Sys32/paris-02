@@ -23,7 +23,7 @@ static const GateLook GATE_LOOK[] = {
 static constexpr int GATE_LOOKS = (int)(sizeof GATE_LOOK / sizeof *GATE_LOOK);
 static int gateLook(int stn) {  // a row of GATE_LOOK, or -1
   const MetroLine &l = gMetro.line[gMetro.stn[stn].line];
-  for (int i = 0; i < GATE_LOOKS && !NEW_YORK && l.gates && l.trains; i++)
+  for (int i = 0; i < GATE_LOOKS && l.gates && l.trains; i++)
     if (!strcmp(l.name, GATE_LOOK[i].line) && (!GATE_LOOK[i].name || !strcmp(gMetro.stn[stn].name, GATE_LOOK[i].name))) return i;
   return -1;
 }
@@ -113,14 +113,12 @@ struct GateArt {
   static void paint() {
     for (int i = 0; i < GATE_LOOKS; i++) {
       const GateLook &k = GATE_LOOK[i];
-      if (NEW_YORK) continue;
       face[i] = gAtlas.add(40, 256, [&k](Paint &p) {  // the front of a case: a lid with a keyhole, and what one had better know
         const float y = 256 / k.post;
         p.all(k.pale), p.fill(k.dark, 0, 0, 40, y * .06f), p.fill(k.dark, 0, 252, 40, 4), p.fill(k.dark, 3, y * .10f, 1, y * .80f, .5f), p.fill(k.dark, 36, y * .10f, 1, y * .80f, .5f), p.fill(k.dark, 3, y * .90f, 34, 1, .5f), p.disc(0x18181a, 30, y * .82f, 2.2f);
         p.fill(0xf2c21a, 7, y * 1.42f, 26, 24), p.fill(0x17171a, 9, y * 1.42f + 3, 22, 7), p.poly(0x17171a, {{13, y * 1.42f + 12}, {27, y * 1.42f + 12}, {20, y * 1.42f + 22}});
       });
     }
-    if (NEW_YORK) return;
     hatch = gAtlas.add(110, 256, [](Paint &p) {  // a narrow door for the staff, between two panes
       p.all(0xd3d0c6), p.frame(0x8b8d8e, 3, 3), p.fill(0x8b8d8e, 4, 40, 102, 2), p.disc(0x18181a, 96, 130, 4), p.fill(0xf2c21a, 34, 186, 42, 36), p.fill(0x17171a, 38, 190, 34, 9), p.poly(0x17171a, {{42, 202}, {68, 202}, {55, 218}});
     });
