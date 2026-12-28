@@ -108,7 +108,7 @@ static CarShape peugeot206Shape() {
   // the dark lip under the bumper
   c.cut.push_back({C::LAYER, C::CORNER_F, q.corner({{420, 192, 720, 0}, {330, 200, 700, -1}, {240, 206, 655, -1}, {160, 210, 585, -1}, {98, 213, 495, -1}, {60, 215, 390, -1}, {44, 215, 200, -1}, {42, 215, 0, -1}, {42, 215, -100, 0}, {-60, 80, -100, 0}, {430, 80, 720, 0}}), -.012f, S(0x1b1c1e, M_PLAIN, .7f), {}, {}, 2, 0, TUB});
   // the lamps
-  c.cut.push_back({C::LAMP, C::CORNER_F, q.corner({{54, 575, 312, 6}, {81, 612, 345, -1}, {116, 641, 390, -1}, {165, 675, 450, -1}, {226, 701, 511, -1}, {301, 730, 604, -1}, {345, 746, 657, 12}, {356, 736, 697, -1}, {341, 705, 708, -1}, {280, 658, 690, -1}, {195, 602, 630, -1}, {140, 580, 565, -1}, {77, 571, 438, -1}}), .070f, clear, S(0xb4bcc1, M_METAL, .30f, 0, .70f), S(0x67727a, M_METAL, .22f, 0, .40f), 2, 0, TUB});
+  c.cut.push_back({C::LAMP, C::CORNER_F, q.corner({{54, 575, 312, 6}, {81, 602, 345, -1}, {116, 634, 390, -1}, {165, 668, 450, -1}, {226, 694, 511, -1}, {301, 723, 604, -1}, {345, 740, 657, 12}, {356, 736, 697, -1}, {341, 705, 708, -1}, {280, 658, 690, -1}, {195, 602, 630, -1}, {140, 580, 565, -1}, {77, 571, 438, -1}}), .070f, clear, S(0xb4bcc1, M_METAL, .30f, 0, .70f), S(0x67727a, M_METAL, .22f, 0, .40f), 2, 0, TUB});
   const vec3 b0{q.x(232), .661f, .640f}, b1{q.x(128), .619f, .500f};
   c.cut.push_back({C::LAMP, C::CORNER_F, C::oval(b0, .060f, .042f, .2f, cf), 0, clear, {}, S(0xe2e8ea, M_METAL, .16f, 0, .45f), 1, 0, TUB, 1});
   c.cut.push_back({C::LAMP, C::CORNER_F, C::oval(b1, .046f, .026f, .2f, cf), 0, clear, {}, S(0xe2e8ea, M_METAL, .16f, 0, .45f), 1, 0, TUB, 1});
@@ -169,7 +169,7 @@ static CarShape peugeot206Shape() {
   c.wiper = {{C::FRONT, {.36f, .966f}, {.02f, .984f}, {-.56f, .990f}}, {C::FRONT, {-.16f, .966f}, {.58f, .980f}, {.04f, .994f}}, {C::BACK, {.06f, .985f}, {.07f, 1.006f}, {.45f, 1.022f}}};
   c.stud = {{{q.x(661), .004f, .224f}, {.012f, .006f, .009f}, S(0x101112, M_PLAIN, .5f), C::BONNET}};
   C::Rim six;  // the silver cap: six openings like curved drops, all swirled the same way
-  six.kind = C::Rim::HOLES, six.n = 6, six.in = .185f, six.out = .215f, six.at = .735f, six.egg = -.35f, six.twist = 1.3f, six.rim = .625f, six.dome = .02f, six.f = S(0xa9aeb3, M_METAL, .36f, 0, .55f), six.cap = S(0x8d9297, M_METAL, .3f, 0, .5f), six.capR = .16f;
+  six.kind = C::Rim::HOLES, six.n = 6, six.in = .215f, six.out = .265f, six.at = .735f, six.egg = -.35f, six.twist = 1.3f, six.rim = .625f, six.dome = .02f, six.f = S(0xa9aeb3, M_METAL, .36f, 0, .55f), six.cap = S(0x8d9297, M_METAL, .3f, 0, .5f), six.capR = .16f;
   C::Rim eight;  // and one with round holes, as on the cheaper ones
   eight.kind = C::Rim::HOLES, eight.n = 8, eight.in = .115f, eight.out = .135f, eight.at = .74f, eight.egg = .2f, eight.dome = .10f, eight.rim = .625f, eight.f = S(0x9da2a7, M_METAL, .38f, 0, .50f), eight.cap = S(0x4a4d51, M_METAL, .3f, 0, .5f), eight.capR = .11f;
   c.rims = {six, six, eight};
