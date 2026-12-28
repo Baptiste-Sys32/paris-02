@@ -515,7 +515,12 @@ struct RoomBuild : RoomPieces {
           continue;
         }
         if (n.spot[e.to].door >= 0 && door[n.spot[e.to].door].in == trains && n.far[g][j] < best) {
-          best = n.far[g][j], a = turn(at, u, pathAt(hall, z.door, n.spot[e.to].door, 3.5f, true));
+          vec3 to_ = n.spot[e.to].p;
+          if (G.past(hall, door[n.spot[e.to].door])) {
+            const vec2 l = G.pastEnd(hall), w = RoomGraph::world(ROOM_HALL[hall], l.x, l.y);
+            to_ = {w.x, to_.y, w.y};
+          }
+          best = n.far[g][j], a = turn(at, u, to_);
         }
       }
       if (a < 0 || (q.line >= 0 && q.dir < 2 && gMetro.line[q.line].ends(q.stn, q.dir))) continue;
@@ -543,17 +548,12 @@ struct RoomBuild : RoomPieces {
     return q;
   }
   // Where to turn for whom comes to a place in a hall, walking the way u: 0 right, 1 left, 2 straight on.
-  // Where somebody is who crosses a hall from one door to another, so many metres on; gates: counted from the gates.
-  vec3 pathAt(int hall, int a, int b, float L, bool gates) const {
+  // Where somebody is who crosses a hall from one door to another, so many metres on.
+  vec3 pathAt(int hall, int a, int b, float L) const {
     std::vector<vec3> w;
     G.through(hall, a, b, w);
     if (w.empty()) return G.net[group].spot.empty() ? vec3{} : vec3{ROOM_HALL[hall].x, ROOM_HALL[hall].y, ROOM_HALL[hall].z};
-    size_t i = 1;
-    if (gates) {
-      auto u = [&](size_t k) { return RoomGraph::local(ROOM_HALL[hall], {w[k].x, w[k].z}).x - G.gate[hall]; };
-      while (i + 1 < w.size() && u(i - 1) * u(i) > 0) i++;
-    }
-    for (; i < w.size(); i++) {
+    for (size_t i = 1; i < w.size(); i++) {
       const float l = len(w[i] - w[i - 1]);
       if (l >= L) return lerp(w[i - 1], w[i], L / l);
       L -= l;
@@ -590,7 +590,7 @@ struct RoomBuild : RoomPieces {
       const RoomGraph::Spot &t = n.spot[n.goal[g]];
       const RoomGraph::Spot &z = n.spot[n.out[spot][k_].to];
       vec3 aim = z.p;
-      if (z.door >= 0 && n.spot[spot].door >= 0) aim = pathAt(hall, n.spot[spot].door, z.door, 4, false);
+      if (z.door >= 0 && n.spot[spot].door >= 0) aim = pathAt(hall, n.spot[spot].door, z.door, 4);
       const int a = turn(at, u, aim);
       Item q;
       if (t.mouth >= 0) {
@@ -1461,13 +1461,14 @@ struct RoomBuild : RoomPieces {
     std::vector<Hung> near_;
     auto hang = [&](float s, float to, std::vector<Row> rows, bool twin = false) {  // over the way at s, to be read by who comes along it in the direction `to`
       vec2 u;
-      Hung h{s, to, {}};
+      Hung h{clampf(s, .25f, d.back() - .25f), to, {}};
       for (auto &r : rows) h.item.insert(h.item.end(), r.item.begin(), r.item.end());
       if (h.item.empty()) return;
       for (auto &o : near_) {
         if (fabsf(o.s - h.s) > .9f) continue;
         if (o.to != to) {  // back to back, each on the side of who reads it
           if ((o.s - h.s) * to < .07f || fabsf(o.s - h.s) > .12f) h.s = o.s - to * .09f, twin = true;
+          if (h.s < .2f || h.s > d.back() - .2f) return;  // no room for both: who comes the other way has just read what lies here
           continue;
         }
         bool more = false;
