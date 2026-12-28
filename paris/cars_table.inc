@@ -5,7 +5,7 @@
 // How it drives, sounds, hoots and opens its doors is that of the older car. tailgate: the rear window belongs to the lid.
 // street: how many of a hundred private cars in Paris in 2002 are one; those places are taken from the older small cars and saloons, see newer() in gridlock.cpp.
 //   Clio 11, 206 9, Twingo 8, Megane 8, Saxo 6, Xsara 6, Golf 5, 406 5, 307 4, Laguna 4, C3 2, C5 2: what the makers sold, and more of each for all the models we have not
-// ofOld: the share of the older one's own places it takes, 0 to 1, for a car that is a sight and not one of many.
+// ofOld: the share of the older one's own places it takes, 0 to 1, for a car that is a sight and not one of many. At 1 the older one is gone from Paris, see heir() in gridlock.cpp.
 // Measures of the real one: outside from the maker's list, the rest off photos with a known camera.
 // Without KIT_CAR it gives the function that makes its shape.
 //

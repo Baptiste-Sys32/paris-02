@@ -44849,9 +44849,16 @@ static int saveKind(int k) {
   const int bikes = VK_N - VK_SPORTBIKE;
   return k < VK_DELOREAN ? k : k >= VK_SPORTBIKE ? k - VK_SPORTBIKE + VK_DELOREAN : kitCar(k) ? VK_TUG + bikes + 1 + kitOf(k).place : k + bikes;
 }
+// In Paris a new car that takes all the places of its older version (ofOld 1) has replaced it: whoever still asks for the older one gets the new one, a saved game too.
+static int heir(int k) {
+  if (!NEW_YORK)
+    for (auto &q : KIT_CARS)
+      if (q.like == k && q.ofOld >= 1) return q.kind;
+  return k;
+}
 static int loadKind(int n) {
   for (int k = 0; k < VK_N; k++)
-    if (saveKind(k) == n) return k;
+    if (saveKind(k) == n) return heir(k);
   return -1;
 }
 struct VehSpec {
@@ -51902,6 +51909,7 @@ struct Garage {
     carArt.init();
   }
   int spawn(int kind, vec3 p, float yaw, VehMode m = VM_PARKED, vec3 col = {-1, 0, 0}) {  // returns the index, or -1 when the pool is full
+    kind = heir(kind);
     const Stand st = m == VM_RAIL ? Stand{p, qaxis({0, 1, 0}, -yaw)} : standOn(kind, p, yaw);
     for (int i = 0; i < VEH_MAX; i++)
       if (!v[i].on) {
@@ -88398,7 +88406,7 @@ struct Missions {
     phone(C_MINA, "We own a parking lot now, Dex. A small one. Four spaces. You get the rent every morning. Don't be weird about it.", 34);
   }
   void park(int kind, unsigned col) {
-    owns.push_back({kind, col});
+    owns.push_back({heir(kind), col});
     fetch(owns.size() - 1);
   }  // his from now on, and outside home
   void fetch(size_t i) {

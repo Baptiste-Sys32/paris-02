@@ -1,6 +1,6 @@
 // The time machine: the DeLorean of car_delorean.inc with what its inventor bolted on. All fittings are shapes of our own, in the places where the older one has them.
 #ifdef KIT_CAR
-KIT_CAR(VK_TIMECAR2, "Time Machine (new)", VK_TIMECAR, "A TIME MACHINE", 2, false, 0, .5f, timecarShape,
+KIT_CAR(VK_TIMECAR2, "Time Machine", VK_TIMECAR, "A TIME MACHINE", 2, false, 0, 1, timecarShape,
         {2.135f, .505f, .95f}, .645f, .315f, .215f, 1.24f, -1.17f, .80f, 1390, 190, 60, 1.10f, 1.02f, .62f, .42f, 0, 2, {-.30f, .42f, -.37f}, {-.10f, 0, -1.55f}, 88000)
 #else
 // Two big vents, a reactor, bands of light from the roof to the bumper, and hoses and wires wherever there was room.

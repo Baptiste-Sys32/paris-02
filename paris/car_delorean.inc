@@ -1,6 +1,6 @@
 // DeLorean DMC-12 of 1981: bare brushed steel, doors that swing up, blades over the rear window. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_DELOREAN2, "DeLorean (new)", VK_DELOREAN, "A DELOREAN", 2, true, 0, .5f, deloreanShape,
+KIT_CAR(VK_DELOREAN2, "DeLorean", VK_DELOREAN, "A DELOREAN", 2, true, 0, 1, deloreanShape,
         {2.135f, .505f, .95f}, .645f, .315f, .215f, 1.24f, -1.17f, .80f, 1233, 110, 57, 1.06f, .98f, .62f, .42f, 0, 2, {-.30f, .42f, -.37f}, {-.10f, 0, -1.55f}, 46000)
 #else
 // Six photos solved together as cameras (see HOWTO of the builder), rulers: wheelbase 2408, tyres, number plate. Mm: from the nose; the middle of the wheelbase lies where the
