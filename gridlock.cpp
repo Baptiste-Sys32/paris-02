@@ -1215,7 +1215,8 @@ layout(std140) uniform Frame{ mat4 uSh[4]; vec4 uPal[18],uPud[16],uRip[8]; vec4 
 #define uGain uEnvB.y
 #define uCloud uEnvB.z
 #define uNPud int(uEnvB.w)
-uniform vec3 uCam; uniform vec2 uRes; uniform sampler2D uNoise,uLDat,uLand; uniform usampler2D uLIdx;
+layout(std140) uniform Lamps{ vec4 uLamp[1440]; };      // Renderer::LMAX lamps, three numbers of four parts each
+uniform vec3 uCam; uniform vec2 uRes; uniform sampler2D uNoise,uLand; uniform usampler2D uLIdx;
 const float PI=3.14159265;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -1256,10 +1257,10 @@ vec3 fogged(vec3 c,vec3 p){ return fog_(c,p,ugAt(p)); }
 // ---- lamps, headlights, sirens, neon. Each cell of a map-aligned grid lists the lights that reach it, strongest first ----
 void lamps(vec3 p,vec3 n,vec3 v,float rough,float wrap,inout vec3 dif,inout vec3 spe){
   if(uGridP.w<.5) return; ivec2 c=ivec2(floor((p.xz-uGridP.xy)*uGridP.z)); if(min(c.x,c.y)<0||max(c.x,c.y)>=96) return; float a=max(rough*rough,.02),a2=a*a,ug_=0.,h_=0.; if(uUnder.y>.5){ vec2 l=landUp(p.xz); h_=uUnder.x>.5?-9.:p.y-l.x+l.y*uUnder.w; ug_=ugOf(h_); }
-  uvec4 qs=uvec4(0u); vec3 p_=p-vec3(uGridP.x+336.,0.,uGridP.y+336.);      // the places of the lamps are kept from the middle of the grid, so that half floats will do: wide texels are slow to read
-  for(int k=0;k<16;k++){ if((k&3)==0) qs=texelFetch(uLIdx,ivec2(c.x*4+(k>>2),c.y),0); else qs=qs.yzwx; if(qs.x==0u||(k==0&&p.y>float(qs.x>>9)*2.)) return; int i=int(qs.x&511u)-1;
-    vec4 A=texelFetch(uLDat,ivec2(0,i),0); vec3 L=A.xyz-p_; float d2=dot(L,L),ir=abs(A.w),w=1.-d2*ir; if(uUnder.y>.5) w*=A.w<0.?1.-smoothstep(-.7,.4,h_):1.-ug_; if(w<=0.) continue; L*=inversesqrt(d2+1e-4); float nl=dot(n,L); if(nl<=-wrap) continue; vec4 B=texelFetch(uLDat,ivec2(1,i),0);
-    float at=w*w/(1.+d2*ir*7.),gz=.22,hi=24.; if(B.w>0.){ vec4 D=texelFetch(uLDat,ivec2(2,i),0); float c=clamp((-dot(L,D.xyz)-B.w)/(1.-B.w),0.,1.); at*=D.w>.5?c*c*(1.8-.8*c)*mix(1.,.16,smoothstep(-.015,.07,-L.y)):smoothstep(0.,.45,c); if(D.w>.5){ gz=.12; hi=7.; at*=min(1.,.2+d2*.02)*mix(.36,1.,abs(n.y)); } } if(at<.002) continue;      // a headlight is brightest in its middle, fades out sideways and is cut off above the lamp, so that it lights the road and not the faces
+  uvec4 qs=uvec4(0u); vec3 p_=p-vec3(uGridP.x+336.,0.,uGridP.y+336.);      // the lamps are kept from the middle of the grid: far out on the map a float would be too coarse for them
+  for(int k=0;k<16;k++){ if((k&3)==0) qs=texelFetch(uLIdx,ivec2(c.x*4+(k>>2),c.y),0); else qs=qs.yzwx; if(qs.x==0u||(k==0&&p.y>float(qs.x>>9)*2.)) return; int i=int(qs.x&511u)*3-3;
+    vec4 A=uLamp[i]; vec3 L=A.xyz-p_; float d2=dot(L,L),ir=abs(A.w),w=1.-d2*ir; if(uUnder.y>.5) w*=A.w<0.?1.-smoothstep(-.7,.4,h_):1.-ug_; if(w<=0.) continue; L*=inversesqrt(d2+1e-4); float nl=dot(n,L); if(nl<=-wrap) continue; vec4 B=uLamp[i+1];
+    float at=w*w/(1.+d2*ir*7.),gz=.22,hi=24.; if(B.w>0.){ vec4 D=uLamp[i+2]; float c=clamp((-dot(L,D.xyz)-B.w)/(1.-B.w),0.,1.); at*=D.w>.5?c*c*(1.8-.8*c)*mix(1.,.16,smoothstep(-.015,.07,-L.y)):smoothstep(0.,.45,c); if(D.w>.5){ gz=.12; hi=7.; at*=min(1.,.2+d2*.02)*mix(.36,1.,abs(n.y)); } } if(at<.002) continue;      // a headlight is brightest in its middle, fades out sideways and is cut off above the lamp, so that it lights the road and not the faces
     if(B.w>0.) nl=mix(nl,1.,gz*step(0.,nl)); dif+=B.rgb*(at*max((nl+wrap)/(1.+wrap),0.));
     if(rough<.8){ vec3 H=normalize(L+v); float nh=clamp(dot(n,H),0.,1.),dd=nh*nh*(a2-1.)+1.,D=a2/(dd*dd); D=ug_>.5?D*8./(D+8.):min(D,hi); spe+=B.rgb*(at*D*.25*clamp(nl,0.,1.)*(.04+.96*pow(1.-clamp(dot(v,H),0.,1.),5.))); } }
 }
@@ -1977,7 +1978,7 @@ struct Prog {
   void m(const char *n, const mat4 &a) { glUniformMatrix4fv(u(n), 1, GL_FALSE, a.m); }
 };
 // Every sampler keeps one texture unit for good, so a pass only binds what changes.
-enum Unit { TU_NOISE, TU_ATLAS, TU_REFL, TU_SHADOW, TU_WEAR, TU_LDAT, TU_LIDX, TU_WAVE, TU_WORDS, TU_DEF, TU_A, TU_B, TU_C, TU_D, TU_E, TU_LEAF, TU_METER, TU_PLAN, TU_LAND, TU_BILLS };
+enum Unit { TU_NOISE, TU_ATLAS, TU_REFL, TU_SHADOW, TU_WEAR, TU_LIDX, TU_WAVE, TU_WORDS, TU_DEF, TU_A, TU_B, TU_C, TU_D, TU_E, TU_LEAF, TU_METER, TU_PLAN, TU_LAND, TU_BILLS };
 static GLuint compileStage(GLenum t, const char *name, const char *src, bool common, const std::string &defs) {
   GLuint s = glCreateShader(t);
   const char *p[4] = {"#version 410 core\n", defs.c_str(), common ? GLSL_COMMON : "", src};
@@ -2012,9 +2013,11 @@ static Prog makeProg(const char *name, const char *vs, const char *fs, const std
   glDeleteShader(b);
   GLuint k = glGetUniformBlockIndex(p.id, "Frame");
   if (k != GL_INVALID_INDEX) glUniformBlockBinding(p.id, k, 0);
+  k = glGetUniformBlockIndex(p.id, "Lamps");
+  if (k != GL_INVALID_INDEX) glUniformBlockBinding(p.id, k, 1);
   p.use();
   static const std::pair<const char *, int> un[] = {{"uNoise", TU_NOISE}, {"uAtlas", TU_ATLAS}, {"uRefl", TU_REFL}, {"uShadow", TU_SHADOW}, {"uWear", TU_WEAR},
-                                                    {"uLDat", TU_LDAT},   {"uLIdx", TU_LIDX},   {"uWave", TU_WAVE}, {"uWords", TU_WORDS},   {"uDef", TU_DEF},
+                                                    {"uLIdx", TU_LIDX},   {"uWave", TU_WAVE}, {"uWords", TU_WORDS},   {"uDef", TU_DEF},
                                                     {"uLeaf", TU_LEAF},   {"uMeter", TU_METER}, {"uTex", TU_A},     {"uZ", TU_B},           {"uDepth", TU_C},
                                                     {"uBloom", TU_D},     {"uSsr", TU_D},       {"uAO", TU_E},      {"uRoof", TU_E},        {"uFont", TU_A},
                                                     {"uPlan", TU_PLAN},   {"uLand", TU_LAND},   {"uBills", TU_BILLS}};
@@ -2974,7 +2977,9 @@ struct Renderer {
     glReadBuffer(GL_NONE);
     defs.resize(DMAX * (LN + 1));
     defTex = makeTex(LN + 1, DMAX, GL_RGBA32F, GL_RGBA, GL_FLOAT, defs.data(), false);
-    lDat = makeTex(3, LMAX, GL_RGBA16F, GL_RGBA, GL_FLOAT, nullptr, false);
+    glGenBuffers(1, &lDat);  // a block of uniforms and not a texture: at night every pixel reads several lamps, and from here they come much quicker
+    glBindBuffer(GL_UNIFORM_BUFFER, lDat);
+    glBufferData(GL_UNIFORM_BUFFER, LMAX * 3 * sizeof(vec4), nullptr, GL_STREAM_DRAW);
     lIdx = makeTex(GRID * 4, GRID, GL_RGBA16UI, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, nullptr, false);
     glGenVertexArrays(1, &partVao);
     glGenBuffers(1, &partVb);
@@ -3469,7 +3474,7 @@ struct Renderer {
     fr.under = under;
     fr.envA.x *= 1 - below;  // down there it is never night
   }
-  // Lights go into a texture, and each 7 m cell of a grid around the camera lists the ones that reach it.
+  // Lights go into a block of uniforms, and each 7 m cell of a grid around the camera lists the ones that reach it.
   int liteLamps = 8, liteSamples = 2, samples = 0;  // for slow graphics: lamps to a patch of ground, and samples to a pixel
   GLuint plan = 0, land = 0;  // the map of the city, and the heights of its streets
   void city_();
@@ -3551,8 +3556,8 @@ struct Renderer {
     ix.assign((size_t)GRID * GRID * 16, 0);
     for (int i = 0; i < GRID * GRID; i++)
       for (int j = 0; j < cnt[i]; j++) ix[(size_t)i * 16 + j] = cell[(size_t)i * 16 + j].i | (j ? 0 : (uint16_t)(std::max(1, std::min(127, (int)ceilf(top[i] * .5f))) << 9));
-    tex(TU_LDAT, GL_TEXTURE_2D, lDat);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 3, (GLsizei)ord.size(), GL_RGBA, GL_FLOAT, dat.data());
+    glBindBuffer(GL_UNIFORM_BUFFER, lDat);
+    glBufferData(GL_UNIFORM_BUFFER, dat.size() * sizeof(vec4), dat.data(), GL_STREAM_DRAW);
     tex(TU_LIDX, GL_TEXTURE_2D, lIdx);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, GRID * 4, GRID, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, ix.data());
   }
@@ -3944,6 +3949,7 @@ struct Renderer {
     glBindBuffer(GL_UNIFORM_BUFFER, ubo);
     glBufferData(GL_UNIFORM_BUFFER, sizeof fr, &fr, GL_STREAM_DRAW);
     glBindBufferBase(GL_UNIFORM_BUFFER, 0, ubo);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 1, lDat);
     tex(TU_NOISE, GL_TEXTURE_2D, noise);
     tex(TU_PLAN, GL_TEXTURE_2D, plan);
     tex(TU_LAND, GL_TEXTURE_2D, land);
@@ -3953,7 +3959,6 @@ struct Renderer {
     tex(TU_WAVE, GL_TEXTURE_2D, wave);
     tex(TU_LEAF, GL_TEXTURE_2D_ARRAY, leaf);
     tex(TU_WORDS, GL_TEXTURE_2D, words);
-    tex(TU_LDAT, GL_TEXTURE_2D, lDat);
     tex(TU_LIDX, GL_TEXTURE_2D, lIdx);
     tex(TU_REFL, GL_TEXTURE_2D, noise);
 
