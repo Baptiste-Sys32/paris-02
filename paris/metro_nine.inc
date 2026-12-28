@@ -437,10 +437,10 @@ std::vector<float> HallDress::pillars9(float half) {  // where they stand along 
 void HallDress::lowHall() const {
   static constexpr float Y = 3.40f;
   const Cuts c = along(LOW9, half - .26f);
-  const float X = h.out(Y) + .04f;
+  const float X = h.out(Y) + .04f, X1 = h.out(Y - .10f) + .04f;  // the beams reach lower than the deck, where the walls stand wider
   w.sheet(c, {-X, UP + Y, 0}, {X, UP + Y, 0}, false, S(0xc2c3bf, M_CORRUGATE, .6f));
   Dig d = here(LOW9), e = here(half - .27f);
-  d.block({-.16f, Y - .10f, -X}, {.16f, Y + .34f, X}, S(0x6c7176, M_METAL, .55f, 0, .3f), 16 | 32), e.block({-.10f, Y - .10f, -X}, {0, Y + .10f, X}, S(0x6c7176, M_METAL, .55f, 0, .3f), 16 | 32);
+  d.block({-.16f, Y - .10f, -X1}, {.16f, Y + .34f, X1}, S(0x6c7176, M_METAL, .55f, 0, .3f), 16 | 32), e.block({-.10f, Y - .10f, -X1}, {0, Y + .10f, X1}, S(0x6c7176, M_METAL, .55f, 0, .3f), 16 | 32);
   w.curtain(w.cut(part(LOW9 - .02f)), 0, -X, X, {}, [&](float, float v) { return vec2{UP + Y + .30f, std::max(UP + Y + .30f, UP + h.top(v) + .01f)}; }, -1, tiles(TI_PLASTER, 0xb9b6ac, .8f));
   const HallSkin blue = hallSkin('s', 0x2f4292);
   for (float g : {-1.f, 1.f}) {
