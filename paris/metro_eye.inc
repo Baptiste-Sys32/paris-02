@@ -336,7 +336,7 @@ bool MetroEye::chair(Chair &o) const {
       if (len(flat(c.P.at(h) - hero.p)) < 1.3f && !due(c.line, c.train, c.car, i)) offer(c.P.at(h), c.P.at({h.x, y, h.z}).y, {c.line, c.train, c.car, i, gTrains.ride, vec3{h.x, y + SIT, h.z} + yawDir(yaw) * .08f, yaw, {h.x, y, h.z}, {}});
     }
   }
-  if (const RoomGraph::Here h = roomGraph().find(hero.p); gTrains.ride < 0 && h.kind == RoomNode::PLATFORM)
+  if (const RoomGraph::Here h = roomGraph().find(hero.p); gTrains.ride < 0 && h.kind == RoomNode::PLATFORM) {
     W.near(hero.p.x, hero.p.z, 1.3f, [&](int, const Solid &q) {  // the benches are known by their boxes: four seats on a wall, or four on each side of a bar
       const bool wide = q.hx > q.hz, wall = fabsf(q.yb - q.y0 - .46f) < .01f;
       const float a = wide ? q.hx : q.hz, b = wide ? q.hz : q.hx;
@@ -352,6 +352,14 @@ bool MetroEye::chair(Chair &o) const {
       }
       return false;
     });
+    const MetroStation &s = gMetro.stn[h.i];
+    if (const char *l = gMetro.line[s.line].name; !strcmp(l, "4") || !strcmp(l, "11"))  // these seats come in many shapes: one takes the places of those who wait. Lines 1, 3 and 6 have the same, and keep to the boxes so far
+      for (auto &q : hallSet(h.i).seat) {
+        const vec2 a = MetroMap::place(s, q.u, q.v + q.to * .09f), b = MetroMap::place(s, q.u, q.v + q.to);
+        const vec3 p{a.x, s.y, a.y};
+        if (len(flat(p - hero.p)) < 1.3f) offer(p + vec3{0, q.y, 0}, s.y, {-1, -1, -1, -1, -1, p + vec3{0, SIT + q.y - .45f, 0}, atan2f(b.y - a.y, b.x - a.x), p, {}});
+      }
+  }
   return best < 1e8f;
 }
 bool MetroEye::sitting(bool key, float want) {
