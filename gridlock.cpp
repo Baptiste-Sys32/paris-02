@@ -65914,7 +65914,7 @@ inline void Garage::draw(const Snap &s, const View &vw) {
     const int lv = id >> 4 & 3;
     const bool medic = k == VK_VAN && len(o.col - AMBULANCE) < .004f;
     const bool post = kitCar(k) && A.livery[k][4].n && len(o.col - rgb(shapeOf(k).paints[0])) < .004f;  // a van of the kit whose first paint is that of one owner, with his sign
-    const GpuMesh *sign = medic || post ? &A.livery[k][4] : oldKind(k) == VK_VAN && (id >> 9 & 3) == 0 ? nullptr : A.livery[k][lv].n ? &A.livery[k][lv] : nullptr;
+    const GpuMesh *sign = medic || post ? &A.livery[k][4] : (oldKind(k) == VK_VAN && (id >> 9 & 3) == 0) || (kitCar(k) && o.col.x + o.col.y + o.col.z < .9f) ? nullptr : A.livery[k][lv].n ? &A.livery[k][lv] : nullptr;
     if (k == VK_MUSCLE && (gone | o.loose) >> VP_HOOD & 1) sign = nullptr;
     if (sign && Z < 260) {
       vec3 sc = k == VK_MUSCLE ? lerp(lv ? vec3{.05f, .05f, .055f} : vec3{.85f, .85f, .83f}, {.03f, .026f, .024f}, char_) : c;
