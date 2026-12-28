@@ -928,7 +928,10 @@ def tiles(l, N, first):
             if k: o.append((0, s0 + a, s0 + b, GAP, GAP, k[0], -1., -1.)); continue
             n = max(1, math.ceil((b - a) / 80.))
             for i in range(n): o.append((2, s0 + a + (b - a) * i / n, s0 + a + (b - a) * (i + 1) / n, 0., 0., 0, -1., -1.))
-    return sorted(o, key=lambda q: q[1])
+    o = sorted(o, key=lambda q: q[1])
+    for i, q in enumerate(o):                                      # Passy: the street lies over the whole cutting, right up to the platforms, so it is the end of the tunnel (paris/map.inc, MOUND, holds the street up there)
+        if l.tag == '6' and q[0] == 9 and i and o[i - 1][0] == 8 and o[i + 1][0] == 0 and N.stn[o[i + 1][5]]['name'] == 'Passy': o[i], o[i - 1] = (8, *q[1:]), (1, *o[i - 1][1:])
+    return o
 def thin(s, y, tol=.004):
     """Leaves out heights that lie on the straight line between their neighbours."""
     keep = np.zeros(len(s), bool); keep[0] = keep[-1] = True; todo = [(0, len(s) - 1)]

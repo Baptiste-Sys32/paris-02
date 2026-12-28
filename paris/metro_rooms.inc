@@ -1011,7 +1011,7 @@ struct RoomBuild : RoomPieces {
   }
   // The outside of a way that hangs from a viaduct.
   void outside(int i) {
-    const Finish wall_ = tiles(TI_BEVEL, 0xe9e4d6, .14f), iron = S(0x6d8076, M_METAL, .5f, 0, .3f);
+    const Finish wall_ = S(0xcdb98d, M_BRICK, .85f), iron = S(0x66716a, M_METAL, .5f, 0, .3f), pane = S(0x74898b, M_PLAIN, .07f);  // brick below, a band of panes in iron above
     for (const Cell &a : G.cell[i]) {
       const float w = a.w + .2f, lo = -.42f, hi = 2.98f;
       std::vector<Span> v{{0, a.L}};
@@ -1032,7 +1032,14 @@ struct RoomBuild : RoomPieces {
           const vec2 e = a.v * (s * w);
           wall(p + e, q + e, a.v * s, ya + lo, yb + lo, ta, tb, wall_, t.a, ya);
           wall(p + e * 1.02f, q + e * 1.02f, a.v * s, ya + lo - .05f, yb + lo - .05f, ya + lo + .3f, yb + lo + .3f, iron);
-          if (!open_) wall(p + e * 1.02f, q + e * 1.02f, a.v * s, ta - .25f, tb - .25f, ta + .05f, tb + .05f, iron);
+          if (open_) continue;
+          wall(p + e * 1.02f, q + e * 1.02f, a.v * s, ta - .25f, tb - .25f, ta + .05f, tb + .05f, iron);
+          wall(p + e * 1.008f, q + e * 1.008f, a.v * s, ya + 1.20f, yb + 1.20f, ta - .25f, tb - .25f, pane);
+          for (float y : {1.14f, 1.95f}) wall(p + e * 1.015f, q + e * 1.015f, a.v * s, ya + y, yb + y, ya + y + .08f, yb + y + .08f, iron);
+          for (float x = .7f; x < t.b - t.a - .1f; x += 1.3f) {  // the uprights between them
+            const vec2 m0 = p + a.u * x, m1 = m0 + a.u * .06f;
+            wall(m0 + e * 1.013f, m1 + e * 1.013f, a.v * s, a.line(m0) + 1.2f, a.line(m1) + 1.2f, a.line(m0) + hi - .25f, a.line(m1) + hi - .25f, iron);
+          }
         }
         const float in = a.kind == RoomGraph::CORNER ? 0.f : -w;
         const Shape s{p + a.v * in, q + a.v * in, q + a.v * w, p + a.v * w};

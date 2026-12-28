@@ -86,25 +86,36 @@ struct CityKit {
       }
     }
   }
+  static constexpr int PIT = 1 << 20;  // from here on the numbers in dug mean stretches of the metro in the open that lie below the street
   // What is left of a convex outline beside the stairs that lead below the street, piece by piece. dug: the openings to look at
   template <class F> static void beside(const Shape &s, const std::vector<int> &dug, size_t from, const F &lay) {
     for (size_t i = from; i < dug.size(); i++) {
-      const StairMouth &q = gMetro.mouth[dug[i]];
-      const vec2 c{(q.x0 + q.x1) * .5f, (q.z0 + q.z1) * .5f};
-      const float hx = (q.x1 - q.x0) * .5f, hz = (q.z1 - q.z0) * .5f;
-      auto side = [&](int k) { return k == 0 ? vec2{q.cs, q.sn} : k == 1 ? vec2{-q.sn, q.cs} : k == 2 ? vec2{-q.cs, -q.sn} : vec2{q.sn, -q.cs}; };
+      vec2 out[4];    // its sides: which way is out, and how far they lie that way
+      float far_[4];
+      if (dug[i] >= PIT) {
+        const MetroMap::Pit &q = gMetro.pit[dug[i] - PIT];
+        for (int k = 0; k < 4; k++) {
+          const vec2 e = norm(q.p[(k + 1) & 3] - q.p[k]);
+          out[k] = {e.y, -e.x}, far_[k] = dot(out[k], q.p[k]);
+        }
+      } else {
+        const StairMouth &q = gMetro.mouth[dug[i]];
+        const vec2 c{(q.x0 + q.x1) * .5f, (q.z0 + q.z1) * .5f};
+        out[0] = {q.cs, q.sn}, out[1] = {-q.sn, q.cs}, out[2] = {-q.cs, -q.sn}, out[3] = {q.sn, -q.cs};
+        for (int k = 0; k < 4; k++) far_[k] = dot(out[k], c) + (k & 1 ? q.z1 - q.z0 : q.x1 - q.x0) * .5f;
+      }
       Shape rest = s;
       for (int k = 0; k < 4 && rest.n > 2; k++) {
-        const vec2 n = side(k);
+        const vec2 n = out[k];
         Shape in;
-        clip(rest, -n.x, -n.y, -dot(n, c) - (k & 1 ? hz : hx), in);
+        clip(rest, -n.x, -n.y, -far_[k], in);
         rest = in;
       }
       if (rest.n < 3) continue;  // they do not touch: it stays in one piece
       rest = s;
       for (int k = 0; k < 4 && rest.n > 2; k++) {  // cut off what lies beyond each of its sides, go on with what is left
-        const vec2 n = side(k);
-        const float d = dot(n, c) + (k & 1 ? hz : hx);
+        const vec2 n = out[k];
+        const float d = far_[k];
         Shape o, in;
         clip(rest, n.x, n.y, d, o), clip(rest, -n.x, -n.y, -d, in);
         if (o.n > 2) beside(o, dug, i + 1, lay);
@@ -140,9 +151,9 @@ struct CityKit {
     m.st = nr ? asphalt() : S(0x808080, M_PLAN, .92f);
     auto patch = [&](float xs, float zs, float w) {
       for (int i : dug) {  // an opening of the metro in it: then the road is laid round that
-        const StairMouth &q = gMetro.mouth[i];
-        const float R = (q.x1 - q.x0 + q.z1 - q.z0) * .5f, x = (q.x0 + q.x1) * .5f, z_ = (q.z0 + q.z1) * .5f;
-        if (x + R < xs || x - R > xs + w || z_ + R < zs || z_ - R > zs + w) continue;
+        vec2 lo, hi;
+        around(i, lo, hi);
+        if (hi.x < xs || lo.x > xs + w || hi.y < zs || lo.y > zs + w) continue;
         Shape s;
         s.put({xs, zs}), s.put({xs + w, zs}), s.put({xs + w, zs + w}), s.put({xs, zs + w});
         without(s, 0);
@@ -674,6 +685,23 @@ struct CityKit {
           }
         }
         const float yp = 1.0f, T = .34f;
+        float mid_[2] = {0, 0};  // below a viaduct that runs between the two roadways of a bridge their footpaths are one: half the way from this road to the other
+        for (int e = 0; e < 2 && look != SHELL; e++) {
+          const float g = e ? -1.f : 1.f;
+          if (edge[e] || b.dry || railSky().off(prev.c + prev.n * (g * (W + T))) > 0 || railSky().off(c.c + c.n * (g * (W + T))) > 0) continue;
+          float to = 1e9f;
+          for (const Cut *u : {(const Cut *)&prev, (const Cut *)&c}) {
+            float x = W + .1f, y;
+            while (x < W + 16 && !P.deck(u->c + u->n * (g * x), y, &b, 0)) x += .1f;
+            to = std::min(to, x < W + 16 ? (x - hw) * .5f : 0);
+          }
+          if (to < q.sw) continue;
+          mid_[e] = hw + to + .12f, edge[e] = true;  // a hand more: the two have to meet
+          m.st = flags();
+          strip(g > 0 ? mid_[e] : -W, g > 0 ? W : -mid_[e], CURB + .02f, CURB + .02f);
+          m.st = lime(.62f);
+          shut(at(prev, g * W, prev.lo), at(c, g * W, c.lo), at(c, g * mid_[e], c.lo), at(prev, g * mid_[e], prev.lo), at(c, 0, std::max(c.lo, prev.lo) + 50));
+        }
         for (float g : {1.f, -1.f}) {
           const Cut &u = g > 0 ? prev : c, &v = g > 0 ? c : prev;  // so that the outside faces away
           if (nr && (!road[g < 0] || half[g < 0] > .06f)) m.st = granite(1.05f), m.quad(at(v, g * hw, v.y - .05f), at(u, g * hw, u.y - .05f), at(u, g * hw, u.y + CURB + .02f), at(v, g * hw, v.y + CURB + .02f));
@@ -731,6 +759,7 @@ struct CityKit {
           for (float g : {1.f, -1.f}) {
             if (const float o = half[g < 0]; road[g < 0] && o > .06f) side(g * hw, g * (hw + o), CURB, SF_CONCRETE);
             side(g * hw, g * W, road[g < 0] ? -.03f : CURB, road[g < 0] ? SF_ASPHALT : SF_CONCRETE);
+            if (mid_[g < 0] > 0) side(g * W, g * mid_[g < 0], CURB, SF_CONCRETE);
             if (edge[g < 0]) continue;
             side(g * W, g * (W + T), yp, SF_CONCRETE);
             k.rail({at(prev, g * W, prev.y + yp), at(c, g * W, c.y + yp)}, SF_CONCRETE, "PARAPET");
@@ -1885,6 +1914,7 @@ struct CityKit {
         float to = s;
         for (float o : {0.f, 1.7f, -1.7f, 3.f, -3.f, 5.f})
           if (to = s + o; !plants().treeBy(spot(to, g, .55f), 1.2f) && !plants().itemBy(spot(to, g, .55f), 1.1f) && !plants().cabinBy(spot(to, g, .55f), .3f) && openingBy(spot(to, g, .55f), .7f) < 0) break;
+        if (railSky().off(spot(to, g, .55f)) < .3f) continue;  // no lamp grows into a viaduct
         put(lamp, to, g, .55f, 0);
       }
     furnish(i, a, e, over);
@@ -2121,9 +2151,26 @@ struct CityKit {
       const float R = (q.x1 - q.x0 + q.z1 - q.z0) * .5f, x = (q.x0 + q.x1) * .5f, z = (q.z0 + q.z1) * .5f;
       if (x + R >= x0 && x - R <= x1 && z + R >= z0 && z - R <= z1) dug.push_back((int)i);
     }
+    for (int i = 0; nr && i < (int)gMetro.pit.size(); i++) {
+      vec2 lo, hi;
+      around(PIT + i, lo, hi);
+      if (hi.x >= x0 && lo.x <= x1 && hi.y >= z0 && lo.y <= z1) dug.push_back(PIT + i);
+    }
+  }
+  static void around(int i, vec2 &lo, vec2 &hi) {  // the square that an opening of the metro lies in
+    if (i < PIT) {
+      const StairMouth &q = gMetro.mouth[i];
+      const float R = (q.x1 - q.x0 + q.z1 - q.z0) * .5f, x = (q.x0 + q.x1) * .5f, z = (q.z0 + q.z1) * .5f;
+      lo = {x - R, z - R}, hi = {x + R, z + R};
+      return;
+    }
+    const MetroMap::Pit &q = gMetro.pit[i - PIT];
+    lo = hi = q.p[0];
+    for (vec2 v : q.p) lo = {std::min(lo.x, v.x), std::min(lo.y, v.y)}, hi = {std::max(hi.x, v.x), std::max(hi.y, v.y)};
   }
   void aprons() {  // an opening of the metro in the middle of a lawn: paving round it, or the stairs would end in the grass
     for (int i : dug) {
+      if (i >= PIT) continue;
       const StairMouth &q = gMetro.mouth[i];
       const vec2 c{(q.x0 + q.x1) * .5f, (q.z0 + q.z1) * .5f}, u = vec2{q.cs, q.sn} * ((q.x1 - q.x0) * .5f + 2.2f), v = vec2{-q.sn, q.cs} * ((q.z1 - q.z0) * .5f + 1.2f);
       bool lawn = mine(c);

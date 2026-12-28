@@ -106,6 +106,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #ifdef __linux__
@@ -7386,6 +7387,11 @@ struct MetroMap {
     float r, y0, y1;
   };  // a piece of the catacombs: what is within r of the line from a to b, between two heights
   std::vector<Vault> vault;
+  struct Pit {
+    vec2 p[4];
+  };  // Paris: where a line lies in the open below the level of the street there is no land over it. Convex, counter-clockwise as x goes to z
+  std::vector<Pit> pit;
+  std::unordered_map<int, std::vector<int>> pitIn;  // per cell of the mask, those that reach into it (its bit is 16)
   static constexpr float FC = 128, FAR_ = 140;  // the openings lie in larger cells, each with all those within FAR_ of it
   static constexpr int FX = (int)((MAP_X1 - MAP_X0 + 2 * MO) / FC) + 1, FZ = (int)((MAP_Z1 - MAP_Z0 + 2 * MU) / FC) + 1;
   std::vector<std::vector<int>> hole;
@@ -7403,7 +7409,32 @@ struct MetroMap {
       for (float x = x0; x < x1 + MC; x += MC)
         if (int c = cell(std::min(x, x1), std::min(z, z1)); c >= 0) mask[c] |= bit;
   }
+  void addPit(const Pit &q) {
+    const int n = (int)pit.size();
+    pit.push_back(q);
+    vec2 lo = q.p[0], hi = q.p[0];
+    for (vec2 v : q.p) lo = {std::min(lo.x, v.x), std::min(lo.y, v.y)}, hi = {std::max(hi.x, v.x), std::max(hi.y, v.y)};
+    stamp(lo.x, hi.x, lo.y, hi.y, 16);
+    for (float z = lo.y; z < hi.y + MC; z += MC)
+      for (float x = lo.x; x < hi.x + MC; x += MC)
+        if (const int c = cell(std::min(x, hi.x), std::min(z, hi.y)); c >= 0 && (pitIn[c].empty() || pitIn[c].back() != n)) pitIn[c].push_back(n);
+  }
+  bool dugOut(float x, float z) const {  // over a line in a cutting?
+    if (!(bits(x, z) & 16)) return false;
+    if (const auto c = pitIn.find(cell(x, z)); c != pitIn.end())
+      for (int i : c->second) {
+        const Pit &q = pit[i];
+        bool in = true;
+        for (int k = 0; k < 4 && in; k++) {
+          const vec2 a = q.p[k], e = q.p[(k + 1) & 3] - a;
+          in = e.x * (z - a.y) - e.y * (x - a.x) >= 0;
+        }
+        if (in) return true;
+      }
+    return false;
+  }
   bool open(float x, float z) const {  // over a stair opening?
+    if (dugOut(x, z)) return true;
     if (!(bits(x, z) & 2)) return false;
     for (int i : holes(x, z))
       if (const StairMouth &m = mouth[i]; m.sn == 0 ? x > m.x0 && x < m.x1 && z > m.z0 && z < m.z1 : m.gap(x, z) <= 0) return true;
@@ -7964,6 +7995,7 @@ struct MetroMap {
 #include "paris/rooms_load.inc"
 #include "paris/metro_graph.inc"
 static MetroMap gMetro;
+#include "paris/rail_sky.inc"
 
 // ---- the trams: where they run ----
 // Two tracks down the middle of a street, trams keeping right. `at` counts along the street, south or east; seen that way the track of way 0 lies on the right,

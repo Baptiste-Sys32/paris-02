@@ -80,6 +80,8 @@ static vec4 whither(int stn, int dir) {
   const MetroLine &l = gMetro.line[gMetro.stn[stn].line];
   return (l.ends(stn, dir) ? MetroSigns::ended : MetroSigns::onto)[gMetro.stn[stn].line * 2 + dir];
 }
+struct HallLook;
+struct HallShape;
 struct WayKit {
   typedef std::vector<WayCut> Cuts;
   Kit &k;
@@ -425,7 +427,13 @@ struct WayKit {
       m.X = mat4();
     }
   }
-  void viaduct() {
+  // Viaducts with a look of their own, see metro_sky.inc.
+  std::vector<float> posts(float a, float b, float step, float wide = 2.75f) const;
+  void support(const WayCut &o, char on, float low, float wide), soffit(const Cuts &rough, float hw, float kg, float y, unsigned brick, float bay = 1.7f), skyway(char on), arcade(const Cuts &rough, const std::vector<bool> &bank, float hw);
+  std::vector<float> colonnade(const Cuts &rough, float hw);
+  void skyHall(const HallLook &look, const HallShape &h, int stn);
+  void viaduct();
+  void trough() {
     const Cuts c = whole(fine ? .02f : .2f), rough = whole(.08f, 12);
     const float hw = tube.side + .6f;
     sheet(c, {-hw + .3f, RAIL_BED, -1}, {hw - .3f, RAIL_BED, 1}, true, tiles(TI_BORE, 0x5b5852, .95f));
@@ -454,6 +462,11 @@ struct WayKit {
 };
 #include "metro_gates.inc"
 #include "metro_looks.inc"
+#include "metro_sky.inc"
+void WayKit::viaduct() {
+  const char on = skyOn(l.name, (q.s0 + q.s1) * .5f);
+  on ? skyway(on) : trough();
+}
 
 // ---- platform halls ----
 void WayKit::hall() {
@@ -560,7 +573,8 @@ void WayKit::hall() {
       auto lay = [&](vec3 p, vec3 q_, vec2 x, vec2 y) {  // seen, and trodden on
         laid(m, kit.slab, [&] { sheet(c, p, q_, true, kit.floor); });
         const bool turn = w * in < 0;
-        (w > 0) != turn ? floor(r, x, y, UP, THICK, SF_CONCRETE) : floor(r, y, x, UP, THICK, SF_CONCRETE);
+        const float thick = s.air == 6 ? THICK - UP : THICK;  // counted from the rails. On a viaduct stairs pass close below it
+        (w > 0) != turn ? floor(r, x, y, UP, thick, SF_CONCRETE) : floor(r, y, x, UP, thick, SF_CONCRETE);
       };
       if (!h) lay({in * .42f, UP, w}, {F, UP, 0}, e, f);
       else {
@@ -619,7 +633,10 @@ void WayKit::hall() {
     }
     return false;
   };
-  if (s.air) {
+  if (shape.sky) {
+    skyHall(*look, shape, stn);
+    if (!fine) return;
+  } else if (s.air) {
     const Finish iron = look ? S(look->beam, M_PLAIN, .22f) : S(0x6d8076, M_METAL, .5f, 0, .3f), pane = S(0xb8ccca, M_PANE, .1f, 0, .05f), roof = S(0x8f979a, M_CORRUGATE, .5f), brick = tiles(TI_BEVEL, 0xe9e4d6, .14f), wood = S(look ? look->arch : 0xd8d2c2, M_PLAIN, .6f);
     for (float w : {1.f, -1.f}) {
       const float V = w > 0 ? R_ : L_;
@@ -883,7 +900,7 @@ void WayKit::hall() {
           }
         return vec2{lo + UP, std::max(lo, hi) + UP};
       };
-      const HallSkin last = look && look->ends ? hallSkin(look->ends, 0xf3f1ea) : HallSkin{kit.wall, laid_};
+      const HallSkin last = look && look->ends ? hallSkin(look->ends, look->wall) : HallSkin{kit.wall, laid_};
       laid(m, last.k, [&] {
         curtain(in, 0, twin ? -C - W : C - W, C + W, X, [&](float mid, float v) { return lim(mid, v, false); }, -g, last.f);
         for (auto *d : dd)

@@ -12,6 +12,7 @@ inline void WalkNet::build() {
   for (auto *v : {&city().fence, &city().gwall})  // and the railings and walls
     for (auto &t : *v)
       for (auto &e : t) wall.add(e.a, e.b);
+  for (auto &q : gMetro.pit) wall.add(q.p[0], q.p[1]), wall.add(q.p[2], q.p[3]), wall.add(q.p[1], q.p[2]);  // and the walls of the cuttings of the metro
   auto blocked = [&](vec2 a, vec2 b) {  // does a building line lie between them?
     bool hit = false;
     const vec2 m = (a + b) * .5f;

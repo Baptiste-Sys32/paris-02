@@ -45,7 +45,7 @@ static bool gRailAll = true;
 static bool gRailAll = false;
 #endif
 // The lines that have their stations. The others are only drawn on the transport map: no train runs there, and nothing of them is built.
-static const char *const RAIL_OPEN[] = {"1", "3", "3bis", "8", "9", "11"};
+static const char *const RAIL_OPEN[] = {"1", "3", "3bis", "6", "8", "9", "11"};
 static bool railOpen(const char *name) {
   for (const char *n : RAIL_OPEN)
     if (!strcmp(n, name)) return true;
@@ -76,6 +76,7 @@ static int railRow(const RailLineRow &l, const RailPath &t, float s) {
     if (const RailPartRow &q = RAIL_PART[i]; in(q.s0, q.s1) || (q.o0 >= 0 && in(std::min(q.o0, q.o1), std::max(q.o0, q.o1)))) return i;
   return -1;
 }
+static constexpr float RAIL_LOW = -.36f;  // the bed under the rail heads
 static bool railAir(int row) { return row >= 0 && (RAIL_PART[row].kind == 6 || RAIL_PART[row].kind == 9 || (RAIL_PART[row].kind == 0 && RAIL_STN[RAIL_PART[row].flags].air)); }  // does it lie in the open?
 static float railRoom(const RailPartRow &q, float g, bool wide) {  // from the middle to the outer side of all that belongs to a piece
   return q.kind == 0 ? (wide ? 9.9f : !strcmp(RAIL_STN[q.flags].name, "Porte de Champerret") ? 10.9f : 7.5f) : q.kind == 6 ? g * .5f + 3.2f : g * .5f + (wide ? 2.6f : 2.f) + (q.kind == 9 ? .6f : 0);
@@ -138,6 +139,20 @@ void MetroMap::paris() {
         if (!high || terrainY(c.p.x, c.p.z) > c.p.y + 1.9f) stamp(c.p.x - r, c.p.x + r, c.p.z - r, c.p.z + r, high || q.kind == 9 || (!q.kind && stn[q.flags].air) ? 1 | 8 : 1);
       }
       part.push_back(p);
+      if (railAir(i)) {  // where the land is higher than the bed of the track or the platforms there is none
+        const int k = std::max(1, (int)ceilf((q.s1 - q.s0) / 4));
+        const float top = q.kind ? RAIL_LOW + .1f : .72f, r = q.kind == 9 ? 2.4f : q.kind ? 2.5f : 7.05f;
+        auto high = [&](const WayCut &c, float w) {
+          const vec3 a = c.p + c.r * (w * (q.kind ? c.g * .5f + r : r)), b = c.p;
+          return terrainY(a.x, a.z) > c.p.y + top || terrainY(b.x, b.z) > c.p.y + RAIL_LOW + .1f;
+        };
+        for (int j = 0; j < k; j++) {
+          const WayCut a = wayCut(l.tr, q, (float)j / k), b = wayCut(l.tr, q, (j + 1.f) / k);
+          if (!high(a, -1) && !high(a, 1) && !high(b, -1) && !high(b, 1)) continue;
+          auto at = [&](const WayCut &c, float w) { const vec3 o = c.p + c.r * (w * (q.kind ? c.g * .5f + r : r)); return vec2{o.x, o.z}; };
+          addPit({{at(a, -1), at(b, -1), at(b, 1), at(a, 1)}});
+        }
+      }
       if (q.kind != 8) continue;
       for (int e = 0; e < 2; e++)
         if (railAir(railRow(w, l.tr, e ? q.s1 + .3f : q.s0 - .3f))) {

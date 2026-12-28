@@ -7,6 +7,7 @@
 // ============================================================================
 #include "data.inc"
 
+static std::vector<std::vector<vec2>> railGround();  // see paris/rooms_load.inc
 struct Paris {
   static constexpr float X0 = -5120, X1 = 5120, Z0 = -4416, Z1 = 4416;  // the frame of the map
   static constexpr float SEA = 28.5f, QUAY = 0, RIVER = -2.2f, BED = -9;  // SEA: metres above the sea at y = 0
@@ -297,6 +298,7 @@ struct Paris {
     suburbs();
     bends();
     corners();
+    openGround();
     quarry();
     ponds();
     for (int n = r.num(1); n > 0; n--) {
@@ -391,6 +393,23 @@ struct Paris {
           for (int n = 0; n < 4; n++) y += p[n] * s[m] * h[std::max(0, std::min(nz - 1, b + m - 1)) * nx + std::max(0, std::min(nx - 1, a + n - 1))];
         g[(size_t)j * GX + i] = std::max(4.2f, y * .1f - SEA);
       }
+    mounds();
+  }
+  // Where the measured heights leave too little room over a tunnel, close to a place where it comes out of a slope: from a to b the street lies at least so high.
+  void mounds() {
+    struct Mound {
+      vec2 a, b;
+      float ya, yb, r, out;  // full height within r of that line, the old one again `out` metres further on
+    };
+    static const Mound MOUND[] = {{{-3803, -622}, {-3777, -583.8f}, 19.2f, 18.9f, 7, 30}};  // Passy, line 6
+    for (auto &q : MOUND)
+      for (int j = std::max(0, (int)((std::min(q.a.y, q.b.y) - q.r - q.out - Z0) / STEP)); j <= std::min(GZ - 1, (int)((std::max(q.a.y, q.b.y) + q.r + q.out - Z0) / STEP) + 1); j++)
+        for (int i = std::max(0, (int)((std::min(q.a.x, q.b.x) - q.r - q.out - X0) / STEP)); i <= std::min(GX - 1, (int)((std::max(q.a.x, q.b.x) + q.r + q.out - X0) / STEP) + 1); i++) {
+          const vec2 p{X0 + i * STEP, Z0 + j * STEP}, e = q.b - q.a;
+          const float t = sat(dot(p - q.a, e) / dot(e, e)), d = len(p - q.a - e * t);
+          float &y = g[(size_t)j * GX + i];
+          y = std::max(y, lerp(y, lerp(q.ya, q.yb, t), smooth(q.r + q.out, q.r, d)));
+        }
   }
   // Where two streets meet at a narrow angle the building line runs out into a blade. Paris cuts such corners off: here with a front
   // a few metres wide, always inside the old line. What the street leaves on the tip stays open pavement; strips too thin for any house go.
@@ -483,6 +502,86 @@ struct Paris {
       for (vec2 q : f.p) n += siteAt(q, false) >= 0;
       return n == f.p.size(); }), front.end());
     blunt.gone = (int)(n - front.size());
+  }
+  // Where a line of the metro runs in the open through a block, that ground is taken out of the building lines: they go on along the railway then, and the houses look at the trains.
+  void openGround() {
+    for (std::vector<vec2> &b : railGround()) {
+      if (size(b) < 0) std::reverse(b.begin(), b.end());
+      struct Cross {
+        int ring, side, bside;
+        float t, u;  // how far along the side of the ring, and of the ground
+        bool in;     // the ring goes into the ground there
+        vec2 p;
+      };
+      std::vector<Cross> x;
+      const int m = (int)b.size();
+      for (int r = 0; r < (int)front.size(); r++) {
+        const std::vector<vec2> &f = front[r].p;
+        for (int i = 0, n = (int)f.size(); i < n; i++)
+          for (int j = 0; j < m; j++) {
+            const vec2 a = f[i], d = f[(i + 1) % n] - a, e = b[j], g = b[(j + 1) % m] - e, o = e - a;
+            const float k = d.x * g.y - d.y * g.x;
+            if (fabsf(k) < 1e-6f) continue;
+            const float t = (o.x * g.y - o.y * g.x) / k, u = (o.x * d.y - o.y * d.x) / k;
+            if (t >= 0 && t < 1 && u >= 0 && u < 1) x.push_back({r, i, j, t, u, k < 0, a + d * t});
+          }
+      }
+      auto next = [&](const Cross &c, bool ring) {  // the one that follows along the ring, or backwards round the ground
+        int best = -1;
+        float way = 1e9f;
+        for (int i = 0; i < (int)x.size(); i++) {
+          if (ring && x[i].ring != c.ring) continue;
+          const float all = ring ? (float)front[c.ring].p.size() : (float)m;
+          float w = ring ? x[i].side + x[i].t - c.side - c.t : c.bside + c.u - x[i].bside - x[i].u;
+          if (w <= 1e-5f) w += all;
+          if (w < way) way = w, best = i;
+        }
+        return best;
+      };
+      std::vector<Area> fresh;
+      std::vector<char> done(x.size(), 0);
+      for (int s = 0; s < (int)x.size(); s++) {
+        if (x[s].in || done[s]) continue;
+        Area o = front[x[s].ring];
+        o.p.clear();
+        for (int c = s, guard = 0; guard < 400 && !done[c]; guard++) {
+          done[c] = 1;
+          const std::vector<vec2> &f = front[x[c].ring].p;
+          const int e = next(x[c], true), n = (int)f.size();
+          if (e < 0 || !x[e].in) break;
+          o.p.push_back(x[c].p);
+          int steps = x[e].side - x[c].side;
+          if (steps < 0 || (steps == 0 && x[e].t <= x[c].t)) steps += n;
+          for (int i = 1; i <= steps; i++) o.p.push_back(f[(x[c].side + i) % n]);
+          o.p.push_back(x[e].p);
+          const int z = next(x[e], false);
+          if (z < 0 || x[z].in) break;
+          steps = x[e].bside - x[z].bside;
+          if (steps < 0 || (steps == 0 && x[e].u <= x[z].u)) steps += m;
+          for (int i = 0; i < steps; i++) o.p.push_back(b[(x[e].bside - i + m) % m]);
+          c = z;
+        }
+        std::vector<vec2> q;
+        for (vec2 v : o.p)
+          if (q.empty() || len(v - q.back()) > .3f) q.push_back(v);
+        while (q.size() > 2 && len(q.back() - q[0]) < .3f) q.pop_back();
+        o.p = q;
+        o.lo = {1e9f, 1e9f}, o.hi = {-1e9f, -1e9f};
+        for (vec2 v : o.p) o.lo = {std::min(o.lo.x, v.x), std::min(o.lo.y, v.y)}, o.hi = {std::max(o.hi.x, v.x), std::max(o.hi.y, v.y)};
+        if (o.p.size() > 2 && size(o.p) > 60) fresh.push_back(o);
+      }
+      std::vector<char> hit(front.size(), 0);
+      for (auto &c : x) hit[c.ring] = 1;
+      for (size_t r = 0; r < front.size(); r++) hit[r] |= !front[r].p.empty() && front[r].hi.x < b[0].x + 200 && front[r].lo.x > b[0].x - 200 && inside(b, front[r].p[0]);
+      size_t w = 0;
+      for (size_t r = 0; r < front.size(); r++)
+        if (!hit[r]) {
+          if (w != r) front[w] = std::move(front[r]);
+          w++;
+        }
+      front.resize(w);
+      front.insert(front.end(), fresh.begin(), fresh.end());
+    }
   }
   // The streets end with the city, the plan of the parks and squares does not: those out there, in the middle of nowhere, are left out.
   void suburbs() {

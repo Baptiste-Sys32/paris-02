@@ -199,6 +199,7 @@ Plants::Plants() {
       float y;
       if (!settle(p, BACK[k], ROOM[k], y)) return;
       if (openingBy(p, k == 3 ? 1.7f : k == 4 ? 2.6f : k == 5 ? 2.2f : 1.f) >= 0) return;  // the stairs to the metro are there now
+      if (bool sunk = false; railSky().off(p, &sunk) < (sunk ? 1.f : k >= 3 && k < 6 ? .5f : -9)) return;  // or a line in the open
       q.kind = KIND[k], q.p = {p.x, y, p.y};
       const bool by = kerb.near(p, 12, g, &u);
       q.yaw = by && len(g - p) > .02f ? atan2f(g.y - p.y, g.x - p.x) : (i * 37 % 100) * .0628f;
@@ -237,8 +238,24 @@ Plants::Plants() {
     q.pit = g == City::PAVED || g == City::ROADWAY;
     if (g == City::COVER + Paris::GRAVES && hi < 5) q.kind = 255;
   });
-  auto put = [&](const Tree &q) {
+  // Where a train comes out over the river the trees are young ones: nothing hides what there is to see from its windows. On the left of the way from a to b, so far out.
+  struct Vista {
+    vec2 a, b;
+    float out, tall;
+  };
+  static const Vista VISTA[] = {{{-3733.5f, -514.7f}, {-3675.8f, -427}, 75, 6.8f}};  // line 6 before the bridge of Bir-Hakeim: the Eiffel Tower
+  auto put = [&](const Tree &raw) {
+    Tree q = raw;
+    for (auto &s : VISTA) {
+      const vec2 e = s.b - s.a, w = vec2{q.p.x, q.p.z} - s.a;
+      const float L = len(e), u = dot(w, e) / L, v = (w.x * e.y - w.y * e.x) / L;  // v: to the left
+      if (u < 0 || u > L || v < 0 || v > s.out || q.tall <= s.tall) continue;
+      q.wide *= s.tall / q.tall, q.tall = s.tall;
+    }
     const int c = City::tileOf(q.p.x, q.p.z);
+    if (bool deep = false; q.kind != 255)  // beside a viaduct a tree is pruned back to its girders, under it none can stand
+      if (const float o = railSky().off({q.p.x, q.p.z}, nullptr, &deep); o < 1.7f) q.kind = 255;
+      else if (!deep && o < q.wide * 1.15f) q.tall *= lerp(.8f, 1.f, sat(o / q.wide)), q.wide = std::max(o * .76f - .2f, 1.1f);
     if (q.kind == 255 || c < 0 || treeBy({q.p.x, q.p.z}, 1.6f) || itemBy({q.p.x, q.p.z}, 1.3f)) return lost++, false;
     for (auto &o : item[c])
       if ((o.kind == PR_COLUMN || o.kind == PR_KIOSK || o.kind == PR_TOILET) && len(o.p - q.p) < 2.6f) return lost++, false;

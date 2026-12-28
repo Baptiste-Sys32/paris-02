@@ -51,6 +51,26 @@ struct RoomMoveRow {      // things of the street that stand where an opening is
 };
 #include "rooms.inc"
 
+// The ground that the open stretches of the lines in use need where houses would stand.
+static std::vector<std::vector<vec2>> railGround() {
+  std::vector<std::vector<vec2>> o;
+  for (auto &q : ROOM_OUTLINE) {
+    if (q.kind) continue;
+    std::vector<vec2> p(ROOM_EDGE + q.p0, ROOM_EDGE + q.p1);
+    bool runs = false;
+    for (auto &l : RAIL_LINE)
+      for (int i = l.bit0; i < l.bit1 && !runs && railOpen(l.name); i++) {
+        const RailBitRow &b = RAIL_BIT[i];
+        for (float s = 0; s < b.L && !runs; s += 8) {
+          const float e = b.a + b.k * s * .5f;
+          runs = Paris::inside(p, {b.x + cosf(e) * s, b.z + sinf(e) * s});
+        }
+      }
+    if (runs) o.push_back(p);
+  }
+  return o;
+}
+
 // Ends of ways: a hall, another way (joined at the first or last point), a platform of a station, an opening.
 struct RoomNode {
   enum Kind { HALL, WAY, PLATFORM, MOUTH } kind;
