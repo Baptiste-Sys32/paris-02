@@ -42,6 +42,7 @@ struct HallLook {
                          // x such pairs of tubes under a slim rail on many thin rods
                          // f none that hangs: tubes under the lip of a hall of steel
                          // h none that hangs: they are hidden behind the edges of a canopy, see `f` in has
+                         // on lines 8 and 10: j a grey housing along the walls with tubes below it, i tubes up in the little arches of I, near the walls
   unsigned iron;         // its colour
   const char *side[2];   // along the right wall and the left one, from the near end to the far one, see hallLen
   char ends = 0;         // the tiles of the walls at its two ends, if they are others
@@ -62,6 +63,7 @@ struct HallLook {
                          // on lines 8 and 10, all in metro_left.inc: I short tubes below the lamps r, F a row of pale slabs between the edge and the studs, B spots of another colour in the crown, A a row of amber lamps on the ribs of T,
                          // S no bench along the whole wall but a piece of it under every row of seats,
                          // V low slabs of concrete across the vault near its ends, q the floor is black and shines, < this row is for the left side alone, and another one for the right
+                         // O stones that carry the beams of I, and under some of those trays of blue metal,
                          // Y spare rails between the tracks
   unsigned shell2 = 0;   // of every other shell, or of one bowl in a row
   unsigned wing = 0;     // V: the colour of the panel behind the seats
@@ -80,6 +82,7 @@ static constexpr unsigned SK_BLACK = 0x232325, SK_GREEN = 0x4a654b, SK_BLUEGREY 
 // q seats under a poster, and beside them a shelf of steel to lean on,
 // H a poster in a steel frame that leans out over the platform, two short tubes over it, J the same with seats before it,
 // w three show cases in a hall of steel, z the same with seats before them, k lockers with a map,
+// 1 three black cases with a screen in each under one dark board,
 // 4 a long wall of pictures about cars, on a foot of steel, 2 white tubes to lean on, bent like the backs of two chairs, 8 a long low box in the tiles of the wall,
 // 6 the name over an oval board that tells of the old frames, 3 a white door with slats in a shallow niche with a round head
 // In the halls of M every letter has a bay of 5 m from door to door for itself, and a dot leaves one bare. There T is two tall posters in lit frames, U one of them and a post to call for help, G a wide one that glows, on a field of grey
@@ -255,6 +258,11 @@ static const HallLook HALL_LOOK[] = {
     {"8", "Opera", 'P', 'b', 0, 3.05f, 0, 0xefeade, 0x2f5a3c, 'c', 'e', 1.30f, .44f, 1.97f, nullptr, 'm', 0x3a3c3f, 'a', 0xf3832e, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n D n p n s n v v n D n p n b n D n p n s n D n", "n s n D n b n p n D n s n p n D n v n s n p n D n"}, 0, TILE_WHITE, "r"},
     {"8", "Reuilly - Diderot", 'B', 'b', .04f, 0, 0, 0, 0x1f5a3e, 'c', 'e', 2.10f, .36f, 1.98f, nullptr, 'c', 0, 'a', 0x86bd1c, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n s n p n s n Z n s n d n s n v n s n p n s n", "s n d n s n b n s n p n s n v n s n p n s n p"}, 0, TILE_WHITE, "rd"},
     {"10", "Javel - Andre Citroen", 'B', 'b', 0, 0, 0, 0, 0x3f8058, '-', 'e', 2.40f, .30f, 2.0f, nullptr, 'm', 0x2b2c2f, 'm', 0xcbc4b6, 5, 'b', 0x8d9092, 'r', 0xe8e8e2, {"4 n s p n s n 3 n p s n v n s n", "4 n s n p n s n v n s 3 n p n s"}, 0, TILE_WHITE, "3rBv"},
+    {"8", "Concorde", 'I', 'q', 0, 0, 0x673a59, 0xf0ede4, 0x77797a, '-', 'e', 2.0f, .32f, 2.11f, "CONCORDE", '-', 0, 'm', 0xaa88cb, 4, 'b', 0xb9b3c4, 'a', 0x3f2a3a, {"n A n 1 n A n 1 n A n v v n 1 n A n", ""}, 0, 0xf2f1ec, "r"},
+    {"8", "Concorde", 'I', 'q', 0, 0, 0x673a59, 0xf0ede4, 0x77797a, '-', 'e', 2.0f, .32f, 2.11f, "CONCORDE", '-', 0, 'm', 0xaa88cb, 6, 'b', 0xb9b3c4, 'a', 0x3f2a3a, {"", "n A n A n b n A n A n v n A n A n"}, 0, 0xf2f1ec, "r<"},
+    {"8", "Ecole Militaire", 'I', 'b', 0, 0, 0x787c80, 0xe8e4d8, 0x2b6046, '-', 'e', 2.10f, .42f, 2.11f, nullptr, 'm', 0xc4c8ca, 'a', 0xbdde24, 5, 'w', 0x9a9da0, 'j', 0x9a9da0, {"n J n J n b n H n J n J n v n J n", "n J n H n J n v n J n J n b n J n"}, 0, TILE_WHITE, "r"},
+    {"10", "Avenue Emile Zola", 'I', 'b', 0, 0, 0x3d5375, 0xf0ede4, 0x2b6046, '-', 'e', 2.40f, .30f, 2.11f, nullptr, 'm', 0x9a9c9e, 'a', 0x5a7fc4, 5, 'w', 0x9a9da0, 't', 0x8f8d88, {"n s n p n s n Z n s n p n v s n", "n s n Z n s n p n s n s n v p n"}, 0, TILE_WHITE, "Or"},
+    {"10", "Charles Michels", 'I', 'b', 0, 0, 0x9a9b9d, 0xdedcd2, 0x82402f, 'c', 'e', 2.50f, .35f, 2.11f, nullptr, 'm', 0xc4c8ca, 'a', 0xf0de1e, 5, 'w', 0x9a9da0, 'i', 0x9a9da0, {"n J n H J n Z n J n H n v n J n", "n J n J n v n J H n b n J n J n"}, 0, TILE_WHITE, "rK", 0, 0x3157bd},
 };
 static const HallLook *hallLook(int stn, bool left = false) {  // left: what its left side has of its own, mostly nothing
   static const std::vector<const HallLook *> all = [] {
@@ -389,6 +397,7 @@ static float hallLen(const HallLook &k, char c) {
   switch (c) {
     case '6': return std::max(k.pw, 1.75f) + .1f;
     case '3': return 1.9f;
+    case '1': return 4.2f;
     case '2': return 2.6f;
     case '4': return 14.1f;
     case '8': return 7.2f;
@@ -1394,7 +1403,7 @@ struct HallDress {
     if (h.wide && g < 0) return -ISLE_MID;
     return h.wall(g, 3.3f) - g * (k.lamp == 'a' ? 1.45f : k.lamp == 'm' ? 1.0f : 1.3f);
   }
-  static float lampY(const HallLook &k) { return k.vault == 'M' ? 3.6f : k.lamp == 'b' ? 3.05f : k.lamp == 'a' ? 2.95f : k.lamp == 'o' ? 2.85f : k.lamp == 'c' ? (k.vault == 'T' ? 3.45f : 3.05f) : k.lamp == 't' || k.lamp == 'p' ? 3.05f : k.lamp == 's' ? 3.02f : strchr("xy", k.lamp) ? 3.12f : k.lamp == 'd' ? 3.0f : k.lamp == 'm' ? 3.1f : k.vault == 'U' ? 3.45f : 3.32f; }  // their lower edge
+  static float lampY(const HallLook &k) { return k.vault == 'M' ? 3.6f : k.lamp == 'b' ? 3.05f : k.lamp == 'a' ? 2.95f : k.lamp == 'o' ? 2.85f : k.lamp == 'c' ? (k.vault == 'T' ? 3.45f : 3.05f) : k.lamp == 't' || k.lamp == 'p' ? 3.05f : k.lamp == 's' ? 3.02f : strchr("ji", k.lamp) ? 3.34f : strchr("xy", k.lamp) ? 3.12f : k.lamp == 'd' ? 3.0f : k.lamp == 'm' ? 3.1f : k.vault == 'U' ? 3.45f : 3.32f; }  // their lower edge
   float lampV(float g) const { return lampV(k, h, g); }
   float lampY() const { return lampY(k); }
   // Where the board with the minutes hangs on that side: across, how high its middle, and how much further up its rods go.
@@ -1493,6 +1502,7 @@ struct HallDress {
     }
     if (k.lamp == 'p') tray(g, v, y, vec2{a, b});
     if (k.lamp == 'g') globes(g);
+    if (strchr("ji", k.lamp)) lampLeft(g, v, y, vec2{a, b});
     if (k.lamp == 's') {  // along the wall, thrown down on it
       const float V_ = V(g, 3);
       const vec2 r = row(V_ - g * .3f, 3.1f);
@@ -1570,7 +1580,7 @@ struct HallDress {
     for (float x : {-3.2f, half * .72f}) {
       float off = 1e9f, to = x;  // not before a name: over the gap between two things on the wall
       for (size_t i = 0; i + 1 < side.size(); i++)
-        if (strchr("bBLvtgSCMWQPeZEkwz348", side[i].what) || strchr("bBLvtgSCMWQPeZEkwz348", side[i + 1].what)) continue;  // nor inside a box
+        if (strchr("bBLvtgSCMWQPeZEkwz1348", side[i].what) || strchr("bBLvtgSCMWQPeZEkwz1348", side[i + 1].what)) continue;  // nor inside a box
         else if (const float q = (side[i].u + side[i].len * .5f + side[i + 1].u - side[i + 1].len * .5f) * .5f; fabsf(q - x) < off) off = fabsf(q - x), to = q;
       if (h.wide && g < 0) to = x < 0 ? -11.8f : 11.8f;  // between the seats and the names in the middle of the island
       Dig d = here(to);
@@ -1681,6 +1691,8 @@ struct HallDress {
   void extrasLeft();
   void spots() const;
   void slabs() const;
+  void lampLeft(float g, float v, float y, vec2 row) const;
+  void stones() const;
   void netting() const;
   void sheets9() const;
   void paler(float g) const;
@@ -1796,7 +1808,7 @@ void HallDress::wallThings(float g) {
       case 'a':
         slab(q.u, 0, g, k.pw, k.low, k.low + k.ph, out, name, .05f, LookArt::rim(k)), maps(q.u, 0, g, out);
         break;
-      case '2': case '4': case '8': case '3': case '6': itemLeft(d, q.u, q.what, g, out, ad); break;
+      case '1': case '2': case '4': case '8': case '3': case '6': itemLeft(d, q.u, q.what, g, out, ad); break;
       case 'r': poster(q.u, 0, g, LookArt::red, 4, 3, foot, k.frame), seats(d, 0, g); break;
       case 'X': deepCase(d, q.u, g, Posters::wideAt(stn, ad++)); break;
       case 'x': case 'Z': case 'E': item9(d, q.u, q.what, g, ad); break;

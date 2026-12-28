@@ -169,6 +169,19 @@ void HallDress::itemLeft(Dig &d, float u, char what, float g, float out, int &ad
       break;
     }
     case '4': chest(d, 0, g, 14.0f, 2.02f, .55f, LookArt::wheels[g < 0], S(0xc9ccce, M_METAL, .4f, 0, .4f), .04f); break;
+    case '1': {  // black cases as tall as a man, a row of upright screens in them
+      const float X = 1.95f, v = V(g, 0) - g * .20f;
+      const int back = g > 0 ? 32 : 16;
+      d.block({-X, .10f, v}, {X, 2.62f, V(g, 0)}, S(0x17181a, M_PLAIN, .28f), 4 | back), d.block({-X + .06f, 0, v + g * .05f}, {X - .06f, .10f, V(g, 0)}, black, 4 | 8 | back);
+      for (int i = 0; i < 4; i++) {
+        const float x = -1.44f + i * .96f;
+        const vec4 uv = Posters::wideAt(stn, ad + i);
+        d.sign({x, 1.32f, v - g * .008f}, .80f, 1.42f, {0, 0, -g}, {lerp(uv.x, uv.z, .30f), uv.y, lerp(uv.x, uv.z, .72f), uv.w}, .26f);
+      }
+      ad += 4;
+      d.hard({-X, 0, v}, {X, 2.62f, V(g, 0)}, SF_METAL);
+      break;
+    }
   }
 }
 
@@ -213,6 +226,34 @@ void HallDress::slabs() const {
       });
     }
 }
+// ---- lamps that hang otherwise. v, y: where those of the other halls would; r: from where to where along the hall ----
+void HallDress::lampLeft(float g, float v, float y, vec2 r) const {
+  const Finish iron = S(k.iron, M_PLAIN, .35f);
+  if (k.lamp == 'j') {  // a housing before the wall, over the posters that lean out
+    const float v0 = V(g, 3.4f);
+    w.bar(along(r.x, r.y), v0 - g * .26f, 0, UP + 3.38f, UP + 3.60f, .26f, iron, true);
+    glow(7.2f, {{v0 - g * .46f, 3.365f}, {v0 - g * .30f, 3.365f}}, LookArt::gaps, .30f);
+  } else if (k.lamp == 'i') {  // tubes in the little arches: the heavy beams cut them into pieces
+    const float bay = (h.R - h.L) / roundf((h.R - h.L) / 2);  // as wide as girders() makes them
+    for (int i = 0; i < 2; i++) {
+      const float c = (g > 0 ? h.R : h.L) - g * bay * (i + .5f);
+      glow(7.2f, {{c - .07f, 4.06f}, {c, 4.0f}, {c + .07f, 4.06f}}, LookArt::gaps, .34f);
+    }
+  }
+}
+// ---- O: blocks of stone on top of the walls carry the beams, and under every third of those lies a tray of blue metal for what drips ----
+void HallDress::stones() const {
+  const float a = -half + .27f, L = 2 * half - .54f, y0 = h.CROWN - .60f;
+  const Finish stone = S(0xb9b4a6, M_STONE, .85f), tray_ = S(0x2a4a9c, M_METAL, .25f, 0, .5f);
+  for (int i = 0, n = (int)roundf(L / 4.4f); i <= n; i++) {
+    Dig d = here(a + L * i / n);
+    for (float g : {1.f, -1.f}) {
+      if (i && i < n) d.block({-.27f, y0 - .26f, V(g, 3) - g * .24f}, {.27f, y0, V(g, 3)}, stone, 8 | (g > 0 ? 32 : 16));
+      if (i % 3 != (g > 0 ? 1 : 2)) continue;
+      d.block({-.42f, y0 - .05f, g * 3.3f}, {.42f, y0 - .03f, g * 6.2f}, tray_);
+    }
+  }
+}
 
 // What a hall has besides, by the letters of HallLook::has that only this file knows.
 void HallDress::extrasLeft() {
@@ -243,4 +284,5 @@ void HallDress::extrasLeft() {
   if (has('v')) sheets9();
   if (has('B')) spots();
   if (has('V')) slabs();
+  if (has('O')) stones();
 }
