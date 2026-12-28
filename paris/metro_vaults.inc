@@ -133,6 +133,19 @@ void LookArt::deep(const std::function<void(vec4 &, int, int, const std::functio
         for (int j = 0; j < 9; j++) p.disc(q, x + r.r(-22, 22), y + r.r(-26, 26), r.r(1.2f, 3.4f));
     }
   });
+  add(plates, 256, 240, [](Paint &p) {  // four sheets of iron with two rows of rivets round each, in the colour of what they lie on
+    p.all(0xdcdcdc);
+    for (int i = 0; i < 4; i++) {
+      const float x = (i & 1) * 128.f, y = (i >> 1) * 120.f;
+      p.fill(i == 1 || i == 2 ? 0xd2d2d2 : 0xe8e8e8, x, y, 128, 120), p.fill(0x7c7c7c, x, y, 128, 2.5f), p.fill(0x8a8a8a, x, y, 2.5f, 120), p.fill(0xffffff, x + 2.5f, y + 117, 125, 2);
+      for (float in : {8.f, 17.f}) {
+        for (int k = 0; k < 13; k++)
+          for (float e : {y + in, y + 120 - in}) p.disc(0x858585, x + 8 + k * 9.4f, e - 1, 2.9f), p.disc(0xfafafa, x + 8 + k * 9.4f, e + .4f, 2.1f);
+        for (int k = 2; k < 11; k++)
+          for (float e : {x + in, x + 128 - in}) p.disc(0x858585, e, y + 5 + k * 9.2f, 2.9f), p.disc(0xfafafa, e, y + 6.4f + k * 9.2f, 2.1f);
+      }
+    }
+  });
   // ---- the hall of copper ----
   add(studs, 1024, 20, [](Paint &p) {  // a strap with one row of rivets, in the colour of what it lies on
     p.all(0xe6e6e6), p.fill(0x6a6a6a, 0, 0, 1024, 1.5f), p.fill(0x7a7a7a, 0, 18.5f, 1024, 1.5f), p.fill(0xffffff, 0, 16.5f, 1024, 2);
@@ -458,6 +471,145 @@ void HallDress::frames(float g) const {
       d.m.st = f;
       for (int i = 0; i < 3; i++) Kit::strut(d.m, p[i], p[i + 1], .10f, .14f, i == 2);
       d.hard({-.05f, 0, V(g, 0) - g * .30f}, {.05f, 2.2f, V(g, 0)}, SF_METAL, true);
+    }
+  }
+}
+
+// ---- a shaft of iron: at the far end the vault stops behind a broad riveted arch, and over the tracks a stair climbs from one side to the other. What climbs there is only seen: people come by the passages ----
+void HallDress::well(bool fine) const {
+  static constexpr float END = .25f;  // of the walls at the ends, as in WayKit::hall()
+  bool blue = false;
+  for (auto &q : HALL_WELL)
+    if (!strcmp(q.name, k.name)) blue = q.blue;
+  const float y0 = h.top(h.R), y1 = h.wellTop, far = half - END, L = half - h.well;
+  const unsigned col = blue ? 0x5f7886 : 0x858b8c;
+  const Finish plate = S(col, M_METAL, .6f, 0, .15f), dark = S(0x26282a, M_PLAIN, .7f), seams = S(col, M_SIGN, .6f, .02f);
+  MB &m = w.m;
+  const Cuts all = along(h.well, half);
+  for (float g : {1.f, -1.f}) w.sweep(all, {{g * h.R, UP + y0, 0}, {g * h.R, UP + y1, 0}}, {0, UP + 3, 0}, false, plate);
+  w.sheet(all, {h.L, UP + y1, 0}, {h.R, UP + y1, 0}, false, dark);
+  auto above = [&](float, float v) { return vec2{UP + h.top(v) - .01f, UP + y1}; };
+  w.curtain(w.cut(part(h.well)), 0, h.L, h.R, {}, above, 1, plate), w.curtain(w.cut(part(far)), 0, h.L, h.R, {}, above, -1, plate);
+  if (!fine) return;
+  const vec4 uv = LookArt::plates;
+  static constexpr int ROWS = 3;
+  const float step = (y1 - y0) / ROWS;
+  const int n = (int)roundf(L / 3.0f), nw = 5;
+  for (int r = 0; r < ROWS; r++) {
+    const float a = y0 + r * step, b = a + step;
+    for (float g : {1.f, -1.f})
+      for (int i = 0; i < n; i++) {
+        const WayCut p = w.cut(part(lerp(h.well, far, (float)i / n))), q = w.cut(part(lerp(h.well, far, (i + 1.f) / n)));
+        const float v = g * (h.R - .012f);
+        m.st = seams, pane(m, w.at(p, v, UP + a), w.at(q, v, UP + a), w.at(q, v, UP + b), w.at(p, v, UP + b), p.r * -g, uv);
+      }
+    for (float g : {1.f, -1.f}) {  // the walls across, where the arch leaves whole sheets of them
+      Dig d = here(g > 0 ? far : h.well);
+      for (int i = 0; i < nw; i++) {
+        const float p = lerp(h.L, h.R, (float)i / nw), q = lerp(h.L, h.R, (i + 1.f) / nw), low = std::max(h.top(p), std::max(h.top(q), h.top((p + q) * .5f)));
+        if (a < low - .02f && b < low + .6f) continue;
+        const float a_ = std::max(a, low), x = -g * .012f;
+        d.m.st = seams, pane(d.m, {x, a_, p}, {x, a_, q}, {x, b, q}, {x, b, p}, {-g, 0, 0}, {uv.x, lerp(uv.y, uv.w, (a_ - a) / step), uv.z, uv.w});
+      }
+    }
+  }
+  const Finish iron = S(blue ? 0x43545f : 0x5e6364, M_METAL, .5f, 0, .3f);
+  for (int r = 0; r < ROWS; r++)  // rings that stiffen it
+    for (float g : {1.f, -1.f}) w.bar(all, g * (h.R - .10f), 0, UP + y0 + r * step - .07f, UP + y0 + r * step + .07f, .10f, iron, true);
+  {  // the arch: a broad band under the edge of the vault and a flat one round it
+    Dig d = here(h.well);
+    static constexpr int N = 22;
+    const float a0 = -asinf(h.SP / h.RISE);
+    const vec4 st = LookArt::studs;
+    auto P = [&](int i, float o) {
+      const float a = lerp(a0, PI - a0, (float)i / N);
+      const vec2 p{h.C + h.W * cosf(a), h.SP + h.RISE * sinf(a)}, n = norm(vec2{cosf(a) / h.W, sinf(a) / h.RISE});
+      return p + n * o;
+    };
+    for (int i = 0; i < N; i++) {
+      const vec2 a = P(i, -.05f), b = P(i + 1, -.05f), a1 = P(i, .42f), b1 = P(i + 1, .42f), n = (P(i, 0) - P(i, 1) + P(i + 1, 0) - P(i + 1, 1)) * .5f;
+      const float ya = std::max(0.f, a.y), yb = std::max(0.f, b.y);
+      d.face({-.30f, ya, a.x}, {.10f, ya, a.x}, {.10f, yb, b.x}, {-.30f, yb, b.x}, {0, n.y, n.x}, blue ? S(0xdfe3e2, M_PLAIN, .4f) : iron);
+      d.face({-.30f, ya, a.x}, {-.30f, yb, b.x}, {-.30f, std::max(0.f, b1.y), b1.x}, {-.30f, std::max(0.f, a1.y), a1.x}, {-1, 0, 0}, iron);
+      d.m.st = S(col, M_SIGN, .6f, .03f), pane(d.m, {.10f, ya, a.x}, {.10f, yb, b.x}, {.10f, std::max(0.f, b1.y), b1.x}, {.10f, std::max(0.f, a1.y), a1.x}, {1, 0, 0}, {st.x, st.y, lerp(st.x, st.z, 8 / 64.f), st.w});
+    }
+  }
+  Dig d = here(far - 3.0f);  // the stair
+  const float ya = 4.45f, yb = 8.25f, za = 3.5f, zb = -3.4f, X = 1.05f;
+  const Finish under = S(blue ? 0x6b6f70 : 0x8d9190, M_METAL, .65f, 0, .1f), top = S(0x6d6a64, M_PLAIN, .8f), trim = S(blue ? 0xdfe3e2 : 0xb3282a, M_PLAIN, .35f), bars = S(blue ? 0xe8e8e2 : 0x2a2d2f, M_PLAIN, .4f);
+  d.face({-X, ya - .32f, za}, {X, ya - .32f, za}, {X, yb - .32f, zb}, {-X, yb - .32f, zb}, {0, -1, -.5f}, under), d.face({-X, ya, za}, {X, ya, za}, {X, yb, zb}, {-X, yb, zb}, {0, 1, .5f}, top);
+  for (float e : {-X, X}) d.face({e, ya - .32f, za}, {e, yb - .32f, zb}, {e, yb + .02f, zb}, {e, ya + .02f, za}, {e, 0, 0}, trim);
+  for (float z = za - .9f; z > zb + .4f; z -= 1.15f) {  // ribs under it
+    const float y = lerp(ya, yb, (za - z) / (za - zb)) - .32f;
+    d.block({-X, y - .12f, z - .05f}, {X, y + .02f, z + .05f}, iron);
+  }
+  d.block({-X - 1.3f, ya - .26f, za - .02f}, {3.0f, ya, h.R}, under), d.block({-X - 1.3f, yb - .26f, h.L}, {3.0f, yb, zb + .02f}, under);
+  d.block({-X - 1.34f, ya - .30f, za - .06f}, {-X, ya + .06f, za + .02f}, trim), d.block({-X - 1.34f, yb - .30f, zb - .02f}, {-X, yb + .06f, zb + .06f}, trim);
+  for (float y : {ya, yb}) {  // where it comes from and goes to: a lit way through the plates
+    const float g = y < 5 ? 1 : -1, v = g * (h.R - .03f);
+    d.face({-.95f, y, v}, {.95f, y, v}, {.95f, y + 2.15f, v}, {-.95f, y + 2.15f, v}, {0, 0, -g}, S(0xb9bdb8, M_GLOW, .5f, .02f));
+    for (float e : {-1.f, 1.f}) d.block({e * 1.0f - .07f, y, v - .08f}, {e * 1.0f + .07f, y + 2.25f, v + .08f}, trim);
+    d.block({-1.07f, y + 2.15f, v - .08f}, {1.07f, y + 2.29f, v + .08f}, trim);
+  }
+  for (float e : {-X + .05f, X - .05f}) {
+    d.m.st = bars, Kit::strut(d.m, {e, ya + 1.0f, za}, {e, yb + 1.0f, zb}, .05f, .05f);
+    for (float z = za; z > zb; z -= .24f) {
+      const float y = lerp(ya, yb, (za - z) / (za - zb));
+      rod(d, e, z, y, y + 1.0f, .011f, bars);
+    }
+  }
+  for (float y : {ya, yb}) {  // along the landings
+    const float g = y < 5 ? 1 : -1, z = g > 0 ? za + .03f : zb - .03f;
+    d.m.st = bars, Kit::strut(d.m, {-X - 1.28f, y + 1.0f, z}, {-X, y + 1.0f, z}, .05f, .05f), Kit::strut(d.m, {-X - 1.28f, y + 1.0f, z}, {-X - 1.28f, y + 1.0f, g * h.R}, .05f, .05f);
+    for (float x = -X - 1.28f; x < -X; x += .24f) rod(d, x, z, y, y + 1.0f, .011f, bars);
+    for (float t = .24f; t < h.R - fabsf(z); t += .24f) rod(d, -X - 1.28f, z + g * t, y, y + 1.0f, .011f, bars);
+  }
+  for (float g : {1.f, -1.f}) {  // up there single globes on short hooks, whose light one sees rather than has
+    for (float u : {h.well + 2.2f, h.well + 6.2f}) {
+      Dig c = here(u);
+      const float v = g * h.R, y = g > 0 ? 6.9f : 5.4f;
+      c.m.st = black, Kit::strut(c.m, {0, y, v}, {0, y + .22f, v - g * .45f}, .035f, .035f), Kit::strut(c.m, {0, y + .22f, v - g * .45f}, {0, y + .02f, v - g * .55f}, .035f, .035f);
+      c.m.st = S(0xfff0d2, M_GLOW, .4f, .22f), orb(c.m, {0, y - .12f, v - g * .55f}, {.15f, .15f, .15f}, 8, 3);
+    }
+    if (blue) {  // a wedge of bright blue on the plates, a thin pale line beside it
+      Dig c = here(h.well + .6f);
+      const float v = g * (h.R - .025f);
+      c.face({0, y0 + .1f, v}, {2.6f, y0 + .1f, v}, {.5f, y0 + 4.6f, v}, {0, y0 + 4.6f, v}, {0, 0, -g}, S(0x297ba5, M_PLAIN, .35f)), c.face({2.75f, y0 + .1f, v}, {2.87f, y0 + .1f, v}, {.77f, y0 + 4.6f, v}, {.65f, y0 + 4.6f, v}, {0, 0, -g}, S(0xdfe6e8, M_PLAIN, .35f));
+    }
+  }
+  if (blue) {  // a box with slots under the landing
+    d.block({-1.2f, ya - .72f, za + .8f}, {.6f, ya - .27f, za + 1.5f}, S(0xd8661c, M_PLAIN, .4f));
+    for (int i = 0; i < 6; i++) d.block({-1.06f + i * .28f, ya - .62f, za + .795f}, {-.92f + i * .28f, ya - .38f, za + .81f}, black);
+  } else  // the wall of the arch was green once
+    for (float z : {4.5f, 5.6f}) here(h.well).block({.013f, h.top(z) + .47f, z}, {.03f, h.top(z) + 2.1f, z + .8f}, S(0x4f6a55, M_PLAIN, .6f));
+}
+
+// ---- g: standards of black tube before the wall, bent over the platform, three globes under black cones at the end of each ----
+void HallDress::globes(float g) const {
+  const Finish iron = S(k.iron, M_PLAIN, .3f), milk = S(0xfff3da, M_GLOW, .4f, .24f);
+  const int n = (int)roundf(2 * half / 11.8f);
+  const float z1 = g * (E + 1.05f);
+  for (int i = 0; i < n; i++) {
+    float x = -half + (i + .5f) * 2 * half / n;
+    for (auto &q : set.side[g < 0])  // beside what stands or hangs there, not before it
+      if (const float o = x - q.u, r = q.len * .5f + .14f; fabsf(o) < r) {
+        x = q.u + (o > 0 ? r : -r);
+        break;
+      }
+    bool shut = false;
+    for (auto &d : hallDoors(stn)) shut |= d.kind == (g > 0 ? HallDoor::RIGHT : HallDoor::LEFT) && x > d.u0 - .3f && x < d.u1 + .3f;
+    if (shut) continue;
+    Dig d = here(x);
+    const vec3 p[] = {{0, 0, V(g, .1f) - g * .16f}, {0, 2.2f, V(g, 2.2f) - g * .16f}, {0, 2.95f, V(g, 2.6f) - g * .55f}, {0, 3.36f, lerp(V(g, 2.6f), z1, .55f)}, {0, 3.40f, z1 + g * .22f}, {0, 3.20f, z1}};
+    d.m.st = iron;
+    for (int j = 0; j < 5; j++) Kit::strut(d.m, p[j], p[j + 1], .065f, .065f);
+    d.block({-.14f, 0, V(g, .1f) - g * .30f}, {.14f, .035f, V(g, .1f)}, iron, 4), d.block({-.07f, 2.16f, V(g, 2.2f) - g * .20f}, {.07f, 2.24f, V(g, 2.2f) + g * .02f}, iron);
+    d.hard({-.05f, 0, V(g, .1f) - g * .20f}, {.05f, 2.2f, V(g, 0)}, SF_METAL);
+    for (int j = 0; j < 3; j++) {
+      const float a = TAU * (j / 3.f + .08f), y = 3.02f - j * .07f;
+      const vec3 c{.24f * cosf(a), y, z1 + .24f * sinf(a)};
+      d.m.st = iron, Kit::strut(d.m, p[5], {c.x, y + .17f, c.z}, .035f, .035f), d.m.cyl({c.x, y + .05f, c.z}, {c.x, y + .19f, c.z}, .125f, .02f, 6, false);
+      d.m.st = milk, orb(d.m, c - vec3{0, .04f, 0}, {.125f, .125f, .125f}, 6, 3);
     }
   }
 }

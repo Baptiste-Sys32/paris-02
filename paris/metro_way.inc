@@ -861,6 +861,8 @@ void WayKit::hall() {
       roof.push_back({std::min(x, d.u1), std::max(x, d.u1), d.v0, d.v1});
       u.push_back(x);
     }
+    const size_t stairs = roof.size();
+    if (shape.well < half) roof.push_back({shape.well, half, L_, R_}), u.push_back(shape.well), HallDress(*this, *look, shape, stn).well(fine);
     std::sort(u.begin(), u.end());
     for (int i = 0; i <= 24; i++) ang.push_back(lerp(a0, PI - a0, i / 24.f));
     if (kit.flat) ang = {a0, PI / 4, PI * 3 / 4, PI - a0};
@@ -994,8 +996,8 @@ void WayKit::hall() {
         for (auto &e : {vec2{0, .48f}, vec2{.48f, .68f}, vec2{.68f, .84f}, vec2{.84f, .98f}}) {
           const float v0 = C + w * W * e.x, v1 = C + w * W * e.y;
           bool open = false;
-          for (auto &r : roof) open |= std::max(v0, v1) > r.z - .2f && std::min(v0, v1) < r.w + .2f;
-          if (!open) wall(mod && w < 0 && modernLeft(*mod, half) != L_ ? along(-half, GARDEN_END, .06f) : rough, {v0, 0}, w, fabsf(v1 - v0), UP + top((v0 + v1) * .5f) + .05f, UP + CROWN + .35f, SF_BRICK);
+          for (size_t i = 0; i < stairs; i++) open |= std::max(v0, v1) > roof[i].z - .2f && std::min(v0, v1) < roof[i].w + .2f;
+          if (!open) wall(mod && w < 0 && modernLeft(*mod, half) != L_ ? along(-half, GARDEN_END, .06f) : shape.well < half ? along(-half, shape.well, .06f) : rough, {v0, 0}, w, fabsf(v1 - v0), UP + top((v0 + v1) * .5f) + .05f, UP + CROWN + .35f, SF_BRICK);
         }
     for (int e = 0; e < 2; e++) {
       const float g = e ? 1.f : -1.f;
