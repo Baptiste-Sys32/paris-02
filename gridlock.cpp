@@ -75555,6 +75555,7 @@ void Police::go(Actor &n, vec3 to, float sp, float dt, bool face) {
   n.v = slower(flat(q - n.p) / dt, 9);
   q.y = n.p.y;
   float g = W.ground(q.x, q.z, n.p.y + .5f).y;
+  if (!NEW_YORK && g < World::PIT + 1 && !gEye.room(q, g)) g = n.p.y;  // far from the player the rooms of the metro are not loaded: the net knows their floors
   q.y = g > n.p.y ? g : std::max(g, n.p.y - 7 * dt);
   n.p = q;
   n.sp = len(n.v);
@@ -75762,6 +75763,10 @@ void Police::act(int k, float dt) {
   n.kick = damp(n.kick, 0, 14, dt);
   n.flash -= dt;
   if ((n.sayT -= dt) <= 0) n.say = nullptr;
+  if (!NEW_YORK && n.p.y < World::PIT + 20) {  // knocked down where no floor was loaded: nobody comes back from there
+    drop(k);
+    return;
+  }
   if (!NEW_YORK && gTrains.ride >= 0 && fabsf(n.p.y - hero.p.y) < 4 && len(n.p - hero.p) < 90) gTrains.all = true;  // he may be in another car of the same train
   if (!NEW_YORK && !gTrains.car.empty())
     if (const int c = gTrains.inside(n.p + vec3{0, .05f, 0}); c >= 0) {  // the train takes him along
