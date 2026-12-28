@@ -1255,6 +1255,8 @@ float hazeAmt(vec3 p){ vec3 v=p-uCam; float d=length(v),k=v.y/uFog.y,h=exp(-max(
 vec3 fog_(vec3 c,vec3 p,float ug){ return mix(c,hazeCol(p-uCam),min(hazeAmt(p),.97)*(1.-ug)); }
 vec3 fogged(vec3 c,vec3 p){ return fog_(c,p,ugAt(p)); }
 // ---- lamps, headlights, sirens, neon. Each cell of a map-aligned grid lists the lights that reach it, strongest first ----
+// coat_: how much clear lacquer lies over the surface; its sharper glints are summed into coatS in the same round, for a second one would cost a car as much again
+float coat_=0.; vec3 coatS=vec3(0.);
 void lamps(vec3 p,vec3 n,vec3 v,float rough,float wrap,inout vec3 dif,inout vec3 spe){
   if(uGridP.w<.5) return; ivec2 c=ivec2(floor((p.xz-uGridP.xy)*uGridP.z)); if(min(c.x,c.y)<0||max(c.x,c.y)>=96) return; float a=max(rough*rough,.02),a2=a*a,ug_=0.,h_=0.; if(uUnder.y>.5){ vec2 l=landUp(p.xz); h_=uUnder.x>.5?-9.:p.y-l.x+l.y*uUnder.w; ug_=ugOf(h_); }
   uvec4 qs=uvec4(0u); vec3 p_=p-vec3(uGridP.x+336.,0.,uGridP.y+336.);      // the lamps are kept from the middle of the grid: far out on the map a float would be too coarse for them
@@ -1262,7 +1264,9 @@ void lamps(vec3 p,vec3 n,vec3 v,float rough,float wrap,inout vec3 dif,inout vec3
     vec4 A=uLamp[i]; vec3 L=A.xyz-p_; float d2=dot(L,L),ir=abs(A.w),w=1.-d2*ir; if(uUnder.y>.5) w*=A.w<0.?1.-smoothstep(-.7,.4,h_):1.-ug_; if(w<=0.) continue; L*=inversesqrt(d2+1e-4); float nl=dot(n,L); if(nl<=-wrap) continue; vec4 B=uLamp[i+1];
     float at=w*w/(1.+d2*ir*7.),gz=.22,hi=24.; if(B.w>0.){ vec4 D=uLamp[i+2]; float c=clamp((-dot(L,D.xyz)-B.w)/(1.-B.w),0.,1.); at*=D.w>.5?c*c*(1.8-.8*c)*mix(1.,.16,smoothstep(-.015,.07,-L.y)):smoothstep(0.,.45,c); if(D.w>.5){ gz=.12; hi=7.; at*=min(1.,.2+d2*.02)*mix(.36,1.,abs(n.y)); } } if(at<.002) continue;      // a headlight is brightest in its middle, fades out sideways and is cut off above the lamp, so that it lights the road and not the faces
     if(B.w>0.) nl=mix(nl,1.,gz*step(0.,nl)); dif+=B.rgb*(at*max((nl+wrap)/(1.+wrap),0.));
-    if(rough<.8){ vec3 H=normalize(L+v); float nh=clamp(dot(n,H),0.,1.),dd=nh*nh*(a2-1.)+1.,D=a2/(dd*dd); D=ug_>.5?D*8./(D+8.):min(D,hi); spe+=B.rgb*(at*D*.25*clamp(nl,0.,1.)*(.04+.96*pow(1.-clamp(dot(v,H),0.,1.),5.))); } }
+    if(rough<.8||coat_>0.){ vec3 H=normalize(L+v); float nh=clamp(dot(n,H),0.,1.),f=at*.25*clamp(nl,0.,1.)*(.04+.96*pow(1.-clamp(dot(v,H),0.,1.),5.)); nh*=nh;
+      if(rough<.8){ float dd=nh*(a2-1.)+1.,D=a2/(dd*dd); D=ug_>.5?D*8./(D+8.):min(D,hi); spe+=B.rgb*(D*f); }
+      if(coat_>0.){ const float c2=.0004; float dd=nh*(c2-1.)+1.,D=c2/(dd*dd); D=ug_>.5?D*8./(D+8.):min(D,hi); coatS+=B.rgb*(D*f); } } }
 }
 // The city's street lamps beyond the reach of real lights: pools along the kerbs, seen from afar as strings of orange. x: strength at p
 float lampGlow(vec3 p){ float d=length(p.xz-uCam.xz),f=smoothstep(120.,175.,d); if(f<=0.||uNight<=.01) return 0.; vec2 q=p.xz; float lo=p.y-landAt(q); float r=(.55+.45*cos(q.x*.2417))*(.55+.45*cos(q.y*.2417)); return f*uNight*exp(-max(lo-1.,0.)*.13)*mix(.45,.35+r,exp(-d*.0018)); }
@@ -1774,7 +1778,11 @@ R"GLSL(  if(lid){ float g=texture(uNoise,vP.xz*.9).b,l=ns(vP.xz*.031); alb=mix(v
 #else
   float ndl=dot(N,uSun),sn=ndl>-wrap&&uSunCol.g>.002&&ug<.99?shadowAt(vP,Ng)*(1.-ug):0.;
 #endif
-  float dif=max((ndl+wrap)/(1.+wrap),0.)*sn; vec3 ld=uPal[17].rgb*(lampGlow(vP)*(.6+.4*N.y)*(1.-ug)),ls=vec3(0.); lamps(vP,N,V,rough,wrap,ld,ls); vec3 amb=ug>.99?ambIn(N)*dim:mix(ambient(N,hY),ambIn(N)*dim,ug);
+  float dif=max((ndl+wrap)/(1.+wrap),0.)*sn; vec3 ld=uPal[17].rgb*(lampGlow(vP)*(.6+.4*N.y)*(1.-ug)),ls=vec3(0.);
+#ifdef P_BASE
+  coat_=clear;
+#endif
+  lamps(vP,N,V,rough,wrap,ld,ls); vec3 amb=ug>.99?ambIn(N)*dim:mix(ambient(N,hY),ambIn(N)*dim,ug);
   vec3 F0=mix(vec3(spec),alb,metal); vec3 dcol=alb*(1.-metal);
   vec3 H=normalize(V+uSun); float a=max(rough*rough,.012),nh=max(dot(N,H),0.),vh=clamp(dot(V,H),0.,1.),nv=clamp(dot(N,V),.03,1.); float dd=nh*nh*(a*a-1.)+1.; float D=a*a/(PI*dd*dd); float k=(rough+1.)*(rough+1.)/8.; float nl=max(ndl,0.); float G=1./((nv*(1.-k)+k)*(nl*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-vh,5.);
   vec3 c=dcol*(uSunCol*dif+amb+ld)+uSunCol*F*min(D*G*.25,16.)*nl*sn+ls*mix(vec3(1.),alb*14.,metal);
@@ -1785,7 +1793,7 @@ R"GLSL(  if(lid){ float g=texture(uNoise,vP.xz*.9).b,l=ns(vP.xz*.031); alb=mix(v
 #endif
   if(rough<.86||metal>.3) c+=ENV(R,rough)*Fe*mix(.55,1.,metal)*(1.-rough*.55)*dim;
 #ifdef P_BASE
-  if(clear>0.){ float Fc=.04+.96*pow(1.-nv,5.); vec3 dl=vec3(0.),sl=dl; if(uGridP.w>.5) lamps(vP,N,V,.12,0.,dl,sl); c=mix(c,ENV(R,id==17?.21:mix(.05,.20,uNight)),Fc*clear); c+=(uSunCol*pow(max(dot(R,uSun),0.),420.)*5.*sn+sl)*clear; }
+  if(clear>0.){ float Fc=.04+.96*pow(1.-nv,5.); c=mix(c,ENV(R,id==17?.21:mix(.05,.20,uNight)),Fc*clear); c+=(uSunCol*pow(max(dot(R,uSun),0.),420.)*5.*sn+coatS)*clear; }
   if(id==18) c+=vec3(.5,.13,.06)*dcol*uSunCol*smoothstep(-.35,.15,ndl)*smoothstep(.45,.05,ndl)*sn*.5;
   if((id==18||id==11)&&uNight>.01) c+=dcol*vec3(.70,.82,1.)*uNight*(.055+.24*pow(1.-nv,2.5)*max(.35+N.y,0.))*smoothstep(16.,6.,distance(vP,uCam));      // people close by never sink into the dark altogether
 #endif
