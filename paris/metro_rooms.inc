@@ -598,6 +598,14 @@ struct RoomBuild : RoomPieces {
       return near_ < most;
     };
     const float w = own[0].w;
+    // A single step in a bend: the floors before and behind it cover each other on its inner side. One treads on the higher of them, so that one is seen there, and its edge has a face.
+    // Only at the stations of 8, 9 and 10 that have no row in the table of looks yet: the others stay as they were.
+    bool mend = false;
+    for (int s = 0; s < RoomGraph::NS && !look.row; s++)
+      if (metroRooms().group[s] == q.group)
+        for (const char *l : {"8", "9", "10"}) mend |= !strcmp(RAIL_LINE[RAIL_STN[s].line].name, l);
+    auto plain = [](const Cell &c) { return c.kind == RoomGraph::LEVEL || c.kind == RoomGraph::CORNER; };
+    auto over = [&](const Cell &a, const Cell &b) { return mend && plain(a) && plain(b) && a.y0 > b.y0 + .02f && a.y0 < b.y0 + .36f; };
     // floor
     for (size_t c = 0; c < own.size(); c++) {
       const Cell &a = own[c];
@@ -611,8 +619,12 @@ struct RoomBuild : RoomPieces {
           }
       if (a.kind != RoomGraph::LEVEL && a.kind != RoomGraph::CORNER) continue;
       std::vector<Shape> v{shape(a)};
-      for (size_t b = 0; b < c; b++)
-        if (own[b].kind == RoomGraph::LEVEL || own[b].kind == RoomGraph::CORNER) minus(v, shape(own[b]));
+      std::vector<const Cell *> below;
+      for (size_t b = 0; b < own.size(); b++) {
+        if (over(a, own[b])) below.push_back(&own[b]);
+        else if (plain(own[b]) && (b < c || over(own[b], a))) minus(v, shape(own[b]));
+      }
+      if (!below.empty()) edge(a, below, v);
       for (auto *b : host)
         if (level(a, *b)) minus(v, shape(*b));
       const bool there = a.gap >= 0 && fabsf(a.gy - a.y0) < .02f && a.g1 - a.g0 > a.L - .05f;  // it lies on the floor of a platform or of a hall
@@ -1161,6 +1173,43 @@ struct RoomBuild : RoomPieces {
       }
     }
     since += a.L;
+  }
+  void edge(const Cell &a, const std::vector<const Cell *> &below, std::vector<Shape> &v) {  // the floor of a piece of a way where a lower one goes on beside it, see way()
+    std::vector<Shape> same, low;  // what lies as high as it, and what lies lower
+    std::vector<float> foot;
+    for (auto *b : below) low.push_back(shape(*b)), foot.push_back(b->y0);
+    for (auto &c : G.cell[wayNow]) {
+      const float hi = std::max(c.y0, c.y1), rise = fabsf(c.y1 - c.y0);
+      if (&c == &a || fabsf(hi - a.y0) > .02f || (c.kind == RoomGraph::STEPS && rise > .36f) || c.kind == RoomGraph::RIDES) continue;
+      if (c.kind != RoomGraph::STEPS) {
+        same.push_back(shape(c));
+        continue;
+      }
+      const vec2 up = c.u * (c.y1 > c.y0 ? 1.f : -1.f);  // the steps between them: the highest tread is as high as the floor and has its own face
+      const float at = dot(up, c.y1 > c.y0 ? c.o : c.o + c.u * c.L) + c.L * (1 - 1.f / stepsFor(rise));
+      same.push_back(cut(shape(c), up, at)), low.push_back(cut(shape(c), up * -1.f, -at)), foot.push_back(std::min(c.y0, c.y1));
+      minus(v, same.back());
+    }
+    for (int j = 0; j < a.n; j++) {
+      const vec2 A = a.p[j], d = a.p[(j + 1) % a.n] - A;
+      const float L = len(d);
+      if (L < .01f) continue;
+      const vec2 u = d * (1 / L), n = RoomGraph::right(u) * -1.f, o = A + n * .004f;  // n looks out of it
+      for (size_t b = 0; b < low.size(); b++) {
+        if (low[b].size() < 3) continue;
+        std::vector<Span> off{{0, L}}, on;
+        minus(off, o, u, low[b]);
+        float at = 0;
+        for (auto &s : off) {
+          if (s.a - at > .004f) on.push_back({at, s.a});
+          at = s.b;
+        }
+        if (L - at > .004f) on.push_back({at, L});
+        for (auto &c : same)
+          if (c.size() > 2) minus(on, o, u, c);
+        for (auto &s : on) wall(A + u * s.a, A + u * s.b, n, foot[b] - LAP, foot[b] - LAP, a.y0, a.y0, look.step);
+      }
+    }
   }
   void close(int i, int e, RoomNode to) {  // the end of a way
     const auto &own = G.cell[i];
