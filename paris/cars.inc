@@ -265,6 +265,7 @@ struct CarShape {
     float screenZ = 0;
     bool dials = true, radio = true, vents = true;
     bool heads = true;          // head rests on the front seats: old cars have none
+    float ventCorners = 5;      // shape of the openings for air: 5 a box with round corners, 2 a circle
     enum Lever { STICK, AUTOMATIC, NO_LEVER } lever = STICK;
     Finish dashF, dashLow, seat, seatMid, door, pillar, roof, carpet, strip;  // strip: a band along the dashboard, none if it is black
   } cabin;
@@ -1689,7 +1690,7 @@ struct CarKit {
       if (lo.size() != hi.size()) return;
       const vec3 v = view(from).d;
       for (int side = 1; side >= -1; side -= 2) {
-        MB m(&o.part[v.x > 0 ? VP_BUMP_F : VP_BUMP_R]);
+        MB m(v.x > .1f ? &o.part[VP_BUMP_F] : v.x < -.1f ? &o.part[VP_BUMP_R] : from == CarShape::TOP && a.x > c.bonnet.back().x ? &o.part[VP_HOOD] : &o.body);  // on top or on a side it must not go with a lost bumper
         m.st = f;
         for (size_t i = 0; i + 1 < lo.size(); i++) {
           const vec3 p[4] = {lo[i], lo[i + 1], hi[i + 1], hi[i]};
@@ -1862,10 +1863,12 @@ struct CarKit {
       vec3 m{0, 0, 0};
       for (int i = 0; i < 3; i++) m += q.p[i] / 3;
       if (q.sheet & (HOOD | COWL | DECK | SHELF) || m.x > C.firewall + .12f || (q.sheet == TUB && m.y < C.floor - .06f) || (C.wall != 0 && m.x < C.wall - .1f) || (c.engine == CarShape::BEHIND && m.x < s.seat.x - .62f) || (deck() && q.sheet == TUB && m.x < (C.rear.y > 0 ? C.rear.x - (C.bench > 0 ? 1.15f : .55f) : s.seat.x - .55f))) continue;  // nobody sees the inside of a boot or behind the wall of a van
+      if (q.sheet == TUB && q.part != LID && m.x < 0 && q.m[0].y + q.m[1].y + q.m[2].y > .9f && m.y < .5f * (s.cy + s.half.y)) continue;  // the ledge of a rear bumper: from inside it lies behind the floor of the boot
       t.push_back(q);
     }
+    // A lamp that is no deeper than the lining lies in stays behind it: one beside the rear window would be seen from the seats
     for (auto &k : c.cut)
-      if (k.what == CarShape::DOOR_F || k.what == CarShape::DOOR_R || k.what == CarShape::GATE || k.what == CarShape::PANE || k.what == CarShape::SCREEN || ((k.what == CarShape::LAMP || k.what == CarShape::ARCH) && !k.first)) in.slice(k, t);
+      if (k.what == CarShape::DOOR_F || k.what == CarShape::DOOR_R || k.what == CarShape::GATE || k.what == CarShape::PANE || k.what == CarShape::SCREEN || (((k.what == CarShape::LAMP && k.a > .018f) || k.what == CarShape::ARCH) && !k.first)) in.slice(k, t);
     for (int side = 1; side >= -1; side -= 2) {
       auto M = [&](vec3 p) { return vec3{p.x, p.y, p.z * side}; };
       for (auto &q : t) {
@@ -1947,6 +1950,7 @@ struct CarKit {
     const float zc = .0f;
     auto front = [&](float z, float v) { return dash(z / room(curve(C.dash, v).x, std::max(.45f, curve(C.dash, v).y)), v); };
     auto vent = [&](float z, float v, float w, float h) {
+      if (C.ventCorners < 3) w = h = h * 1.06f;
       const vec3 p = front(z, v), q = front(z, v + .15f), up = norm(p - q);
       const vec3 nn = norm(cross(vec3{0, 0, 1}, up));
       m.st = silver;
@@ -1954,7 +1958,7 @@ struct CarKit {
       auto at = [&](float a, float b, float d) { return p + vec3{0, 0, a} + up * b + f * d; };
       auto ring = [&](float g, float d0, float g1, float d1) {
         k.grid(lin(0, TAU, 20), {0, 1}, [&](float t, float v2) {
-          const float gg = v2 ? g1 : g, dd = v2 ? d1 : d0, cx = cosf(t), sx = sinf(t), e = powf(powf(fabsf(cx), 5) + powf(fabsf(sx), 5), -.2f);
+          const float gg = v2 ? g1 : g, dd = v2 ? d1 : d0, cx = cosf(t), sx = sinf(t), e = powf(powf(fabsf(cx), C.ventCorners) + powf(fabsf(sx), C.ventCorners), -1 / C.ventCorners);
           return at(cx * e * w * gg, sx * e * h * gg, dd);
         });
       };
@@ -1962,12 +1966,12 @@ struct CarKit {
       m.st = S(0x060707, M_PLAIN, .9f);
       const uint32_t v0 = m.vert(at(0, 0, .001f), f, {0, 0});
       for (int i = 0; i <= 20; i++) {
-        const float t = TAU * i / 20, cx = cosf(t), sx = sinf(t), e = powf(powf(fabsf(cx), 5) + powf(fabsf(sx), 5), -.2f);
+        const float t = TAU * i / 20, cx = cosf(t), sx = sinf(t), e = powf(powf(fabsf(cx), C.ventCorners) + powf(fabsf(sx), C.ventCorners), -1 / C.ventCorners);
         m.vert(at(cx * e * w * .95f, sx * e * h * .95f, .001f), f, {0, 0});
       }
       for (int i = 0; i < 20; i++) m.tri(v0, v0 + 1 + i, v0 + 2 + i);
       m.st = dkp;
-      for (int i = -1; i < 2; i++) k.bar(at(-w * .92f, i * h * .5f, .004f), at(w * .92f, i * h * .5f, .004f), .003f, .0015f, up);
+      for (int i = -1; i < 2; i++) k.bar(at(-w * (i && C.ventCorners < 3 ? .80f : .92f), i * h * .5f, .004f), at(w * (i && C.ventCorners < 3 ? .80f : .92f), i * h * .5f, .004f), .003f, .0015f, up);
     };
     const float vb = C.brow + 1.f;
     if (C.vents) vent(zc - .075f, vb, .062f, .036f), vent(zc + .075f, vb, .062f, .036f);
