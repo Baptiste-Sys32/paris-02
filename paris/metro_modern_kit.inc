@@ -99,9 +99,12 @@ struct HallModern {
       arc += L;
     }
     if (!fine) return;
-    auto line = [&](float a, float wide, vec4 uv, float every, float em) {  // a printed strip on it
-      const vec3 p = at(a, .02f), t_ = norm(at(a + .01f) - at(a - .01f)) * (wide * .5f);
-      strip(u0, u1, p - t_, p + t_, inward(a), uv, every, em);
+    auto line = [&](float a, float wide, vec4 uv, float every, float em) {  // a printed strip on it: before the flat face that lies there and clear of its edges, or half of it would sink into the vault
+      const int i = std::min(N - 1, (int)(a / PI * N));
+      const vec3 p0 = at(PI * i / N), e = at(PI * (i + 1) / N) - p0, t_ = norm(e), n{0, t_.z, -t_.y};
+      const float L = len(e), c = clampf((a / PI * N - i) * L, wide * .5f + .02f, L - wide * .5f - .02f);
+      const vec3 to = dot(n, inward(a)) > 0 ? n : n * -1.f, p = p0 + t_ * c + to * .012f;
+      strip(u0, u1, p - t_ * (wide * .5f), p + t_ * (wide * .5f), to, uv, every, em);
     };
     if (on('d'))
       for (float a : {.62f, .92f, 1.24f, PI - 1.24f, PI - .92f, PI - .62f}) line(a, .30f, LookArt::disks, 9.6f, .02f);
