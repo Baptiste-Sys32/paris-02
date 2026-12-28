@@ -1920,19 +1920,27 @@ struct CityKit {
       return c + vec2{-d.y, d.x} * (g * (q.hw + in));
     };
     const int lamp = !wide && (q.sett || q.hw < 3.4f || !over((s0 + s1) * .5f) && i % 3 == 0) ? PR_OLDLAMP : PR_LAMP;
+    for (auto &h : parisStops()[i])
+      if (mine({h.p.x, h.p.z})) k.prop(PR_SHELTER, h.p, h.yaw);
     const float step = lamp == PR_OLDLAMP ? gap * .66f : wide ? gap : gap * .8f;
     for (float s = a + 3; s < e; s += step, j++)
       for (int w = 0; w < (wide ? 2 : 1); w++) {
         const float g = (j + w) & 1 ? 1.f : -1.f;
         float to = s;
         for (float o : {0.f, 1.7f, -1.7f, 3.f, -3.f, 5.f})
-          if (to = s + o; !plants().treeBy(spot(to, g, .55f), 1.2f) && !plants().itemBy(spot(to, g, .55f), 1.1f) && !plants().cabinBy(spot(to, g, .55f), .3f) && openingBy(spot(to, g, .55f), .7f) < 0) break;
+          if (to = s + o; !byStop(i, spot(to, g, .55f), 3.4f) && !plants().treeBy(spot(to, g, .55f), 1.2f) && !plants().itemBy(spot(to, g, .55f), 1.1f) && !plants().cabinBy(spot(to, g, .55f), .3f) && openingBy(spot(to, g, .55f), .7f) < 0) break;
+        if (byStop(i, spot(to, g, .55f), 3.f)) continue;
         if (railSky().off(spot(to, g, .55f)) < .3f) continue;  // no lamp grows into a viaduct
         put(lamp, to, g, .55f, 0);
       }
     furnish(i, a, e, over);
   }
 
+  static bool byStop(int i, vec2 p, float r) {  // is the shelter of a bus stop there?
+    for (auto &h : parisStops()[i])
+      if (len(vec2{h.p.x, h.p.z} - p) < r) return true;
+    return false;
+  }
   // What the survey does not have: post boxes, telephones, electric cabinets, bins put out for the dustmen, and posts against parking.
   template <class F> void furnish(int i, float a, float e, F over) {
     const Paris::Street &q = P.street[i];
@@ -1942,7 +1950,7 @@ struct CityKit {
     auto put = [&](int kind, float s, float g, float in, float yaw, float room) {
       vec2 d;
       const vec2 c = q.at(s, &d), nn = vec2{-d.y, d.x} * g, p = c + nn * (q.hw + in);
-      if (!mine(p) || over(s) || keepClear(p) || P.byMouth(p, 3.4f) || openingBy(p, 1.0f) >= 0 || P.zone(p.x, p.y) < 0 || P.zone(p.x + nn.x * room, p.y + nn.y * room) < 0) return;
+      if (!mine(p) || over(s) || keepClear(p) || byStop(i, p, 4) || P.byMouth(p, 3.4f) || openingBy(p, 1.0f) >= 0 || P.zone(p.x, p.y) < 0 || P.zone(p.x + nn.x * room, p.y + nn.y * room) < 0) return;
       const Plants &T = plants();
       if (T.treeBy(p, 1.2f) || T.itemBy(p, 1.6f) || T.cabinBy(p, kind == PR_WHEELIE || kind == PR_BOLLARDS ? 1.6f : .8f)) return;
       const int g_ = C.soilAt(p.x, p.y);

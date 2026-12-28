@@ -121,6 +121,20 @@ inline void WalkNet::build() {
       if (l < 0) continue;
       for (int j : {l, l + 1}) link[j].nd = P.node[nd].signal ? nd : -1, link[j].ph = gMap.arm(nd, i * 2 + e);
     }
+  // nobody walks through the shelter of a bus stop: they keep to the side of the houses there
+  for (auto &v : parisStops())
+    for (auto &h : v)
+      for (auto &l : link) {
+        if (l.kind != SIDE || l.rev < 0 || len(l.p - h.p) > l.len + 5) continue;
+        for (float u : {-2.9f, 0.f, 2.3f}) {
+          const vec3 f = yawDir(h.yaw), in = side(f), r = h.p + f * u + in * .95f - l.p;  // in: to the houses
+          const float s = dot(r, l.d), w = dot(r, side(l.d));
+          if (s < -.5f || s > l.len + .5f || fabsf(w) > 4) continue;
+          if (dot(side(l.d), in) > 0) l.lo = std::max(l.lo, w + .3f), l.hi = std::max(l.hi, l.lo + .1f);
+          else l.hi = std::min(l.hi, w - .3f), l.lo = std::min(l.lo, l.hi - .1f);
+          link[l.rev].lo = -l.hi, link[l.rev].hi = -l.lo;
+        }
+      }
   // bridges
   for (auto &b : P.span) {
     const Paris::Street &q = P.street[b.street];

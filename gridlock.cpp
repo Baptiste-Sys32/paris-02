@@ -10354,7 +10354,7 @@ struct Kit {
     return t.back().y;
   }
 
-  inline static vec4 tPolice, tTaxi, tPlate, tMail, tNews[4], tPay, tOneWay, tMetro, tBus, tAds[8], tTags[8], tPosters[12], tMural, tGraf, tGhost[3], tBoard,
+  inline static vec4 tPolice, tTaxi, tPlate, tMail, tNews[4], tPay, tOneWay, tMetro, tBus, tBusStop, tAds[8], tTags[8], tPosters[12], tMural, tGraf, tGhost[3], tBoard,
       tHot, tWork, tMenu, tCabDoor, tPoliceDoor, tVan, tTruck, tBlade[8], tPole[2], tBanner, tBanner2, tDock, tSteel, tFlag, tDJ, tShuttle, tChalk[2], tCrown,
       tFresh, tMeter, tCD, tHydro;
   static vec3 mix3(unsigned a, unsigned b, float t) { return lerp(rgb(a), rgb(b), t); }
@@ -10652,6 +10652,12 @@ struct Kit {
       }
       p.text("zeph was here", F_CHALK, 56, 250, 70, 0x2a4a9a, 300, 0, 0, 0, -.04f);
     });
+    if (!NEW_YORK)
+      tBusStop = A.add(128, 128, [](Paint &p) {
+        p.all(0xf2f2ec), p.fill(0x12805e, 5, 5, 118, 118);
+        p.text("BUS", F_HELV, 56, 64, 88, 0xffffff, 108), p.fill(0xf2f2ec, 12, 58, 104, 3);
+        p.text("38  63", F_HELV, 26, 64, 40, 0xffffff, 100), p.text("72  96", F_HELV, 26, 64, 18, 0xffffff, 100);
+      });
     tBus = A.add(300, 460, [](Paint &p) {
       p.all(0x12121c);
       p.fill(0xe8481f, 0, 0, 300, 460);
@@ -11390,6 +11396,13 @@ struct Kit {
     for (float a : {-1.f, 1.f}) m.box({a, .25f, .35f}, {.03f, .25f, .03f});
     m.box({2, 1.35f, 0}, {.06f, .95f, .62f});
     vec4 uv = tBus;
+    if (!NEW_YORK) {  // the sign of the stop on a pole of its own, to be seen along the pavement
+      m.cyl({-2.75f, 0, -.45f}, {-2.75f, 2.75f, -.45f}, .035f, .035f, 10);
+      m.box({-2.75f, 2.45f, -.17f}, {.022f, .27f, .27f});
+      for (float e : {-1.f, 1.f}) sign(xform(m.X, {-2.75f + .025f * e, 2.19f, -.17f + .26f * e}), xdir(m.X, {0, 0, -.52f * e}), {0, .52f, 0}, tBusStop);
+      m.st = S(0xd8d4c4, M_PLAIN, .5f);
+      m.box({-2.75f, 1.45f, -.45f}, {.03f, .36f, .15f});  // the times
+    }
     sign(xform(m.X, {2.065f, .45f, .55f}), xdir(m.X, {0, 0, -1.1f}), {0, 1.75f, 0}, uv, .18f);
     sign(xform(m.X, {1.935f, .45f, -.55f}), xdir(m.X, {0, 0, 1.1f}), {0, 1.75f, 0}, uv, .18f);
     MB g(&glass);
@@ -41240,6 +41253,13 @@ struct ParisBay {  // a parking space at a kerb: its middle, the way the car fac
   float yaw, side;
 };
 static const std::vector<std::vector<ParisBay>> &parisBays();
+struct ParisStop {  // a shelter where buses stop: its middle on the ground, the way its open side looks (as for the shelter), where the bus stands, how far along the street
+  vec3 p;
+  float yaw;
+  vec3 road, dir;
+  float s;
+};
+static const std::vector<std::vector<ParisStop>> &parisStops();
 static const std::vector<std::pair<int, int>> &wardBays();
 #include "paris/afloat.inc"
 #include "paris/funicular.inc"
@@ -68702,6 +68722,12 @@ struct Life {
         n.lk = gWardrobe.put(n.look);
         sat_++;
         if (n.act == AC_PAPER) n.look.hold = 0, n.hold = HD_PAPER, n.lk = gWardrobe.put(n.look);
+      } else if (!NEW_YORK && s.kind == ST_BUS && r.chance((now ? .8f : .2f) * busy)) {  // somebody waits for the bus already
+        const int i = settle(s.p, s.yaw, M_ACT, AC_BUS);
+        if (i < 0) return;
+        npc[i].site = (int)k, s.who = i;
+        npc[i].want = r.r(1.1f, 1.5f), npc[i].fuss = r.r(60, 200);
+        npc[i].lk = gWardrobe.put(npc[i].look);
       }
     }
   }
@@ -69769,7 +69795,7 @@ struct Life {
         float w = q.kind == ST_COUNTER  ? .5f
                   : q.kind == ST_BOOTH  ? .3f
                   : q.kind == ST_NEWS   ? .3f
-                  : q.kind == ST_BUS    ? .25f
+                  : q.kind == ST_BUS    ? NEW_YORK ? .25f : .7f
                   : q.kind == ST_PICNIC ? 0.f
                   : gEnv.rain > .3f     ? 0.f
                                         : .22f;
@@ -69791,7 +69817,7 @@ struct Life {
            : r.chance(.4f) && !n.look.hold ? AC_PAPER
                                            : AC_REST,
            seat                   ? r.r(25, 90)
-           : q.kind == ST_BUS     ? r.r(20, 60)
+           : q.kind == ST_BUS     ? NEW_YORK ? r.r(20, 60) : r.r(50, 150)
            : q.kind == ST_BOOTH   ? r.r(14, 40)
            : q.kind == ST_COUNTER ? r.r(7, 12)
                                   : r.r(5, 12));
@@ -84263,6 +84289,43 @@ static const std::vector<std::vector<ParisBay>> &parisBays() {
   }();
   return all;
 }
+// The bus stops of Paris, per street: on broad pavements of the bigger streets, where nobody parks and nothing else stands, some 250 metres apart
+static const std::vector<std::vector<ParisStop>> &parisStops() {
+  static const std::vector<std::vector<ParisStop>> all = [] {
+    const Paris &P = paris();
+    std::vector<std::vector<ParisStop>> o(P.street.size());
+    std::vector<std::pair<vec2, vec2>> have;
+    for (int i = 0; i < (int)P.street.size(); i++) {
+      const Paris::Street &q = P.street[i];
+      if (q.ring || q.bridge || q.link || q.cls > 5 || q.hw < 4.4f || q.sw < 4.2f || P.spanOf[i] >= 0) continue;
+      const float a = q.cut[0] + 16, b = q.len() - q.cut[1] - 16;
+      for (float g : {1.f, -1.f}) {
+        if (!(g > 0 ? q.nf : q.nb)) continue;  // the kerb must lie on the right of the lane beside it: that is where a bus has its doors
+        for (float s = a; s < b; s += 3) {
+          vec2 d;
+          const vec2 c = q.at(s, &d), n = vec2{-d.y, d.x} * g, p = c + n * (q.hw + 1.30f), road = c + n * (q.hw - 1.7f);
+          bool ok = true;
+          for (auto &h : have) ok &= len(h.first - p) > (dot(h.second, d * g) > .3f ? 240.f : 34.f);
+          for (auto &k : parisBays()[i]) ok &= len(vec2{k.p.x, k.p.z} - road) > 13 || k.side * dot(yawDir(k.yaw), vec3{d.x, 0, d.y}) * g < 0;
+          if (!ok) continue;
+          for (float u : {-2.2f, 0.f, 2.2f}) {
+            const vec2 z = p + d * u;
+            ok &= !P.byMouth(z, 4) && openingBy(z, 2.2f) < 0 && !keepClear(z) && P.zone(z.x, z.y) >= 0 && P.zone(z.x + n.x * 2, z.y + n.y * 2) >= 0 && city().soilAt(z.x, z.y) <= City::COVER && !plants().treeBy(z, 1.5f) &&
+                  !plants().itemBy(z, 1.8f) && !plants().cabinBy(z, 1.4f) && railSky().off(z) > 2 && len(q.at(s + u) + n * (q.hw + 1.30f) - z) < .25f;
+          }
+          float at = 0;  // a lane for buses that has the stop well inside it
+          const int l = ok ? gMap.nearest({road.x, P.land(road.x, road.y), road.y}, &at, {d.x * g, 0, d.y * g}, false, 6) : -1;
+          if (l < 0 || gMap.lane[l].right >= 0 || at < 15 || at > gMap.lane[l].len - 9 || dot(gMap.lane[l].p.back() - gMap.lane[l].p[0], vec3{d.x * g, 0, d.y * g}) < 0) continue;
+          have.push_back({p, d * g});
+          o[i].push_back({{p.x, P.land(p.x, p.y) + CURB, p.y}, atan2f(-n.x, n.y), {road.x, P.land(road.x, road.y), road.y}, {d.x * g, 0, d.y * g}, s});
+          s += 240;
+        }
+      }
+    }
+    return o;
+  }();
+  return all;
+}
 // The spaces before the door of a hospital or a police station belong to it: street * 4096 + place in the row, and 0 for an ambulance or 1 for a police car.
 static const std::vector<std::pair<int, int>> &wardBays() {
   static const std::vector<std::pair<int, int>> all = [] {
@@ -84321,6 +84384,13 @@ inline void Traffic::init() {
       else if (q.kind == PR_BIKERACK)
         rack[i].push_back(q);
   });
+  if (!NEW_YORK)
+    for (auto &v : parisStops())
+      for (auto &q : v) {
+        float s = 0;
+        const int l = gMap.nearest(q.road, &s, q.dir, false, 6);
+        if (l >= 0 && gMap.lane[l].right < 0 && s > 14 && s < gMap.lane[l].len - 8) stops[l].push_back(s);
+      }
   for (auto &v : shelter)
     for (vec3 p : v) {
       float s = 0;
