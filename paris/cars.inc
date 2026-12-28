@@ -1510,10 +1510,10 @@ struct CarKit {
       Pen k(&o.part[side > 0 ? VP_DOOR_FR : VP_DOOR_FL]);
       k.m.st = trim;
       k.hy = m.y;
-      // the housing: round in front, cut off flat behind, a little fuller towards the outside
+      // the housing: round in front, cut off flat behind, a little fuller towards the outside; that grows evenly, a jump in the middle would show as a notch
       auto shell = [&](float a, float t) {  // t: 0 the rim behind, 1 the tip in front
         const float ca = cosf(a), sa = sinf(a), q = powf(powf(fabsf(ca), 2.8f) + powf(fabsf(sa), 2.8f), -1 / 2.8f), g = t < 1 ? sqrtf(1 - t * t) : 0;
-        return m + vec3{(t * 2 - 1) * h.x, sa * q * g * h.y * (1 - .10f * (ca * w < 0)), ca * q * g * h.z};
+        return m + vec3{(t * 2 - 1) * h.x, sa * q * g * h.y * (.95f + .05f * ca * w), ca * q * g * h.z};
       };
       if (lod) {
         k.m.roundBox(m, {h.x * .8f, h.y * .9f, h.z * .95f}, .03f);
