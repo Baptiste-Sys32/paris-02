@@ -65975,7 +65975,7 @@ inline void Garage::draw(const Snap &s, const View &vw) {
     if (L & VL_FIRE && D < 160)
       R.light(o.p + up * (sp.cy + .5f) + fwd * (sp.half.x * .4f), vec3{1, .42f, .10f} * (2.6f + .7f * sinf(s.t * 23 + id) + .5f * sinf(s.t * 37)), 13);
     if (busLike(k) && L & VL_HEAD && night > .15f && D < 60)
-      for (float x : {-3.2f, 1.6f}) R.light(o.p + qrot(o.q, vec3{x, 2.35f, 0}), vec3{.86f, 1, .88f} * (night * 1.3f), 4.2f);
+      for (float x : {-3.2f, 1.6f}) R.light(o.p + qrot(o.q, vec3{x, 2.35f, 0}), vec3{.86f, 1, .88f} * (night * (kit ? 3.4f : 1.3f)), kit ? 5.6f : 4.2f);  // the new one has smoked glass, and is bright inside
     if (char_ > .85f && Z < 90) {  // a wreck that has burned out
       for (int i = -1; i < VP_N; i++) {
         const GpuMesh &h = i < 0 ? A.husk[k].body : A.husk[k].part[i];

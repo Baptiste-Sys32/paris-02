@@ -59,7 +59,7 @@ struct BusFit {
     }
     const float g = sheet ? g0 : y0 + .070f;
     MB w_(glass ? glass : &d);
-    w_.st = S(0x4c5a56, M_PANE, .08f, 0, .14f);
+    w_.st = S(0x35423f, M_PANE, .08f, 0, .24f);
     float x0 = h.x + a + f, x1 = h.x + b - f;
     if (x0 > x1) std::swap(x0, x1);
     w_.quad({x0, g, Z(g) - .016f}, {x1, g, Z(g) - .016f}, {x1, y1 - .070f, Z(y1) - .016f}, {x0, y1 - .070f, Z(y1) - .016f});
@@ -209,7 +209,7 @@ struct BusFit {
         const float h = 2.72f + .06f * smooth(2000, 11000, x);
         m.st = S(0xf4f6f2, M_PLAIN, .4f, .10f), m.roundBox({q.x(x + 660), h, z}, {.62f, .022f, .085f}, .02f);
         MB l(&o.lit[LT_ROOF]);
-        l.st = S(0xf6fbff, M_GLOW, .4f, .16f), l.box({q.x(x + 660), h - .024f, z}, {.60f, .002f, .070f}, 8);
+        l.st = S(0xf6fbff, M_GLOW, .4f, .45f), l.box({q.x(x + 660), h - .024f, z}, {.60f, .002f, .070f}, 8);
       }
     }
     block(1960, 1990, -.42f, .42f, 2.42f, 2.62f, S(0x101214, M_PLAIN, .3f));
@@ -262,7 +262,7 @@ static CarShape agoraShape() {
   c.cowl = {{0, q.x(52)}, {.52f, q.x(63)}, {.90f, q.x(98)}, {1.10f, q.x(176)}};
 
   const Finish paint = S(0xffffff, M_CARPAINT, .32f), jade = S(0x4fbdb8, M_PLAIN, .28f), grey = S(0x63676b, M_PLAIN, .6f), band = S(0x15191b, M_PLAIN, .10f), rubber = S(0x101112, M_PLAIN, .6f), black = S(0x0b0c0d, M_PLAIN, .55f), dark = S(0x10161a, M_METAL, .07f, 0, .30f),
-               clear = S(0xd4dcde, M_PANE, .05f, 0, .03f), bar = S(0x6a7071, M_METAL, .4f, 0, .35f), orange = S(0xd8720c, M_PLAIN, .10f), red = S(0xa81018, M_PLAIN, .10f), white = S(0xdfe4e4, M_PLAIN, .10f), hole = S(0x1c1f21, M_PLAIN, .6f);
+               clear = S(0xd4dcde, M_PANE, .05f, 0, .03f), smoked = S(0x35423f, M_PANE, .08f, 0, .34f), bar = S(0x6a7071, M_METAL, .4f, 0, .35f), orange = S(0xd8720c, M_PLAIN, .10f), red = S(0xa81018, M_PLAIN, .10f), white = S(0xdfe4e4, M_PLAIN, .10f), hole = S(0x1c1f21, M_PLAIN, .6f);
   const int TUB = CarKit::TUB, UPPER = CarKit::UPPER, COWL = CarKit::COWL;
   auto cut = [&](C::What w, C::From f, C::Outline p, float a, Finish s, int far = 1, int lr = 0, int sheets = 255, int first = 0) { c.cut.push_back({w, f, p, a, s, {}, {}, far, lr, sheets, first}); };
   auto rect = [&](float x0, float h0, float x1, float h1, float r = 0) { return q.side({{x0, h0, r}, {x1, h0, r}, {x1, h1, r}, {x0, h1, r}}); };
@@ -283,10 +283,10 @@ static CarShape agoraShape() {
   auto pane = [&](float a, float b, int lr) {
     auto low = [](float x) { return 1260 + 75 * smooth(400, 11100, x); };
     auto up = [](float x) { return 2392 + 84 * smooth(400, 11100, x); };
-    cut(C::PANE, C::SIDE, q.side({{a, low(a), 40}, {b, low(b), 40}, {b, up(b), 40}, {a, up(a), 40}}), 0, {}, 1, lr);
+    cut(C::PANE, C::SIDE, q.side({{a, low(a), 40}, {b, low(b), 40}, {b, up(b), 40}, {a, up(a), 40}}), 0, smoked, 1, lr);
   };
   auto tilt = [&](float a, float b, float h, int lr) { cut(C::LAYER, C::SIDE, rect(a - 5, h - 13, b + 5, h + 13), .004f, bar, 0, lr); };
-  cut(C::PANE, C::SIDE, rect(360, 1545, 1675, 2390, 40), 0, {}, 1, -1);
+  cut(C::PANE, C::SIDE, rect(360, 1545, 1675, 2390, 40), 0, smoked, 1, -1);
   cut(C::LAYER, C::SIDE, rect(985, 1540, 1012, 2395), .004f, bar, 0, -1);
   static const float L[6][3] = {{1880, 3330, 2175}, {3440, 4820, 2200}, {4930, 6400, 0}, {6530, 7900, 2235}, {8080, 9310, 2255}, {9640, 11000, 2255}}, Rt[6][3] = {{2030, 3240, 2215}, {3400, 4820, 2215}, {4930, 5470, 2210}, {7430, 7910, 2213}, {8000, 9400, 2215}, {9580, 10920, 2245}};
   for (auto &w : L) {
@@ -382,7 +382,7 @@ static CarShape agoraShape() {
   c.badgeF = {0, 0}, c.badgeR = {0, 0};
   c.aerial = {0, 0, 9};
   c.wiper = {{C::FRONT, {-.88f, 1.150f}, {-.86f, 1.330f}, {-.02f, 1.300f}}, {C::FRONT, {.88f, 1.150f}, {.86f, 1.330f}, {.03f, 1.360f}}};
-  c.rims = {CarKit::heavy(S(0x8f918f, M_METAL, .55f, 0, .25f), .628f)};
+  c.rims = {CarKit::heavy(S(0x8f918f, M_METAL, .55f, 0, .25f), .628f), CarKit::heavy(S(0x8f918f, M_METAL, .55f, 0, .25f), .628f, 10, true)};
   auto &i = c.cabin;
   i.own = true;
   i.helm = {q.x(850), 1.330f, -.66f}, i.helmR = .245f, i.helmTilt = 1.12f, i.spokes = 2;
