@@ -184,7 +184,8 @@ enum : uint32_t {
   MF_TWO = 16384,  // a second mast on the other side of the stairs
   MF_DARK = 32768,  // stone: its coping is dark metal
   MF_FLAG = 65536,  // a bent mast with a turquoise drop for a flag
-  MF_HOLES = 131072  // the bow: a white sheet with round holes in place of the glass, and a roof of slats
+  MF_HOLES = 131072,  // the bow: a white sheet with round holes in place of the glass, and a roof of slats
+  MF_BARE = 1 << 18  // no map on the railing: where one only comes out
 };
 struct MouthLook {
   const char *name;
@@ -216,10 +217,10 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Saint-Lazare", 11, -1, MS_MODERN, MF_GREY | MF_MAST},
     {"Saint-Lazare", -1, -1, MS_MODERN, MF_GREY},
     {"Havre - Caumartin", -1, -1, MS_MODERN, MF_MAST},
-    {"Opera", 1, -1, MS_STONE, MF_BAND},
     {"Opera", 2, -1, MS_STONE, MF_BAND | MF_LAMP},
     {"Opera", 3, -1, MS_GUIMARD, 0},
-    {"Opera", -1, -1, MS_DERVAUX, 0},
+    {"Opera", 4, -1, MS_DERVAUX, MF_BARE},
+    {"Opera", -1, -1, MS_STONE, MF_BAND},
     {"Quatre Septembre", 1, -1, MS_GUIMARD, MF_ARCH},
     {"Quatre Septembre", -1, -1, MS_MODERN, 0},
     {"Bourse", 1, -1, MS_SPEARS, MF_ARCH},
@@ -236,10 +237,10 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Temple", -1, -1, MS_MODERN, 0},
     {"Republique", 1, -1, MS_STONE, MF_ROUND},
     {"Republique", 2, 0, MS_DERVAUX, MF_MAST},
-    {"Republique", 2, -1, MS_DERVAUX, 0},
+    {"Republique", 2, -1, MS_DERVAUX, MF_BARE},
     {"Republique", 4, -1, MS_DERVAUX, 0},
-    {"Republique", 8, -1, MS_DERVAUX, 0},
-    {"Republique", 9, -1, MS_DERVAUX, 0},
+    {"Republique", 8, -1, MS_DERVAUX, MF_BARE},
+    {"Republique", 9, -1, MS_DERVAUX, MF_BARE},
     {"Republique", 10, -1, MS_GUIMARD, 0},
     {"Republique", -1, -1, MS_DERVAUX, MF_MAST},
     {"Parmentier", 1, -1, MS_GUIMARD, MF_ARCH},
@@ -278,7 +279,7 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Bastille", 9, -1, MS_GUIMARD, MF_ARCH},
     {"Bastille", -1, -1, MS_MODERN, MF_MAST},
     {"Saint-Paul", 1, 0, MS_DERVAUX, MF_MAST},
-    {"Saint-Paul", -1, -1, MS_DERVAUX, 0},
+    {"Saint-Paul", -1, -1, MS_DERVAUX, MF_BARE},
     {"Hotel de Ville", 3, -1, MS_MODERN, MF_MAST},
     {"Hotel de Ville", 5, -1, MS_DERVAUX, 0},
     {"Hotel de Ville", 6, -1, MS_CAST, MF_M},
@@ -336,11 +337,11 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Trocadero", 1, -1, MS_STONE, MF_RED | MF_SLAB},
     {"Trocadero", 6, -1, MS_STONE, MF_RED | MF_SLAB},
     {"Trocadero", -1, -1, MS_DERVAUX, MF_MAST},
-    {"La Motte-Picquet - Grenelle", 2, 0, MS_MODERN, 0},
+    {"La Motte-Picquet - Grenelle", 1, -1, MS_MODERN, 0},
+    {"La Motte-Picquet - Grenelle", 2, 0, MS_MODERN, MF_BARE},
     {"La Motte-Picquet - Grenelle", 2, -1, MS_MODERN, MF_MAST},
-    {"La Motte-Picquet - Grenelle", 4, -1, MS_DERVAUX, 0},
-    {"La Motte-Picquet - Grenelle", 5, -1, MS_DERVAUX, 0},
-    {"La Motte-Picquet - Grenelle", -1, -1, MS_MODERN, 0},
+    {"La Motte-Picquet - Grenelle", 3, -1, MS_MODERN, 0},
+    {"La Motte-Picquet - Grenelle", -1, -1, MS_DERVAUX, 0},
     {"Pasteur", 1, -1, MS_CAST, MF_RED},
     {"Pasteur", -1, -1, MS_GUIMARD, MF_ARCH},
     {"Montparnasse - Bienvenue", 2, -1, MS_MODERN, MF_MAST | MF_GREY},
@@ -351,12 +352,13 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Edgar Quinet", 1, -1, MS_DERVAUX, MF_MAST},
     {"Edgar Quinet", -1, -1, MS_DERVAUX, 0},
     {"Raspail", 2, -1, MS_MODERN, MF_MAST},
-    {"Raspail", -1, -1, MS_MODERN, 0},
+    {"Raspail", -1, -1, MS_MODERN, MF_BARE},
     {"Denfert-Rochereau", 3, -1, MS_MODERN, MF_GREY},
     {"Denfert-Rochereau", 4, 0, MS_GUIMARD, MF_ARCH},
     {"Denfert-Rochereau", 4, -1, MS_MODERN, 0},
     {"Denfert-Rochereau", -1, -1, MS_DERVAUX, 0},
     {"Place d'Italie", 1, 0, MS_GUIMARD, MF_ARCH},
+    {"Place d'Italie", 1, -1, MS_DERVAUX, MF_BARE},
     {"Place d'Italie", 2, -1, MS_GUIMARD, MF_ARCH},
     {"Place d'Italie", -1, -1, MS_DERVAUX, 0},
     {"Bercy", 1, -1, MS_GLASS, MF_M},
@@ -393,10 +395,11 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Chateau d'Eau", 1, -1, MS_GUIMARD, MF_ARCH},
     {"Chateau d'Eau", -1, -1, MS_DERVAUX, MF_MAST},
     {"Strasbourg - Saint-Denis", 1, 0, MS_DERVAUX, MF_MAST},
-    {"Strasbourg - Saint-Denis", 2, -1, MS_DERVAUX, MF_MAST},
-    {"Strasbourg - Saint-Denis", 4, -1, MS_DERVAUX, MF_MAST},
-    {"Strasbourg - Saint-Denis", 6, -1, MS_DERVAUX, MF_MAST},
-    {"Strasbourg - Saint-Denis", -1, -1, MS_DERVAUX, 0},
+    {"Strasbourg - Saint-Denis", 1, -1, MS_DERVAUX, 0},
+    {"Strasbourg - Saint-Denis", 3, -1, MS_DERVAUX, 0},
+    {"Strasbourg - Saint-Denis", 5, -1, MS_DERVAUX, 0},
+    {"Strasbourg - Saint-Denis", 7, -1, MS_DERVAUX, MF_BARE},
+    {"Strasbourg - Saint-Denis", -1, -1, MS_DERVAUX, MF_MAST},
     {"Etienne Marcel", 1, -1, MS_GUIMARD, MF_ARCH},
     {"Etienne Marcel", -1, -1, MS_MODERN, 0},
     {"Cite", -1, -1, MS_GUIMARD, MF_ARCH},
@@ -419,6 +422,7 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Mouton-Duvernet", 1, 0, MS_GUIMARD, 0},
     {"Mouton-Duvernet", -1, -1, MS_GUIMARD, MF_ARCH},
     {"Alesia", 1, -1, MS_MODERN, MF_MAST},
+    {"Alesia", 2, -1, MS_MODERN, MF_BARE},
     {"Alesia", 5, -1, MS_MODERN, MF_MAST},
     {"Alesia", 6, -1, MS_DERVAUX, MF_MAST},
     {"Alesia", -1, -1, MS_MODERN, 0},
@@ -461,9 +465,9 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Bibliotheque Francois Mitterrand", -1, -1, MS_BAY, 0},
     {"Olympiades", -1, -1, MS_BOW, MF_FLAG},
     {"Maison Blanche", 1, -1, MS_BOW, MF_HOLES | MF_FLAG},
-    {"Maison Blanche", 3, -1, MS_BOW, MF_HOLES},
     {"Maison Blanche", 2, -1, MS_DERVAUX, MF_MAST},
-    {"Maison Blanche", -1, -1, MS_DERVAUX, 0},
+    {"Maison Blanche", 3, -1, MS_BOW, MF_HOLES},
+    {"Maison Blanche", -1, -1, MS_DERVAUX, MF_BARE},
     // lines 8, 9 and 10, and what was left of the others
     {"Oberkampf", 1, -1, MS_DERVAUX, MF_MAST},
     {"Oberkampf", -1, -1, MS_DERVAUX, 0},
@@ -481,7 +485,7 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Porte de Charenton", 4, -1, MS_MODERN, 0},
     {"Porte de Charenton", -1, -1, MS_DERVAUX, 0},
     {"Porte Doree", 2, -1, MS_DERVAUX, MF_M},
-    {"Porte Doree", 4, -1, MS_DERVAUX, 0},
+    {"Porte Doree", 4, -1, MS_DERVAUX, MF_BARE},
     {"Porte Doree", 6, -1, MS_DERVAUX, 0},
     {"Porte Doree", -1, -1, MS_DERVAUX, MF_MAST},
     {"Michel Bizot", 4, -1, MS_MODERN, 0},
@@ -499,32 +503,32 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Grands Boulevards", -1, -1, MS_DERVAUX, MF_MAST},
     {"Richelieu - Drouot", 1, -1, MS_STONE, MF_ROUND | MF_RED | MF_TWO},
     {"Richelieu - Drouot", 5, -1, MS_DERVAUX, 0},
-    {"Richelieu - Drouot", 8, -1, MS_MODERN, MF_GREY},
+    {"Richelieu - Drouot", 8, -1, MS_MODERN, MF_GREY | MF_BARE},
     {"Richelieu - Drouot", -1, -1, MS_DERVAUX, MF_MAST},
     {"Invalides", 0, 0, MS_STONE, MF_ROUND | MF_M},
     {"Invalides", -1, -1, MS_MODERN, 0},
     {"La Tour Maubourg", 1, -1, MS_DERVAUX, MF_MAST},
     {"La Tour Maubourg", -1, -1, MS_MODERN, 0},
     {"Ecole Militaire", 1, -1, MS_DERVAUX, MF_MAST},
-    {"Ecole Militaire", 3, -1, MS_MODERN, 0},
+    {"Ecole Militaire", 3, -1, MS_MODERN, MF_BARE},
     {"Ecole Militaire", -1, -1, MS_DERVAUX, 0},
     {"Commerce", -1, -1, MS_DERVAUX, MF_MAST},
     {"Felix Faure", -1, -1, MS_DERVAUX, MF_MAST},
     {"Boucicaut", 4, -1, MS_DERVAUX, 0},
-    {"Boucicaut", 5, -1, MS_DERVAUX, 0},
+    {"Boucicaut", 5, -1, MS_DERVAUX, MF_BARE},
     {"Boucicaut", -1, -1, MS_DERVAUX, MF_MAST},
     {"Lourmel", 1, -1, MS_DERVAUX, MF_MAST},
-    {"Lourmel", -1, -1, MS_MODERN, 0},
-    {"Balard", 5, -1, MS_DERVAUX, 0},
+    {"Lourmel", -1, -1, MS_MODERN, MF_BARE},
+    {"Balard", 5, -1, MS_DERVAUX, MF_BARE},
     {"Balard", 6, 0, MS_GLASS, MF_M},
-    {"Balard", 6, -1, MS_GLASS, 0},
+    {"Balard", 6, -1, MS_GLASS, MF_BARE},
     {"Balard", -1, -1, MS_DERVAUX, MF_MAST},
     {"Jasmin", 1, -1, MS_DERVAUX, MF_MAST},
-    {"Jasmin", -1, -1, MS_DERVAUX, 0},
+    {"Jasmin", -1, -1, MS_DERVAUX, MF_BARE},
     {"Ranelagh", 1, -1, MS_DERVAUX, MF_MAST},
     {"Ranelagh", -1, -1, MS_DERVAUX, 0},
     {"La Muette", 1, -1, MS_DERVAUX, MF_MAST},
-    {"La Muette", -1, -1, MS_DERVAUX, 0},
+    {"La Muette", -1, -1, MS_DERVAUX, MF_BARE},
     {"Rue de la Pompe", 0, 0, MS_DERVAUX, MF_MAST},
     {"Rue de la Pompe", 0, -1, MS_MODERN, MF_GREY},
     {"Rue de la Pompe", -1, -1, MS_DERVAUX, 0},
@@ -540,14 +544,14 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Saint-Ambroise", 1, -1, MS_DERVAUX, MF_MAST},
     {"Saint-Ambroise", 2, -1, MS_DERVAUX, MF_MAST},
     {"Saint-Ambroise", -1, -1, MS_DERVAUX, 0},
-    {"Voltaire", 6, -1, MS_MODERN, 0},
+    {"Voltaire", 6, -1, MS_MODERN, MF_BARE},
     {"Voltaire", -1, -1, MS_DERVAUX, MF_MAST},
     {"Charonne", 4, -1, MS_DERVAUX, 0},
     {"Charonne", -1, -1, MS_DERVAUX, MF_MAST},
-    {"Rue des Boulets", 3, -1, MS_DERVAUX, 0},
+    {"Rue des Boulets", 3, -1, MS_DERVAUX, MF_BARE},
     {"Rue des Boulets", -1, -1, MS_DERVAUX, MF_MAST},
     {"Buzenval", 1, -1, MS_PLAIN, 0},
-    {"Buzenval", -1, -1, MS_DERVAUX, 0},
+    {"Buzenval", -1, -1, MS_DERVAUX, MF_BARE},
     {"Mirabeau", 1, -1, MS_GUIMARD, MF_ARCH},
     {"Mirabeau", -1, -1, MS_DERVAUX, MF_MAST},
     {"Javel - Andre Citroen", 3, -1, MS_MODERN, MF_GREY},
@@ -2504,7 +2508,7 @@ struct RoomPieces {
       d.m.st = steel, rod(d.m, {a + vec3{0, 1.05f, 0}, b + vec3{0, 1.05f, 0}}, .032f, .032f, 7);
       if (more & MF_LINE) d.block(a + vec3{0, .985f, 0} - out * .014f, b + vec3{0, 1.012f, 0} + out * .014f, S(0xfff4e0, M_GLOW, .4f, .12f), 4);
     });
-    mapCase(d, 0x8a9093, {});
+    if (!(more & MF_BARE)) mapCase(d, 0x8a9093, {});
   }
   void totem(Dig &d, vec3 p, const std::vector<int> &l) {  // it glows from top to bottom
     const Finish steel = S(0x8e9497, M_METAL, .35f, 0, .6f);
@@ -2839,6 +2843,7 @@ struct RoomPieces {
     if (auto tight = [&](float s) { return housesBy(RoomGraph::world(q, A + .16f, s * (W + .30f)), .80f); }; tight(s) && !tight(-s)) s = -s;
     const vec3 mast{A + .16f, 0, s * (W + .30f)}, other{mast.x, 0, -mast.z};
     const Finish pale = S(0xc2bcae, M_STONE, .8f, 0, .2f);
+    const bool bare = l.more & MF_BARE;
     switch (l.style) {
       case MS_GUIMARD: {
         const bool narrow = (l.more & MF_ARCH) && !strcmp(l.name, "Reaumur - Sebastopol");  // there the sign says only METRO
@@ -2849,7 +2854,8 @@ struct RoomPieces {
         const Finish iron = S(0x3c5f49, M_METAL, .5f, 0, .2f);
         kerb(d, low, .13f, S(0xb3aca0, M_STONE, .8f, 0, .3f)), keep(d, low);
         bars(d, iron, {{.21f, .014f}, {.89f, .014f}, {1.01f, .020f}}, .12f, 1.0f, .128f, .011f, .024f, 1.47f);
-        lyre(d, iron, .022f), mapCase(d, 0x23332b, {});
+        lyre(d, iron, .022f);
+        if (!bare) mapCase(d, 0x23332b, {});
         if (l.more & MF_MAST) redMast(d, mast, on);
         if (l.more & MF_MAST && l.more & MF_TWO) redMast(d, other, on);
         break;
@@ -2875,7 +2881,7 @@ struct RoomPieces {
         const Finish iron = l.more & MF_GREY ? S(0xa4aaad, M_METAL, .4f, 0, .5f) : S(0x46573f, M_METAL, .5f, 0, .15f);
         kerb(d, low, .18f, pale), keep(d, low);
         bars(d, iron, {{.27f, .012f}, {.93f, .012f}, {1.02f, .020f}}, .18f, 1.0f, .125f, .010f, .026f, 1.47f);
-        mapCase(d, l.more & MF_GREY ? 0x6a7073 : 0x2c3a2a, {});
+        if (!bare) mapCase(d, l.more & MF_GREY ? 0x6a7073 : 0x2c3a2a, {});
         if (l.more & MF_MAST) ringMast(d, mast, on);
         if (l.more & MF_BAND)
           for (float w : {-1.f, 1.f})
@@ -2901,7 +2907,9 @@ struct RoomPieces {
         mapCase(d, 0x8a9093, {});
         break;
       }
-      case MS_STONE: balustrade(d, low, l.more), mapCase(d, 0x3a4038, {}, l.more & MF_LAMP ? 0.f : .06f); break;
+      case MS_STONE: balustrade(d, low, l.more);
+        if (!bare) mapCase(d, 0x3a4038, {}, l.more & MF_LAMP ? 0.f : .06f);
+        break;
       case MS_SPEARS:
         spears(d, low, l.more), mapCase(d, 0x17191c, {}, .5f);
         if (l.more & MF_ARCH) column(d, mast, 3.4f, S(0x1b1d20, M_METAL, .45f, 0, .25f)), globe(d, mast, 3.62f, .22f), lineBoard(d, mast + vec3{0, 2.9f, 0}, on);
@@ -2958,7 +2966,7 @@ struct RoomPieces {
       if (l.style == MS_HOUSE) d.block({A, h, s > 0 ? -v : -v - 1.75f}, {A + .3f, h + 1.0f, s > 0 ? v + 1.75f : v}, f, 4), d.block({A - 1.5f, -.6f, s * v}, {A + .33f, h, s * (v + 1.75f)}, f, 4);
     }
     d.face({-A, -.02f, -W}, {A, -.02f, -W}, {A, -.02f, W}, {-A, -.02f, W}, {0, 1, 0}, dark);
-    if (!roofed && l.style != MS_LENS) d.block({-A - .14f, .9f, -.7f}, {-A - .02f, 2.5f, .7f}, S(l.style == MS_GUIMARD ? 0x2f6a4c : 0x39443e, M_METAL, .5f));
+    if (!roofed && l.style != MS_LENS && !(l.more & MF_BARE)) d.block({-A - .14f, .9f, -.7f}, {-A - .02f, 2.5f, .7f}, S(l.style == MS_GUIMARD ? 0x2f6a4c : 0x39443e, M_METAL, .5f));
     if (l.style == MS_GUIMARD && (l.more & MF_ARCH)) {
       for (float w : {-1.f, 1.f}) d.block({A - .05f, 0, w * 1.24f - .05f}, {A + .05f, 3.7f, w * 1.24f + .05f}, f, 4), d.m.st = S(0xff5a14, M_GLOW, .35f, .15f), d.m.box({A + .06f, 3.55f, w * .58f}, {.10f, .15f, .10f});
       d.block({A - .04f, 2.66f, -1.1f}, {A + .04f, 3.06f, 1.1f}, S(0xd9c46c, M_PLAIN, .5f));
