@@ -559,17 +559,32 @@ struct RoomGraph {
     d.p = d.wall < 2 ? vec2{n.x * h.hl, d.at} : vec2{d.at, n.y * h.hw}, d.d = n * -1.f;
     return d;
   }
+  // Where a way ends in the side wall so close to the street that no room would be left behind the gates, they stand further in, and it has a walk of its own past them, behind glass.
+  struct Aside {
+    static constexpr float W = 2.3f;  // its width
+    float s = 0, to = 0;              // on which side, 0: there is none; it reaches from the gates so far
+  };
+  std::vector<Aside> aside;
+  bool inner(int i) const {  // a hall where only ways between the lines meet: nobody comes from the street, so it has no gates
+    if (ROOM_HALL[i].kind) return false;
+    for (auto &d : door[i])
+      if (!d.in) return false;
+    return true;
+  }
+  bool past(int i, const Door &d) const { return aside[i].s && d.wall > 1 && d.wall < 4 && d.in && outOf(d.wall).y * aside[i].s > 0 && d.at + d.hw > gate[i] - .9f; }  // does it end in such a walk?
+  vec2 pastEnd(int i) const { return {gate[i] - 1.f, aside[i].s * (ROOM_HALL[i].hw - HWALL - Aside::W * .5f)}; }  // where one comes out of that walk
   // Where one can walk through the gates of a hall. They stand in a row across it; what is left on both sides is fenced off.
   struct Gates {
     int n;
-    float pitch, from;
+    float pitch, from, mid;  // mid: of the row, 0 in the middle of the hall
     float lane(int i) const { return from + pitch * i; }
     int nearest(float v) const { return std::max(0, std::min(n - 1, (int)lroundf((v - from) / pitch))); }
   };
   Gates gates(int i) const {
     const RoomHallRow &h = ROOM_HALL[i];
     const int n = std::max(2, std::min(6, (int)((h.hw - HWALL) * 2 / 1.75f)));
-    return {n, 1.2f, -(n - 1) * .6f};
+    const float mid = aside[i].s * -.5f * Aside::W;
+    return {n, 1.2f, mid - (n - 1) * .6f, mid};
   }
   vec4 well(int i, const Door &d) const {  // the hole in the floor of a hall that its stairs come up through: from u to u, from v to v
     const RoomHallRow &h = ROOM_HALL[i];
@@ -835,11 +850,13 @@ struct RoomGraph {
     const vec2 p = doorAt(q, A, off), r = doorAt(q, B, off);
     put(doorAt(q, A, 0)), put(p);
     if (A.wall == 4 && B.wall == 4) return;
+    if (past(h, A)) put(pastEnd(h));
     if (A.in != B.in) {
       const Gates g = gates(h);
       const float G_ = gate[h], t = sat((G_ - p.x) / (fabsf(r.x - p.x) < .01f ? .01f : r.x - p.x)), v = g.lane(g.nearest(lerp(p.y, r.y, t) + side)), w = A.in ? 1.f : -1.f;
       put({G_ - w * 1.1f, v}), put({G_ + w * 1.1f, v});
     }
+    if (past(h, B)) put(pastEnd(h));
     put(r), put(doorAt(q, B, 0));
   }
   // Does the way from a spot to a goal go over a platform he does not stand on yet? Nobody is sent to the street like that: the exits that lie behind trains are told where one can walk to them.
@@ -936,6 +953,7 @@ struct RoomGraph {
     prune(), islands();
     path.resize(NW), cell.resize(NW), gap.resize(NW), airy.assign(NW, 0), pit.assign(NS, 0), gate.resize(NH), run.resize(NW), join.resize(NW), door.resize(NH), net.resize(NG), at.resize((size_t)GX_ * GZ_);
     for (int i = 0; i < NH; i++) gate[i] = ROOM_HALL[i].gate;
+    aside.assign(NH, {});
     axis.resize(NS);
     for (int i = 0; i < NS; i++) axis[i].x = RAIL_STN[i].x, axis[i].z = RAIL_STN[i].z, axis[i].yaw = RAIL_STN[i].yaw, axis[i].y = RAIL_STN[i].y, axis[i].half = RAIL_STN[i].half;
     for (auto &l : RAIL_LINE)
@@ -985,11 +1003,26 @@ struct RoomGraph {
       const RoomHallRow &h = ROOM_HALL[i];
       if (!hall[i] || h.kind) continue;
       const float U = h.hl - HWALL;
-      float lo = -U + 3.2f, hi = U - 4.4f;
+      if (inner(i)) {
+        gate[i] = U + 50;
+        continue;
+      }
+      float lo = -U + 3.2f, hi = U - 4.4f, side[2]{-1e9f, -1e9f};
+      bool street[2]{};
       for (auto &d : door[i])
         if (d.wall == 4) lo = std::max(lo, well(i, d).y + 1.9f);
-        else if (d.wall > 1 && d.in) lo = std::max(lo, d.at + d.hw + .95f);
-        else if (d.wall > 1) hi = std::min(hi, d.at - d.hw - .95f);
+        else if (d.wall > 1 && d.in) side[d.wall - 2] = std::max(side[d.wall - 2], d.at + d.hw);
+        else if (d.wall > 1) hi = std::min(hi, d.at - d.hw - .95f), street[d.wall - 2] = true;
+      for (int k = 0; k < 2; k++) {  // one side may have a walk of its own
+        const float other = std::max(lo, side[1 - k] + .95f), V = h.hw - HWALL, s = outOf(2 + k).y;
+        if (std::max(other, side[k] + .95f) <= std::min(gate[i], U - 3.2f) || other > hi || street[k] || side[k] + .30f > U - .1f || lo > -U + 3.3f || h.hw < 6) continue;
+        bool shut = false;  // would it stand before a door to the street?
+        for (auto &d : door[i]) shut |= !d.wall && d.at * s + d.hw > V - Aside::W - .3f && side[k] + .30f > U - 2.6f && d.at * s > V - Aside::W - 1.2f;
+        if (shut) continue;
+        aside[i] = {s, side[k] + .30f}, lo = other;
+        break;
+      }
+      if (!aside[i].s) lo = std::max({lo, side[0] + .95f, side[1] + .95f});
       if (gate[i] > hi) gate[i] = std::min(gate[i], std::max(lo, hi));
     }
     for (int g = 0; g < NG; g++) weave(g);

@@ -85,13 +85,17 @@ static HallPlan planHall(int i) {
     }
   const RoomGraph::Gates g = G.gates(i);
   const uint32_t seed = (uint32_t)i * 2654435761u >> 7;
-  const float cab = g.lane(g.n - 1) + .6f + .13f;  // how far out the gates reach
-  taken.push_back({GATE_ - .8f, GATE_ + (U - GATE_ < 3.8f ? 2.6f : .8f), -cab, cab});  // where the wall is near nothing stands in the way of who comes through
+  const float cab = (g.n - 1) * .6f + .6f + .13f;  // how far out the gates reach
+  const bool inner = G.inner(i);
+  const RoomGraph::Aside &by = G.aside[i];
+  if (by.s) taken.push_back({GATE_ - 1.6f, by.to + .1f, by.s > 0 ? V - by.W - .1f : -V, by.s > 0 ? V : -V + by.W + .1f});
+  if (!inner) taken.push_back({GATE_ - .8f, GATE_ + (U - GATE_ < 3.8f ? 2.6f : .8f), g.mid - cab, g.mid + cab});  // where the wall is near nothing stands in the way of who comes through
   // The ticket office stands in the row of the gates, at one of its ends, and looks to the street.
   bool office = false;
-  const float wide = std::min(3.2f, V - cab - .05f);
-  for (int k = 0; k < 2 && !office && wide > 1.6f; k++) {
+  for (int k = 0; k < 2 && !office && !inner; k++) {
     const int w = ((seed >> 3) + k) & 1 ? 1 : -1;
+    const float wide = std::min(3.2f, V - w * g.mid - cab - .05f);
+    if (wide <= 1.6f || w * by.s > 0) continue;
     const Box q{GATE_ - .85f, GATE_ + 1.05f, w > 0 ? V - wide : -V, w > 0 ? V : -V + wide};
     if (q.u1 > U || !free_(q, .40f)) continue;
     o.thing.push_back({'o', -1, w, GATE_ + .1f, wide, 1.9f, false});
@@ -99,6 +103,7 @@ static HallPlan planHall(int i) {
   }
   auto place = [&](char what, int kind, float L, int zone, std::vector<int> walls) {  // zone: 1 before the gates, 0 beyond them, -1 anywhere
     const float D = HallPlan::depth(what);
+    if (inner && (what == 'o' || what == 'T' || what == 'm')) return true;  // tickets are sold where one comes in
     for (int wall : walls) {
       const float E = (wall < 2 ? V : U) - L * .5f - .1f;
       for (int k = 0;; k++) {  // from the middle outwards
@@ -509,7 +514,14 @@ struct RoomBuild : RoomPieces {
           if (q.line >= 0) here.push_back(q.line);
           continue;
         }
-        if (n.spot[e.to].door >= 0 && door[n.spot[e.to].door].in == trains && n.far[g][j] < best) best = n.far[g][j], a = turn(at, u, n.spot[e.to].p);
+        if (n.spot[e.to].door >= 0 && door[n.spot[e.to].door].in == trains && n.far[g][j] < best) {
+          vec3 p = n.spot[e.to].p;
+          if (G.past(hall, door[n.spot[e.to].door])) {
+            const vec2 l = G.pastEnd(hall), w = RoomGraph::world(ROOM_HALL[hall], l.x, l.y);
+            p = {w.x, p.y, w.y};
+          }
+          best = n.far[g][j], a = turn(at, u, p);
+        }
       }
       if (a < 0 || (q.line >= 0 && q.dir < 2 && gMetro.line[q.line].ends(q.stn, q.dir))) continue;
       all.push_back({q, a});
@@ -554,6 +566,10 @@ struct RoomBuild : RoomPieces {
       vec3 aim = z.p;
       if (z.door >= 0 && n.spot[spot].door >= 0 && G.door[hall][z.door].in != G.door[hall][n.spot[spot].door].in) {  // first through the gates; the board over them says how it goes on
         const vec2 w = RoomGraph::world(ROOM_HALL[hall], G.gate[hall], 0);
+        aim = {w.x, z.p.y, w.y};
+      }
+      if (n.spot[spot].door >= 0 && z.door >= 0 && (G.past(hall, G.door[hall][n.spot[spot].door]) || (G.past(hall, G.door[hall][z.door]) && G.door[hall][n.spot[spot].door].in))) {  // along the walk beside the gates
+        const vec2 l = G.pastEnd(hall), w = RoomGraph::world(ROOM_HALL[hall], l.x, l.y);
         aim = {w.x, z.p.y, w.y};
       }
       const int a = turn(at, u, aim);
@@ -1663,7 +1679,7 @@ struct RoomBuild : RoomPieces {
     // a border on the floor
     if (look.row) {
       const vec4 w = pit ? G.well(i, *pit) : vec4{};
-      field(d, U, V, GATE_, pit ? &w : nullptr, plan);
+      field(d, U, V, G.inner(i) ? 0 : GATE_, pit ? &w : nullptr, plan);
     } else for (float s : {-1.f, 1.f}) {
       d.deck(-U + .5f, U - .5f, s * (V - .72f), s * (V - .58f), .004f, dark), d.deck(-U + .7f, U - .7f, s * (V - .84f), s * (V - .78f), .004f, look.line);
       d.deck(s * (U - .72f), s * (U - .58f), -V + .72f, V - .72f, .004f, dark), d.deck(s * (U - .84f), s * (U - .78f), -V + .84f, V - .84f, .004f, look.line);
@@ -1674,7 +1690,7 @@ struct RoomBuild : RoomPieces {
     int side_ = 0;
     for (auto &t : plan.thing)
       if (t.what == 'o' && t.wall < 0) office = t.len, side_ = t.kind;
-    {
+    if (!G.inner(i)) {
       Dig e = d;
       cabinets(e, GATE_, g.pitch, g.from, g.n, 0, !look.row);
       if (look.row) gateArt(e, GATE_, g.pitch, g.from, g.n);
@@ -1685,10 +1701,25 @@ struct RoomBuild : RoomPieces {
       }
       const float fence = look.has('g') ? 2.20f : 1.34f;  // glass beside them, in one place up to over the heads
       const Finish steel = S(0xb4b8ba, M_METAL, .35f, 0, .6f);
-      const float a = g.lane(g.n - 1) + g.pitch * .5f + .13f;
-      const float a_ = a;
+      const RoomGraph::Aside &by = G.aside[i];
+      if (by.s) {  // the walk past them, behind glass: along it, and across its end towards the street
+        const float v = by.s * (V - by.W);
+        auto pane = [&](vec3 a, vec3 b) {
+          const vec3 lo{std::min(a.x, b.x), 0, std::min(a.z, b.z)}, hi{std::max(a.x, b.x), 0, std::max(a.z, b.z)};
+          d.block(lo + vec3{-.03f, 1.90f, -.03f}, hi + vec3{.03f, 1.96f, .03f}, steel), d.block(lo + vec3{-.02f, .06f, -.02f}, hi + vec3{.02f, .12f, .02f}, steel);
+          const int c = std::max(1, (int)(len(b - a) / 1.3f));
+          for (int j = 0; j <= c; j++) {
+            const vec3 p = lerp(a, b, (float)j / c);
+            d.block(p + vec3{-.025f, 0, -.025f}, p + vec3{.025f, 1.94f, .025f}, steel);
+          }
+          d.g.st = S(0xb8ccca, M_PANE, .1f, 0, .05f);
+          d.g.bbox(lo + vec3{-.008f, .12f, -.008f}, hi + vec3{.008f, 1.90f, .008f}, 4 | 8);
+          d.hard(lo + vec3{-.05f, 0, -.05f}, hi + vec3{.05f, 1.96f, .05f}, SF_METAL, true);
+        };
+        pane({GATE_, 0, v}, {by.to, 0, v}), pane({by.to, 0, v}, {by.to, 0, by.s * V});
+      }
       for (float s : {-1.f, 1.f}) {
-        const float b = side_ == (int)s ? V - office : V;
+        const float a_ = s * g.mid + (g.n - 1) * .6f + g.pitch * .5f + .13f, b = by.s * s > 0 ? V - by.W : side_ == (int)s ? V - office : V;
         if (b - a_ < .06f) continue;
         const float a = look.row && (side_ ? side_ != (int)s : s > 0) ? wayOut(e, GATE_, s, a_, b) : a_;
         d.block({GATE_ - .03f, fence - .06f, s * a}, {GATE_ + .03f, fence, s * b}, steel);
@@ -1705,8 +1736,8 @@ struct RoomBuild : RoomPieces {
         d.hard({GATE_ - .05f, 0, s * a}, {GATE_ + .05f, fence, s * b}, SF_METAL, true);
       }
     }
-    {  // over the gates: the lines for who comes from the street, the way out for who comes from the trains
-      const vec2 c = RoomGraph::world(h, GATE_, 0), by = RoomGraph::right(u) * (look.row ? 1.25f : clampf(V - 1.9f, 0, 1.25f));  // side by side: one hides the name on the back of the other otherwise
+    if (!G.inner(i)) {  // over the gates: the lines for who comes from the street, the way out for who comes from the trains
+      const vec2 c = RoomGraph::world(h, GATE_, g.mid), by = RoomGraph::right(u) * (look.row ? 1.25f : clampf(V - 1.9f, 0, 1.25f));  // side by side: one hides the name on the back of the other otherwise
       for (bool trains : {true, false}) {
         const float f = trains ? 1.f : -1.f;
         const auto rows = past(i, c, u * -f, trains);
