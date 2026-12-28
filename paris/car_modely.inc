@@ -1,6 +1,6 @@
-// Tesla Model Y as it looks since 2025, beside the older shape of the game (VK_TESLAY), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
+// Tesla Model Y as it looks since 2025, in Paris in place of the older shape of the game (VK_TESLAY), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_TESLAYN, "Tesla Model Y (new)", VK_TESLAY, "A TESLA", 5, true, 0, .5f, modelYShape,
+KIT_CAR(VK_TESLAYN, "Tesla Model Y", VK_TESLAY, "A TESLA", 5, true, 0, 1, modelYShape,
         {2.395f, .735f, .96f}, .89f, .356f, .255f, 1.506f, -1.384f, .818f, 1980, 286, 60, 1.08f, 1.04f, .60f, .46f, .45f, 5, {.10f, .67f, -.39f}, {.25f, 0, -1.55f}, 47000)
 #else
 // Length, width, height, axles and tyres from the maker's list; everything else off four photos of one car whose cameras were solved together. Mm: from the nose, as measured.

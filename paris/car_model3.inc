@@ -1,6 +1,6 @@
-// Tesla Model 3 with the face of 2024, beside the older shape of the game (VK_TESLA3), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
+// Tesla Model 3 with the face of 2024, in Paris in place of the older shape of the game (VK_TESLA3), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_TESLA3N, "Tesla Model 3 (new)", VK_TESLA3, "A TESLA", 5, false, 0, .5f, model3Shape,
+KIT_CAR(VK_TESLA3N, "Tesla Model 3", VK_TESLA3, "A TESLA", 5, false, 0, 1, model3Shape,
         {2.360f, .640f, .925f}, .80f, .335f, .235f, 1.492f, -1.383f, .79f, 1760, 211, 63, 1.12f, 1.06f, .62f, .40f, 0, 5, {.11f, .53f, -.37f}, {.25f, 0, -1.5f}, 40000)
 #else
 // Length, width, height, axles and tyres from the maker's list; everything else off four photos of one car whose cameras were solved together. Mm: from the nose, as measured.

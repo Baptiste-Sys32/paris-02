@@ -44873,13 +44873,20 @@ static const KitCar &kitOf(int k) { return KIT_CARS[k - VK_TUG - 1]; }
 static const int VK_ROWS = VK_N - (VK_SPORTBIKE - VK_TUG - 1);  // tables with one row for each kind have none for the cars of the kit: rowOf() says which one is theirs
 static int oldKind(int k) { return kitCar(k) ? kitOf(k).like : k; }  // for everything that goes by the model: a new Countach is one too
 static int rowOf(int k) { return k <= VK_TUG ? k : k < VK_SPORTBIKE ? kitOf(k).like : k - (VK_N - VK_ROWS); }
+// In Paris a new car that takes all the places of its older version (ofOld 1) has replaced it: whoever still asks for the older one gets the new one, a saved game too.
+static int heir(int k) {
+  if (!NEW_YORK)
+    for (auto &q : KIT_CARS)
+      if (q.like == k && q.ofOld >= 1) return q.kind;
+  return k;
+}
 // Which car stands or drives where one of an older kind was meant to. n: any number that belongs to the place, so that it is always the same one.
 static int newer(int k, uint32_t n) {
   float f = (n * 2654435761u >> 12) / 1048576.f;
   if (!NEW_YORK)
     for (auto &q : KIT_CARS)
-      if ((f -= (q.like == k ? q.ofOld : 0) + (k == VK_COMPACT || k == VK_SEDAN || k == VK_CIVIC || k == VK_PRIUS ? q.street * .01f : 0)) < 0) return q.kind;
-  return k;
+      if ((f -= (q.like == k && q.ofOld < 1 ? q.ofOld : 0) + (k == VK_COMPACT || k == VK_SEDAN || k == VK_CIVIC || k == VK_PRIUS ? q.street * .01f : 0)) < 0) return q.kind;
+  return heir(k);  // last, so that a new Civic leaves the cars of the street their share
 }
 // A certain one of the kit by its title, for places where chance must not choose; in New York, or where its file is not there, the older one
 static int kitWith(const char *title, int old) {
@@ -44916,13 +44923,6 @@ static bool hatchback(int k) { return kitCar(k) ? kitOf(k).gate : k == VK_COMPAC
 static int saveKind(int k) {
   const int bikes = VK_N - VK_SPORTBIKE;
   return k < VK_DELOREAN ? k : k >= VK_SPORTBIKE ? k - VK_SPORTBIKE + VK_DELOREAN : kitCar(k) ? VK_TUG + bikes + 1 + kitOf(k).place : k + bikes;
-}
-// In Paris a new car that takes all the places of its older version (ofOld 1) has replaced it: whoever still asks for the older one gets the new one, a saved game too.
-static int heir(int k) {
-  if (!NEW_YORK)
-    for (auto &q : KIT_CARS)
-      if (q.like == k && q.ofOld >= 1) return q.kind;
-  return k;
 }
 static int loadKind(int n) {
   for (int k = 0; k < VK_N; k++)

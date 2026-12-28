@@ -1,6 +1,6 @@
-// Tesla Model X as it looks since 2021, beside the older shape of the game (VK_TESLAX), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
+// Tesla Model X as it looks since 2021, in Paris in place of the older shape of the game (VK_TESLAX), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_TESLAXN, "Tesla Model X (new)", VK_TESLAX, "A TESLA", 5, true, 0, .5f, modelXShape,
+KIT_CAR(VK_TESLAXN, "Tesla Model X", VK_TESLAX, "A TESLA", 5, true, 0, 1, modelXShape,
         {2.5285f, .76f, 1.0f}, .92f, .376f, .272f, 1.5405f, -1.4245f, .855f, 2400, 380, 69, 1.08f, 1.04f, .58f, .48f, .5f, 7, {.14f, .72f, -.41f}, {.30f, 0, -1.6f}, 82000)
 #else
 // Length, width, height, axles and tyres from the maker's list; everything else off five photos whose cameras were solved together. Mm: from the nose, as measured.
