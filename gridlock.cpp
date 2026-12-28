@@ -2927,15 +2927,17 @@ struct Renderer {
     vec4 tint;
     int def, thin;
     bool rooted;
+    uint8_t pass;
   };
   std::vector<Inst> insts;
   // Trees stand still but for their leaves, which stir by less than a point of the two middle shadow maps: there they belong to what is kept. rooted: on while
   // one is queued. plant: queues all that are about a place, wherever he looks.
   bool rooted = false;
   std::function<void(vec3)> plant;
+  uint8_t pass = 0;  // for what is queued now: 0 seen everywhere, 1 only by the eye, 2 only by the sun and in puddles, which make do with a coarser shape
   int thin = 0;  // thin: how many of a pixel's four samples to leave out, for things that stand in the way of the camera
   // Queue a mesh for this frame. tint.rgb multiplies car paint (tint.w > 0 turns it on); def is a row of the deformation texture, or -1.
-  void inst(const GpuMesh *m, const mat4 &x, vec4 tint = {1, 1, 1, 0}, int def = -1) { insts.push_back({m, x, tint, def, thin, rooted}); }
+  void inst(const GpuMesh *m, const mat4 &x, vec4 tint = {1, 1, 1, 0}, int def = -1) { insts.push_back({m, x, tint, def, thin, rooted, pass}); }
   // Uploads one vehicle's lattice for this frame (displacement of each node in the body frame, metres; node (i, j, k) is at index (i * LY + j) * LZ + k) and
   // returns the row to pass to inst(), or -1 when the frame is full.
   std::vector<vec4> defs;
@@ -3803,13 +3805,13 @@ struct Renderer {
     veil.finish();
   }
   // Instances inside a view, grouped by mesh and detail. small and fine as in see(); whole things below these sizes go as well. all: with the rooted ones.
-  std::vector<Batch> pick(const Cull &cu, vec3 eye, float small, float fine = 0, float maxD = 1e9f, const Veil *veil = nullptr, int only = -1, const Fall *fall = nullptr, bool all = true) {
+  std::vector<Batch> pick(const Cull &cu, vec3 eye, float small, float fine = 0, float maxD = 1e9f, const Veil *veil = nullptr, int only = -1, const Fall *fall = nullptr, bool all = true, bool eye_ = true) {
     std::vector<Batch> o;
     static std::vector<InstV> by[LODS];
     for (size_t i = 0; i < insts.size();) {
       const GpuMesh *m = insts[i].m;
       for (; i < insts.size() && insts[i].m == m; i++) {
-        if ((only >= 0 && insts[i].thin != only) || (!all && insts[i].rooted)) continue;
+        if ((only >= 0 && insts[i].thin != only) || (!all && insts[i].rooted) || insts[i].pass == (eye_ ? 2 : 1)) continue;
         const vec4 &s = sph[i];
         vec3 c{s.x, s.y, s.z};
         float d = std::max(0.f, len(c - eye) - s.w), sz = std::max(fine, small * d);
@@ -4059,7 +4061,7 @@ struct Renderer {
     for (auto &q : insts) any |= q.thin > 0;
     if (any)
       for (int k = 0; k < 3; k++) inThin[k] = pick(view, v.eye, px, 0, 1e9f, nullptr, k + 1);
-    if (mirror) inMirror = pick(Cull(RVP, true), rcam, px * rough, 0, 130 * far_);
+    if (mirror) inMirror = pick(Cull(RVP, true), rcam, px * rough, 0, 130 * far_, nullptr, -1, nullptr, true, false);
     Fall fall[3] = {{view, shSun, lowest(v.eye)}, {view, shSun, lowest(v.eye)}, {view, shSun, lowest(v.eye)}};
     for (int c = 1; c < 3; c++) {  // see shadowAt: up to .88 of its half width a map is all that counts. The third is drawn every other time, and the second may have taken a step since
       fall[c].finer = &fr.sh[c - 1];
@@ -4068,7 +4070,7 @@ struct Renderer {
     }
     auto falls = [&](int c) { return mirror || c > 2 ? nullptr : &fall[c]; };  // a puddle shows things that the view itself does not
     if (lit)
-      for (int c = 0; c < 3; c++) inSh[c] = pick(Cull(fr.sh[c], false), v.eye, c ? .004f : FAINT, TX(c), 1e9f, nullptr, -1, falls(c), !c || !plant);
+      for (int c = 0; c < 3; c++) inSh[c] = pick(Cull(fr.sh[c], false), v.eye, c ? .004f : FAINT, TX(c), 1e9f, nullptr, -1, falls(c), !c || !plant, false);
     for (int c = 1; c < 3; c++)
       if (redo[c] && plant) inKeep[c] = trees(Cull(fr.sh[c], false), v.eye, TX(c));
     glBindBuffer(GL_ARRAY_BUFFER, ivb);
@@ -65758,6 +65760,7 @@ static float inTheWay(vec3 p, quat q, vec3 mid, vec3 half, const View &v, bool l
     }
   return std::max(w, smooth(-.04f, .14f, -deep));
 }
+static const float KIT_NEAR = 14;  // so far away in metres, with the usual lens, a car of the kit shows every detail
 inline void Garage::draw(const Snap &s, const View &vw) {
   static Hang hang[VEH_MAX + 1];
   const CarArt &A = carArt;
@@ -65815,8 +65818,8 @@ inline void Garage::draw(const Snap &s, const View &vw) {
       if (A.lit[k][m].n) R.inst(&A.lit[k][m], X, {1, 1, 1, 0}, def);
     };
     const vec3 *dn = o.dent >= 0 ? gDents.d[o.dent].d : nullptr;
-    const bool kit = kitCar(k);  // far finer close by, so that version gives way earlier; the next one has glass to look through too
-    const int l = Z < (kit ? 20 : 30) ? 0 : 1, row = dn && Z < 140 ? R.defRow(sp.half, sp.cy, dn) : -1;
+    const bool kit = kitCar(k);  // far finer close by, so that version gives way earlier, and only his own casts its shadow; the next one has glass to look through too
+    const int l = Z < (kit ? KIT_NEAR : 30) ? 0 : 1, row = dn && Z < 140 ? R.defRow(sp.half, sp.cy, dn) : -1;
     const bool lampL = !(gone >> VP_LAMP_L & 1), lampR = !(gone >> VP_LAMP_R & 1), lid = !((gone | o.loose) >> VP_TRUNK & 1) || truckLike(k);
     if (L & VL_HEAD) {
       if (lampL) lit(LT_HEAD_L, row);
@@ -65906,9 +65909,12 @@ inline void Garage::draw(const Snap &s, const View &vw) {
       }
       return o.loose >> i & 1 ? X * hg.pose(o, i) : X;
     };
-    if (!apart)
+    const bool twice = kit && !l && at != s.veh;
+    if (!apart) {
+      if (twice) R.pass = 2, R.inst(&A.lod[k][1].whole, X, tint, row), R.pass = 1;
       R.inst(&g.whole, X, tint, row);
-    else {
+      R.pass = 0;
+    } else {
       R.inst(&g.body, X, tint, row);
       for (int i = 0; i < VP_N; i++)
         if (g.part[i].n && !(gone >> i & 1)) R.inst(&g.part[i], place(i), i == odd ? vec4{.23f, .22f, .21f, 1} : tint, row);
@@ -65949,13 +65955,14 @@ inline void Garage::draw(const Snap &s, const View &vw) {
       if (i > 1 && (truckLike(k) || k == VK_BUS) && Z < 60)
         R.inst(&A.wheel[k][ws][1], X * mTrans(h + vec3{0, 0, (i & 1 ? -1.f : 1.f) * (sp.wheelW + .03f)}) * mQuat(qaxis({0, 0, 1}, -o.spinR)));  // twin tyres
       if (o.loose >> (VP_WHEEL_FL + i) & 1) camber += .10f * sinf(i < 2 ? o.spinF : o.spinR) + (i & 1 ? .14f : -.14f);
-      R.inst(&A.wheel[k][ws][Z > 20     ? 1
-                             : spd > 13 ? 2
-                                        : 0],
-             X * mTrans(h) *
-                 mQuat(qmul(qmul(qaxis({0, 1, 0}, toe), qaxis({1, 0, 0}, camber)),
-                            qmul(qaxis({0, 0, 1}, -(i < 2 ? o.spinF : o.spinR)), i & 1 ? quat() : qaxis({0, 1, 0}, PI)))) *
-                 mStretch(CarArt::wheelSize(k, i)));
+      const mat4 Y = X * mTrans(h) *
+                     mQuat(qmul(qmul(qaxis({0, 1, 0}, toe), qaxis({1, 0, 0}, camber)),
+                                qmul(qaxis({0, 0, 1}, -(i < 2 ? o.spinF : o.spinR)), i & 1 ? quat() : qaxis({0, 1, 0}, PI)))) *
+                     mStretch(CarArt::wheelSize(k, i));
+      const int wl = Z > (kit ? KIT_NEAR : 20) ? 1 : spd > 13 ? 2 : 0;
+      if (twice && wl != 1) R.pass = 2, R.inst(&A.wheel[k][ws][1], Y), R.pass = 1;
+      R.inst(&A.wheel[k][ws][wl], Y);
+      R.pass = 0;
     }
     if ((l && !kit) || !ahead) continue;
     const auto &f = A.info[k];
