@@ -212,6 +212,12 @@ static void gateLine(Kit &kit, int stn, int w, bool fine) {
     if (fine) d.deck(-GateRow::HALF, GateRow::HALF, -D - .02f, D + .02f, .008f, S(0xe8e5da, M_PLAIN, .4f));  // the sill, where nothing stands
     from = q.u + GateRow::HALF;
   }
+  if (fine)  // between their ends and the mouth of the tunnel, which is a little wider than the track, nobody squeezes past
+    for (float g : {-1.f, 1.f}) {
+      const float u = g * (s.half - .20f), v = r->across(u), side = Tube::of(gMetro.line[s.line]).side + .06f, to = r->isle ? r->w * (s.gap * .5f - side) : r->w * (s.gap * .5f + side);
+      const vec3 p = GateRow::place(s, u, (v + to) * .5f), a = GateRow::place(s, u, v), b = GateRow::place(s, u, to), d = b - a;
+      if (len(d) > .02f) kit.solid(SOL_BOX, p, {len(d) * .5f + .05f, 0, .08f}, atan2f(d.z, d.x), s.y - .2f, s.y + 4.2f, s.y + 4.2f, SF_METAL, true);
+    }
   if (k.beam > 0) {  // the taller ones carry a beam with their light and the way the trains go
     const Finish f = S(k.pale, M_PLAIN, .3f);
     const float a = -s.half + (s.air ? 0 : .25f), b = -a;
@@ -227,6 +233,6 @@ static void gateLine(Kit &kit, int stn, int w, bool fine) {
       if (k.strip) d.m.st = S(0xf6f8ff, M_GLOW, .4f, .16f), d.m.bbox({-X, k.glass - .02f, .125f}, {X, k.glass + .04f, .16f}, 1 | 2);
     }
     if (fine)
-      for (auto &q : r->door) Dig(kit, q.p, q.yaw).sign({0, (k.glass + k.beam) * .5f + .02f, .124f}, 1.36f, .32f, {0, 0, 1}, whither(stn, r->w > 0 ? 0 : 1), .06f);
+      for (auto &q : r->door) Dig(kit, q.p, q.yaw).sign({0, (k.glass + k.beam) * .5f + .02f, .124f + fabsf(s.bend) * 3.3f}, 1.36f, .32f, {0, 0, 1}, whither(stn, r->w > 0 ? 0 : 1), .06f);
   }
 }
