@@ -96179,6 +96179,11 @@ struct Game {
     draw(v, dt, fb, pw, ph, scale);
   }
   void draw(const View &v, float dt, GLuint fb, int pw, int ph, float scale) {
+    if (mode != PLAY && mode != REPLAY && front.page == Front::CHART && !bench.on) {  // a map covers everything: the city behind it is not drawn, it would only slow the map down
+      Renderer::tex(TU_NOISE, GL_TEXTURE_2D, R.noise);
+      front.paint(false, false, shown, v, dt, fb, pw, ph);
+      return;
+    }
     R.resize(std::max(64, (int)(pw * scale)), std::max(64, (int)(ph * scale)));
     R.insts.clear();
     R.lights.clear();
