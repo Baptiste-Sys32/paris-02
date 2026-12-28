@@ -108,6 +108,16 @@ void LookArt::nine(const std::function<void(vec4 &, int, int, const std::functio
     q.push_back({72, 92}), q.push_back({72, 12});
     p.poly(0x4a4d50, q), p.disc(0xf8f8f4, 30, 60, 6), p.disc(0xf8f8f4, 46, 76, 4);
   });
+  for (int i = 0; i < 2; i++)
+    add(pairs[i], 512, 40, [=](Paint &p) {  // short tubes, two and two between white holders; 0: nothing round them, 1: each pair in a bay of a pale tray
+      if (i) p.all(0xa9aba8), p.fill(0xd4d5d1, 0, 0, 512, 2), p.fill(0xd4d5d1, 0, 38, 512, 2);
+      for (int k = 0; k < 4; k++) {
+        const float x = k * 128.f;
+        if (i) p.fill(0x6e706e, x + 9, 4, 110, 32);
+        for (float y : {8.f, 26.f}) p.fill(0xfffdf4, x + 17, y, 94, 6);
+        for (float e : {13.f, 108.f}) p.fill(0xe6e6e0, x + e, 3, 7, 34);
+      }
+    });
 }
 
 // ---- frame l: a moulding of clay with leaves ----
@@ -263,6 +273,37 @@ void HallDress::netting() const {
   }
 }
 
+// ---- v: large sheets screwed over what crumbles in a vault ----
+static const struct {
+  const char *name;
+  float u, v, wide, high, turn;  // its middle along and across; along the hall and round the vault; how far its upper edge is pushed aside
+} HALL_SHEET[] = {
+    {"Havre - Caumartin", -27, 3.4f, 2.6f, 1.5f, .10f}, {"Havre - Caumartin", -16, -2.2f, 1.9f, 2.0f, -.12f}, {"Havre - Caumartin", -13.4f, -2.0f, 1.9f, 1.4f, 0}, {"Havre - Caumartin", -3, 1.0f, 3.2f, 1.6f, .06f},
+    {"Havre - Caumartin", 8, 3.8f, 1.7f, 1.4f, 0},     {"Havre - Caumartin", 12, -3.4f, 2.8f, 1.5f, -.08f}, {"Havre - Caumartin", 21, .2f, 2.0f, 2.2f, .05f},   {"Havre - Caumartin", 30, -2.8f, 2.4f, 1.3f, 0},
+    {"Alma - Marceau", -43, 1.2f, 2.4f, 1.3f, 0},      {"Alma - Marceau", -39.6f, .4f, 2.4f, 1.3f, 0},
+};
+void HallDress::sheets9() const {
+  const Finish f = S(!strcmp(k.name, "Alma - Marceau") ? 0xc9ccca : 0xe0d8c4, M_PLAIN, .6f);
+  for (auto &q : HALL_SHEET) {
+    if (strcmp(q.name, k.name)) continue;
+    Dig d = here(q.u);
+    const float a = acosf(clampf((q.v - h.C) / h.W, -1, 1)), r = lerp(h.RISE, h.W, fabsf(sinf(a))), da = q.high / r * .5f;
+    auto P = [&](float x, float t) { return vec3{x, h.SP + (h.RISE - .035f) * sinf(a + t * da), h.C + (h.W - .035f) * cosf(a + t * da)}; };
+    const int n = std::max(2, (int)ceilf(2 * da / .11f));
+    for (int i = 0; i < n; i++) {
+      const float t0 = -1 + 2.f * i / n, t1 = -1 + 2.f * (i + 1) / n, x0 = q.turn * t0, x1 = q.turn * t1, X = q.wide * .5f;
+      d.face(P(x0 - X, t0), P(x0 + X, t0), P(x1 + X, t1), P(x1 - X, t1), {0, -1, -(h.C + h.W * cosf(a)) * .2f}, f);
+    }
+  }
+}
+// ---- m: single upright bands of paler tiles in a wall of coloured ones ----
+void HallDress::paler(float g) const {
+  const HallSkin t = hallSkin(k.tile, 0xf0a03a);
+  for (int i = 0, n = (int)roundf(2 * half / 9.4f); i < n; i++) {
+    const float u = -half + (i + .5f) * 2 * half / n + g * 1.3f;
+    laid(w.m, t.k, [&] { Hung(w, g, u, -.30f, .30f, .02f, k.paint - .12f, .02f).sheet(.008f, t.f); });
+  }
+}
 
 
 
@@ -275,6 +316,10 @@ void HallDress::extras9() {
       const HallSkin t = hallSkin('s', 0xcfc9ba);
       Dig d = here(1.6f);
       laid(d.m, t.k, [&] { d.deck(-.22f, .22f, g * (E + (k.floor == '-' ? .90f : 1.10f)), V(g, 0) - g * (k.on == 't' ? .46f : .02f), .006f, t.f); });
+    }
+    if (has('m')) {
+      paler(g);
+      w.sweep(along(-half + .27f, half - .27f), {{V(g, k.paint - .03f) - g * .008f, UP + k.paint - .03f, 0}, {V(g, k.paint + .02f) - g * .008f, UP + k.paint + .02f, 0}}, {0, UP + 1.5f, 0}, false, S(0xe9e5da, M_PLAIN, .4f));  // a white strip ends the tiles
     }
   }
   if (has('g'))  // thin yellow lines across the platform on the right
@@ -289,4 +334,5 @@ void HallDress::extras9() {
     }
   }
   if (has('n') && h.flat) netting();
+  if (has('v')) sheets9();
 }

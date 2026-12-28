@@ -35,6 +35,7 @@ struct HallLook {
   unsigned base;         // its colour
   char lamp;             // r white strips with a curved reflector, a a deep trough with bright wells, o a double rail with sickle braces, t bare tubes on wires, c a channel with tubes and spots, b great bells of enamel, m masts with four tubes, u one row of tubes off the middle,
                          // s spots under a cornice along the wall, d black drums with pinholes and a line of gold over the liner, p bare tubes under a tray with holes, and bent arms from the vault to the platform doors, g black arms that bend up from the wall and hang three milky globes over the edge; in the halls of M: l long tubes on rods, e a short one beside every door, q light from ledges and slits alone
+                         // y a broad tray, pairs of short tubes in its open bays
   unsigned iron;         // its colour
   const char *side[2];   // along the right wall and the left one, from the near end to the far one, see hallLen
   char ends = 0;         // the tiles of the walls at its two ends, if they are others
@@ -47,6 +48,7 @@ struct HallLook {
                          // H a cloth with prints over an apron of ribs along the whole of both walls
                          // p a pale strip of ribs across either platform, g thin yellow lines across the right one, h a second row of reflectors beside the lamps r, i a beam from wall to wall before the near end
                          // 2 the seats of a row stand in pairs, e a bright line along the upper edge of the lamps a
+                         // v large sheets screwed over holes in the vault, see HALL_SHEET, m single upright bands of paler tiles
   unsigned shell2 = 0;   // of every other shell, or of one bowl in a row
   unsigned wing = 0;     // V: the colour of the panel behind the seats
   const char *under = nullptr;  // a narrow strip of enamel under the name, and what it says
@@ -180,6 +182,7 @@ static const HallLook HALL_LOOK[] = {
     {"9", "Alma - Marceau", 'B', 'b', 0, 0, 0x16246e, 0, 0x29457c, 'y', 't', 2.66f, .70f, 1.95f, "ALMA-MARCEAU", 'l', 0xb98f35, 'm', 0x5b8fdc, 4, 't', 0x29457c, 'a', 0x27406e, {"s n s n b n s n p n v s n s n p n s n s n s", "v n s n p n s n s n b n s n p n s n v s n s"}, 'u', TILE_WHITE, "re2v", 0, 0, nullptr, 4, 0x29457c},
     {"9", "Saint-Philippe du Roule", 'B', 'b', 0, 0, 0, 0, 0xcc7436, '-', 'o', 2.48f, .62f, 1.95f, "SAINT PHILIPPE|DU ROULE", 'l', 0xb98f35, 'm', 0xee7418, 4, 't', 0xcc7436, 'a', 0xc25d2c, {"s n s n Z n s n p n s v n s n p n s n s n", "v n s n p n s n s n Z n s n p n s n s n s"}, 'u', TILE_WHITE, "re2", 0, 0, nullptr, 4, 0xcc7436},
     {"9", "Saint-Augustin", 'B', 'b', 0, 0, 0x16246e, 0, 0x6e3a28, 'c', 't', 2.70f, .66f, 1.95f, "STAUGUSTIN", 'l', 0xc79a34, 'm', 0xe8632a, 6, 'b', 0x2f3133, 'r', 0xe8e8e2, {"s n s n s n s n p n s n s n s", "n s n s n p n s n s n s n s n v"}, 0, TILE_WHITE, "rg"},
+    {"9", "Havre - Caumartin", 'P', 'o', .75f, 3.05f, 0, 0x733a30, 0, 'y', 'e', 2.00f, .30f, 1.99f, nullptr, '-', 0, 'm', 0xf47a1c, 6, 't', 0xd8601e, 'y', 0xb9bbb8, {"n D n s b n p n D n s v n D n", "v n s n D n b s n p n D n s n p"}, 'f', 0xe2671f, "rvm", 0, 0, nullptr, 4, TILE_WHITE},
     {"9", "Richelieu - Drouot", 'B', 'b', 0, 0, 0x232c8c, 0, 0xe07029, '-', 't', 2.36f, .66f, 1.95f, "^RICHELIEU-DROUOT", 'l', 0xa0803a, 'm', 0xf07a1e, 4, 't', 0xe07029, 'a', 0xb8603a, {"s n p n s n Z n s n s n v p n s n s", "v n s n s n b n p n s n s n K s n s"}, 0, TILE_WHITE, "reR", 0, 0, nullptr, 9},
     {"9", "Oberkampf", 'B', 'b', 0, 0, 0x16205a, 0, 0x6e3a28, '-', 't', 2.60f, .66f, 1.95f, "OBERKAMPF", 'l', 0xb98f35, 'm', 0xf07a1e, 4, 'b', 0x2f3133, 'r', 0xe8e8e2, {"s n s n E E n s n p n s n s n p n s n v s", "v n s n p n s n b n s n s n p n s n s n s n"}, 0, TILE_WHITE, "rp", 0, 0, nullptr, 5},
     {"9", "Saint-Ambroise", 'B', 'b', 0, 0, 0x1d2556, 0, 0xefede5, 'c', 't', 2.50f, .66f, 1.95f, "^STAMBROISE", 'l', 0xcf9d33, 'a', 0xee6f1e, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"s n p n s n Z n s n s n p n s n v s n s n p", "v n s n s n p n s n b n s n s n p n s n s n"}, 0, TILE_WHITE, "rh", 0, 0, nullptr, 8},
@@ -217,11 +220,13 @@ struct HallSkin {
   vec2 k{1, 1};  // the pattern is drawn for tiles of 0.15 by 0.075 m: so much finer it has to be laid for others
 };
 // r smooth metal, c metal in level folds, h large courses of masonry, k small ones as smooth as a mirror, a 0.15 x 0.15; b bevelled 0.15 x 0.075, f flat 0.20 x 0.10; without bond, one above the other: u 0.10 wide and 0.20 high, v 0.25 x 0.50, q 0.50 x 0.50, s 0.05 x 0.05. p: paint
+// o as f but without bond
 static HallSkin hallSkin(char kind, unsigned col, float worn = 0) {
   auto of = [&](float look, float rough, float w, float h) { return HallSkin{S(col, M_TILE, rough, 0, (look + worn * .4f) / 8), {.15f / w, .075f / h}}; };  // the renderer reads how worn it is from what is over a whole number
   if (kind == 'f') return of(TI_FLAT, .12f, .20f, .10f);
   if (kind == 'u') return of(8, .14f, .10f, .20f);
   if (kind == 'v') return of(8, .12f, .25f, .50f);
+  if (kind == 'o') return of(8, .12f, .20f, .10f);
   if (kind == 'q') return of(8, .12f, .50f, .50f);
   if (kind == 's') return of(8, .16f, .05f, .05f);
   if (kind == 'h') return of(TI_FLAT, .62f, .60f, .30f);
@@ -486,6 +491,7 @@ struct LookArt {
   inline static vec4 studs, port, scene[12], gear[2], points, script[3], bust, cloth, plates;
   inline static std::vector<vec4> under;  // by row of HALL_LOOK: the strip under the name
   inline static vec4 clay, crest, cabin[2];  // see metro_nine.inc
+  inline static vec4 pairs[2];
   static bool shines(const HallLook &k) { return k.plate == 'g' || k.plate == 'j' || k.plate == 'z'; }
   static Finish rim(const HallLook &k) {  // the edges of the plate
     switch (k.plate) {
@@ -1284,13 +1290,14 @@ struct HallDress {
     }
   }
   static float lampV(const HallLook &k, const HallShape &h, float g) {
+    if (k.lamp == 'y') return h.wall(g, 3.3f) - g * 2.55f;  // over the edge of the platform
     if (k.lamp == 'u') return g > 0 ? -.55f : 1.0f;
     if (h.mod) return g * (h.mod->right != h.mod->left ? 1.30f : strchr(h.mod->more, 'C') ? 4.9f : strchr(h.mod->more, 'B') ? 5.2f : 5.9f);
     if (h.twin) return g * 4.9f;
     if (h.wide && g < 0) return -ISLE_MID;
     return h.wall(g, 3.3f) - g * (k.lamp == 'a' ? 1.45f : k.lamp == 'm' ? 1.0f : 1.3f);
   }
-  static float lampY(const HallLook &k) { return k.vault == 'M' ? 3.6f : k.lamp == 'b' ? 3.05f : k.lamp == 'a' ? 2.95f : k.lamp == 'o' ? 2.85f : k.lamp == 'c' ? (k.vault == 'T' ? 3.45f : 3.05f) : k.lamp == 't' || k.lamp == 'p' ? 3.05f : k.lamp == 's' ? 3.02f : k.lamp == 'd' ? 3.0f : k.lamp == 'm' ? 3.1f : k.vault == 'U' ? 3.45f : 3.32f; }  // their lower edge
+  static float lampY(const HallLook &k) { return k.vault == 'M' ? 3.6f : k.lamp == 'b' ? 3.05f : k.lamp == 'a' ? 2.95f : k.lamp == 'o' ? 2.85f : k.lamp == 'c' ? (k.vault == 'T' ? 3.45f : 3.05f) : k.lamp == 't' || k.lamp == 'p' ? 3.05f : k.lamp == 's' ? 3.02f : strchr("xy", k.lamp) ? 3.12f : k.lamp == 'd' ? 3.0f : k.lamp == 'm' ? 3.1f : k.vault == 'U' ? 3.45f : 3.32f; }  // their lower edge
   float lampV(float g) const { return lampV(k, h, g); }
   float lampY() const { return lampY(k); }
   // Where the board with the minutes hangs on that side: across, how high its middle, and how much further up its rods go.
@@ -1377,6 +1384,10 @@ struct HallDress {
         }
         d.hard({-.08f, 0, V(g, 0) - g * .24f}, {.08f, 2.2f, V(g, 0)}, SF_METAL, true);
       }
+    }
+    if (k.lamp == 'y') {
+      w.sweep(along(a, b), {{v - .23f, UP + y, 0}, {v - .23f, UP + y + .11f, 0}, {v + .23f, UP + y + .11f, 0}, {v + .23f, UP + y, 0}}, {v, UP + y + .05f, 0}, true, iron);
+      glow(3.6f, {{v - .22f, y + .012f}, {v + .22f, y + .012f}}, LookArt::pairs[1], .30f), hung(v, y + .11f, 6.2f, .012f, steel);
     }
     if (k.lamp == 'p') tray(g, v, y, vec2{a, b});
     if (k.lamp == 'g') globes(g);
@@ -1563,6 +1574,8 @@ struct HallDress {
   void item9(Dig &d, float u, char what, float g, int &ad) const;
   void extras9();
   void netting() const;
+  void sheets9() const;
+  void paler(float g) const;
   void ornaments();
   void islands();
   void middle(bool fine);
