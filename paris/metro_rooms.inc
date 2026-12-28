@@ -1386,6 +1386,10 @@ struct RoomBuild : RoomPieces {
       if (const float x = open_ > 0 ? w.x - .04f : w.y + .04f; fabsf(x) < U - .3f) rail_({x, 0, w.z}, {x, 0, w.w});
     }
     const bool dressed = look.row && !h.kind;  // a row in the table says how; halls on the street keep their plain ceilings
+    piers.clear();
+    if (dressed && look.has('E'))
+      for (auto &t : plan.thing)
+        if (t.what == 'd') piers.push_back({t.at, t.len, .32f});
     if (dressed) ceiling(d, U, V);
     else d.deck(-U, U, -V, V, H, ceil_, -1);
     box(o, u, -h.hl, h.hl, -h.hw, h.hw, h.y + H, h.y + H + .28f, SF_BRICK);

@@ -40,6 +40,7 @@ struct RoomFace {
   // the walls, u posters all round, H beams twice as heavy, or a grid with panels of dark steel; a the band has a pattern, q fields of blue and speckled mosaic in its passages; b the arches between the beams are bare cream brick, not painted;
   // O round piers that open towards the ceiling, K the square ones are in upright beige tile, M a wall of lit plans, S a black shop front that is shut, U a machine for money, p purple ticket machines, I a pair of
   // screens over the gates, X a red cross or a green arrow at every lane, W the columns R are drums of grey stone, lit blue from below, V half a round of black sheets that hang before the gates, violet light on the beams, w walls of smooth pale stone, t of bare concrete, A its passages are in silver tile, G they are glazed brown, T they have girders or ribs like the hall, Y the long ones have portals of steel with a line of light, D the band is a row of green diamonds; a on a brown skirting: the pattern is brown too;
+  // E its tubes of light end before a pier and go on behind it;
   // f the cream tiles of the floor go on from the gates to the walls, s they are slabs of grey stone, n there are none, but bands of grey stone, x only the black asphalt
   const char *has;
 };
@@ -84,7 +85,7 @@ static const RoomFace ROOM_FACE[] = {
     {"Hotel de Ville", nullptr, HT_FLAT, HL_LONG, 0xeeeae0, TC_DEEP, TC_DEEP, HF_BLACK, 0xffffff, 4, "NBrkf"},
     {"Chatelet", "14", HT_GRID, HL_NONE, 0x8a9296, 0x6d7174, 0x6d7174, HF_STONE, 0xffffff, 5, "NCr"},
     {"Chatelet", "A", HT_GRID, HL_NONE, 0x4a4f55, TC_BLACK, TC_NIGHT, HF_STONE, 0xffffff, 5, "NBC"},
-    {"Chatelet", "4", HT_FLAT, HL_TUBES, 0xe4dfd2, TC_YELLOW, TC_YELLOW, HF_BLACK, 0xffffff, 5, "INBPC"},  // the halls under Les Halles
+    {"Chatelet", "4", HT_FLAT, HL_TUBES, 0xe4dfd2, TC_YELLOW, TC_YELLOW, HF_BLACK, 0xffffff, 5, "INBPCE"},  // the halls under Les Halles
     {"Chatelet", nullptr, HT_BAYS, HL_NONE, 0xeeeae0, TC_NIGHT, TC_NIGHT, HF_BLACK, 0xfff6e8, 5, "OUNkBCfY"},
     {"Louvre - Rivoli", nullptr, HT_BEAMS, HL_BOXES, 0x1b1c1e, TC_BLACK, 0x8f887a, HF_STONE, 0xfff2dc, 2, "hhrT"},
     {"Palais Royal - Musee du Louvre", nullptr, HT_GRID, HL_NONE, 0x9aa0a4, TC_GREEN, TC_GREEN, HF_STONE, 0xffffff, 4, "XANFP"},
@@ -139,11 +140,11 @@ static const RoomFace ROOM_FACE[] = {
     {"Belleville", nullptr, HT_FLAT, HL_FIELDS, 0xe4dfd2, TC_BROWN, TC_BROWN, HF_BLACK, 0xffffff, 4, "MNBF"},
     {"Pyrenees", nullptr, HT_RIBS, HL_TUBES, 0xefede6, TC_GREEN, TC_GREEN, HF_BLACK, 0xffffff, 2, "KrBT"},
     {"Jourdain", nullptr, HT_BARREL, HL_LONG, 0xe9e4d8, TC_BROWN, TC_BROWN, HF_BLACK, 0xffffff, 2, "pUF"},
-    {"Place des Fetes", nullptr, HT_RIBS, HL_LONG, 0xefede6, TC_PALE, TC_PALE, HF_BLACK, 0xffffff, 2, "uPN"},
+    {"Place des Fetes", nullptr, HT_RIBS, HL_LONG, 0xefede6, TC_PALE, TC_PALE, HF_BLACK, 0xffffff, 2, "uPNE"},
     {"Telegraphe", nullptr, HT_FLAT, HL_SAUCERS, 0xe4dfd2, TC_BROWN, TC_BROWN, HF_BLACK, 0xffffff, 1, "ar"},
     // line 14
-    {"Madeleine", nullptr, HT_FLAT, HL_LONG, 0xeeeae0, TC_GREY, TC_GREY, HF_BLACK, 0xffffff, 4, "SNP"},
-    {"Pyramides", nullptr, HT_FLAT, HL_TUBES, 0xe4dfd2, TC_GREY, TC_GREY, HF_SALMON, 0xfff6e8, 3, "gIN"},
+    {"Madeleine", nullptr, HT_FLAT, HL_LONG, 0xeeeae0, TC_GREY, TC_GREY, HF_BLACK, 0xffffff, 4, "SNPE"},
+    {"Pyramides", nullptr, HT_FLAT, HL_TUBES, 0xe4dfd2, TC_GREY, TC_GREY, HF_SALMON, 0xfff6e8, 3, "gINE"},
     {"Pont Cardinet", nullptr, HT_RINGS, HL_NONE, 0x3a3e43, TC_BLACK, TC_NIGHT, HF_CREAM, 0xffffff, 3, "wgINU"},
     {"Cour Saint-Emilion", nullptr, HT_LINES, HL_NONE, 0xd8d2c6, TC_BLACK, TC_GREY, HF_PINK, 0xffffff, 3, "wONB"},
     {"Bibliotheque Francois Mitterrand", nullptr, HT_CROSS, HL_NONE, 0xe6d9b8, TC_BLACK, TC_OCHRE, HF_PINK, 0xfff0d8, 5, "RWwgINCP"},
@@ -1329,7 +1330,17 @@ struct RoomPieces {
       if (const uint32_t x = b.vert(c + vec3{cosf(TAU * i / seg) * r, 0, sinf(TAU * i / seg) * r}, {0, up, 0}, {0, 0}); !i) v = x;
     for (int i = 1; i + 1 < seg; i++) up < 0 ? b.tri(v, v + i, v + i + 1) : b.tri(v, v + i + 1, v + i);
   }
+  std::vector<vec3> piers;  // where a row with E has them: along the hall, across it, half as wide as they are
   void tubeLamp(Dig &d, vec3 a, vec3 b, float r, Finish glow) {  // a bare tube with a tray over it
+    for (auto &p : piers) {  // it ends before a pier and goes on behind it
+      const bool along = fabsf(b.x - a.x) > fabsf(b.z - a.z);
+      const float s = along ? a.z - p.y : a.x - p.x, m_ = along ? p.x : p.y, f = along ? a.x : a.z, t = along ? b.x : b.z, h = p.z + .08f;
+      if (fabsf(s) > h + r || t < m_ - h + .01f || f > m_ + h - .01f) continue;  // the hundredth: what was cut here before is not cut again
+      auto at = [&](float x) { return along ? vec3{x, a.y, a.z} : vec3{a.x, a.y, x}; };
+      if (m_ - h - f > .35f) tubeLamp(d, a, at(m_ - h), r, glow);
+      if (t - m_ - h > .35f) tubeLamp(d, at(m_ + h), b, r, glow);
+      return;
+    }
     d.m.st = glow;
     d.m.cyl(a, b, r, r, 6, false);
     const vec3 e = norm(b - a), s = cross(e, vec3{0, 1, 0}) * (r * 1.7f);
@@ -1356,7 +1367,7 @@ struct RoomPieces {
         if (!look.has('Z')) {
           for (int j = 0; j < 4; j++)
             for (int l = -1; l < 2; l++) {
-              const vec3 c{lerp(-U, U, (j + .5f) / 4), H - .07f, l * V * .64f};
+              const vec3 c{lerp(-U, U, (j + .5f) / 4), H - .07f, l * V * .85f};  // clear of the piers
               d.m.st = S(0x8c9094, M_METAL, .4f, 0, .6f), turned(d.m, c, {{.92f, 0}, {.92f, .07f}}, 24);
               ringOf(d.m, c, .76f, .92f, 24, glow);
               d.m.st = S(0x8c9094, M_METAL, .4f, 0, .6f), turned(d.m, c, {{.76f, .07f}, {.76f, 0}}, 24);
@@ -1566,7 +1577,7 @@ struct RoomPieces {
       case HL_BOXES:
         for (int j = 0; j < 4; j++)
           for (int l = -1; l < 2; l++) {
-            const vec3 c{lerp(-U, U, (j * 2 + 1.5f) / 9), 2.42f, l * V * .62f};
+            const vec3 c{lerp(-U, U, (j * 2 + 1.5f) / 9), 2.42f, l * V * (look.has('O') ? .85f : .62f)};  // clear of the wide heads of round piers
             d.block(c - vec3{.13f, 0, .62f}, c + vec3{.13f, .14f, .62f}, S(0xf4ead6, M_PLAIN, .5f), 4);
             d.deck(c.x - .13f, c.x + .13f, c.z - .62f, c.z + .62f, c.y, S(0xffe2ac, M_GLOW, .4f, .14f), -1);
             for (float s : {-.4f, .4f}) d.block(c + vec3{-.008f, .14f, s - .008f}, c + vec3{.008f, .40f, s + .008f}, iron, 12);
