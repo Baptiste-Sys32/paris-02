@@ -6698,11 +6698,13 @@ struct RoadMap {
       }
     std::reverse(ids.begin(), ids.end());
     out.push_back(a);
+    float over = -1;  // changing lanes: so far along, as a share of its length, he leaves the one and goes on in the other
     for (size_t k = 0; k < ids.size(); k++) {
       const Lane &l = lane[ids[k]];
       bool side = k + 1 < ids.size() && (ids[k + 1] == l.left || ids[k + 1] == l.right);
-      float s0 = k ? 0 : sa, s1 = ids[k] == lb && k + 1 == ids.size() ? sb : l.len;
+      float s0 = !k ? sa : over >= 0 ? l.len * over + std::min(9.f, l.len * (1 - over) * .5f) : 0, s1 = ids[k] == lb && k + 1 == ids.size() ? sb : l.len;
       if (side) s1 = std::max(s0, l.len * .4f);
+      over = side && l.len > .1f ? s1 / l.len : -1;
       for (size_t j = 0; j < l.p.size(); j++)
         if (l.d[j] >= s0 && l.d[j] <= s1) out.push_back(l.p[j]);
     }
