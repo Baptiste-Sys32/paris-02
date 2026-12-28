@@ -67,6 +67,7 @@ struct HallLook {
                          // W where HALL_MID has no row: a wall without openings between two sides that differ, see partition(). o its right face is a patchwork of orange and yellow tiles, and over that platform the ceiling is low and level
                          // M birds of mosaic and rows of signatures on a painted vault, U with a value in `paint` is painted from there up
                          // N the last platform before the loop: a wall and a railing before the track that has none, 7 posters on the wall across the track, gates that stand on the platform,
+                         // J the platforms lie a little one after the other: at the near end of the left one and at the far end of the right one a wall stands at the edge, see SHIFT
                          // Y spare rails between the tracks
   unsigned shell2 = 0;   // of every other shell, or of one bowl in a row
   unsigned wing = 0;     // V: the colour of the panel behind the seats
@@ -282,6 +283,7 @@ static const HallLook HALL_LOOK[] = {
     {"10", "Odeon", 'B', 'f', 0, 0, 0, 0, 0x2f4a42, 'c', 'e', 1.30f, .38f, 1.99f, nullptr, 'm', 0xe0bd34, 'a', 0xe8cf3a, 5, 'w', 0x2b2d30, 'o', 0xc79f3a, {"n s n p n s n B n s n p n s 3 n v n s n", "s n p n s n v n s n p n s n B n 3 s n"}, 0, TILE_WHITE, "Cr"},
     {"10", "Mirabeau", 'B', 'b', .1f, 0, 0, 0, 0x2f6046, '-', 'e', 1.70f, .40f, 1.97f, nullptr, 'm', 0xa9acae, 'm', 0x3f86d0, 4, 'b', 0x8d9092, 'z', 0x8d9092, {"n p n s n B n p n s n v n p n s n", ""}, 0, TILE_WHITE, "Nqr"},
     {"10", "Eglise d'Auteuil", 'B', 'b', .1f, 0, 0, 0, 0x6f7675, '-', 'e', 2.10f, .36f, 1.98f, "\303\211glise d'Auteuil", 'm', 0xd9d6cc, 'm', 0xf08a2c, 4, 'b', 0x9a9da0, 'r', 0xe8e8e2, {"n s n s n p n B n s n p n Z n s n", ""}, 0, TILE_WHITE, "7r"},
+    {"8", "Commerce", 'B', 'b', 0, 0, 0, 0, 0x2a4a38, '-', 'e', 1.55f, .40f, 1.97f, nullptr, 'm', 0xc9cbc8, 'a', 0xbfda23, 5, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n s n p n s n b n s n p n s n v n s n p n s", "n s n p n s n v n s n p n s n p n s n b n s"}, 0, TILE_WHITE, "Jr"},
 };
 static const HallLook *hallLook(int stn, bool left = false) {  // left: what its left side has of its own, mostly nothing
   static const std::vector<const HallLook *> all = [] {
@@ -392,6 +394,7 @@ struct HallSpot {
   float u, len;
 };
 static constexpr float ISLE_MID = 4.95f;  // vault W: how far left of the axis the middle of the island lies
+static constexpr float QUAY_SHIFT = 13.2f;  // `J`: so long is the wall that stands where a platform has not begun yet, or has ended
 static constexpr float QUAY_GATE = -25.6f;  // `7`: where along the hall the gates stand, halfway between two doors of the train
 struct HallSeat {
   float u, v, y;  // where one sits on it, the height above the platform
@@ -541,6 +544,7 @@ static const HallSet &hallSet(int stn) {
         if (const HallLook *o_ = e ? hallLook(i, true) : nullptr) k = o_, pitch = hallPitch(*k), y = k->seat == 'a' ? .47f : .45f;
         std::vector<vec2> open{{-s.half + .5f, s.half - .5f}};
         if (h.well < s.half) open = {{-s.half + .5f, h.well - .45f}, {h.well + .45f, s.half - .5f}};
+        if (strchr(k->has, 'J') && !e) open = {{-s.half + .5f, s.half - QUAY_SHIFT - .5f}};
         if (strchr(k->has, '7')) open = {{-s.half + .5f, QUAY_GATE - 1}, {QUAY_GATE + 1, s.half - .5f}};
         for (auto &d : doors) {
           const float a = std::min(d.u0, d.u1) - .3f, b = std::max(d.u0, d.u1) + .3f;
@@ -1724,6 +1728,7 @@ struct HallDress {
   inline static const vec2 GATES[] = {{3.42f, 3.72f}, {5.42f, 7.2f}};  // from where to where across: a post near the edge, and all that stands along the wall
   void ramp() const;
   void across() const;
+  void shifted() const;
   void blind(Dig &d, float at, float hw, float sill, float top, float round, char back) const;
   void netting() const;
   void sheets9() const;

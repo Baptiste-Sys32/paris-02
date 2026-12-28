@@ -556,6 +556,34 @@ void HallDress::across() const {
   for (float v : {GATES[0].y, GATES[1].x})  // its two wings, which stand open
     d.g.bbox({-.03f, .25f, std::min(v, v + (v < 4.5f ? .16f : -.16f))}, {.03f, 1.25f, std::max(v, v + (v < 4.5f ? .16f : -.16f))});
 }
+// ---- J: neither platform is as long as the hall. Where the one across has not begun yet, or has ended, the wall stands at the edge ----
+void HallDress::shifted() const {
+  static constexpr float T = .07f;
+  const float a = half - QUAY_SHIFT;
+  const HallSkin t = hallSkin(k.tile, k.wall);
+  for (float g : {1.f, -1.f}) {
+    const float u0 = g > 0 ? a : -half + .24f, u1 = g > 0 ? half - .24f : -a, v = g * (E + .12f), top = h.top(v) + .02f;
+    const Cuts c = along(u0, u1);
+    laid(w.m, t.k, [&] {
+      for (float s : {-1.f, 1.f})
+        if (g < 0 || s < 0) w.sweep(c, {{v + g * s * T, UP, 0}, {v + g * s * T, UP + top, 0}}, {v + g * s * 5, UP + 1, 0}, false, t.f);
+    });
+    for (int i = 0; i < 3; i++) here(lerp(u0, u1, (i + .5f) / 3)).hard({-(u1 - u0) / 6, 0, v - T}, {(u1 - u0) / 6, top, v + T}, SF_BRICK);
+    Dig d = here((u0 + u1) * .5f), end = here(g > 0 ? u0 : u1);
+    const float z = v - g * (T + .012f);
+    d.sign({0, 1.62f, z}, k.pw, k.ph, {0, 0, -g}, name, .05f);
+    for (float x : {-3.9f, 3.9f}) d.sign({x, 1.55f, z}, 3.9f, 2.6f, {0, 0, -g}, Posters::wideAt(stn, 50 + (int)(x + g)), .13f);
+    if (g < 0) {  // one walks on behind it to the stairs
+      laid(end.m, t.k, [&] { end.across(v - T, v + T, 0, 0, top, 1, t.f); });
+      continue;
+    }
+    laid(w.m, t.k, [&] {  // on the other side everything behind it is shut off
+      w.curtain(w.cut(part(a)), 0, v - T, h.C + h.W, {}, [&](float, float q) { return vec2{UP + (fabsf(q - h.C) > h.W0 ? h.SP - h.RISE * sqrtf(std::max(0.f, 1 - (q - h.C) * (q - h.C) / (h.W * h.W))) : 0.f), UP + h.top(q)}; }, -1, t.f);
+    });
+    end.sign({-.012f, 1.04f, 5.0f}, .92f, 2.08f, {-1, 0, 0}, LookArt::door, .02f);
+    end.hard({0, 0, v - T}, {.3f, 3.2f, 7.3f}, SF_BRICK);
+  }
+}
 
 // What a hall has besides, by the letters of HallLook::has that only this file knows.
 void HallDress::extrasLeft() {
@@ -590,4 +618,5 @@ void HallDress::extrasLeft() {
   if (has('M')) mosaics();
   if (has('N')) ramp();
   if (has('7')) across();
+  if (has('J')) shifted();
 }
