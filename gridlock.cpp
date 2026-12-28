@@ -90225,8 +90225,10 @@ void Missions::taxi(float dt) {
   } else {
     if (fresh) {
       const Lane *l = nullptr;
+      std::vector<int> ln;
+      if (!NEW_YORK) gMap.around(hero.p, 800, ln);  // Paris is so large that hardly any lane of the whole town is near enough
       for (int k = 0; k < 200; k++) {
-        const Lane &q = gMap.lane[r.i((int)gMap.lane.size())];
+        const Lane &q = gMap.lane[ln.empty() ? r.i((int)gMap.lane.size()) : ln[r.i((int)ln.size())]];
         vec3 p = q.p[q.p.size() / 2];
         float d = len(flat(p - hero.p));
         bool nj = NEW_YORK && p.x < -900, here = NEW_YORK && hero.p.x < -900;
