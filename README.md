@@ -11,6 +11,8 @@ An open-world game set in Paris in the autumn of 2002: walk, skate, ride and dri
 | ![Two sightseeing boats between the Louvre and the Orsay museum](docs/seine-dusk.jpg) | ![A red windmill with lights, reflected in a wet street](docs/windmill-rain.jpg) |
 | **Line 6 over the Seine** | **Tuileries station, Line 1** |
 | ![A metro train on the bridge of Bir-Hakeim, the Eiffel Tower behind it](docs/metro-bridge.jpg) | ![A platform with glass doors, a blue train and flowers on the wall](docs/metro-tuileries.jpg) |
+| **Arts et Métiers, Line 11** | **Bibliothèque François Mitterrand, Line 14** |
+| ![A platform under riveted copper with round windows, a train at the edge](docs/metro-arts-et-metiers.jpg) | ![A high vault on dark columns, a platform with glass doors and long benches](docs/metro-bibliotheque.jpg) |
 
 The pictures come from the game, at the Ultra graphics level.
 
@@ -19,7 +21,7 @@ The pictures come from the game, at the Ultra graphics level.
 - **Streets**: the real streets with their names, real hills, squares, roundabouts, bridges and traffic lights. The riverside road along the Seine is open to cars, as it was in 2002.
 - **Houses**: twelve styles, chosen by quarter and street, with shop fronts of 22 trades, cafe terraces and lit windows. Shop names are made up.
 - **39 landmarks**: among them the Eiffel Tower, the Louvre, Notre-Dame, the Arc de Triomphe, Sacre-Coeur, the Opera, the Luxembourg garden and the big stations.
-- **Metro**: go down the stairs, through the gates and ride. Lines 1, 3, 3bis and 6 have the real look of their stations: line 1 with its platform doors and driverless trains, line 6 in the open on its viaducts and over the Seine past the Eiffel Tower. Lines 8, 9 and 11 run too, with plainer stations for now. The trains are those of today, not of 2002. Below ground you see through the player's eyes, change lines on foot and can take a seat. Lines that go on beyond the map end at the last station on it. Rides are free until there are tickets.
+- **Metro**: go down the stairs, through the gates and ride. Lines 1, 3, 3bis, 4, 6, 11 and 14 have the real look of their stations: lines 1, 4 and 14 with platform doors and driverless trains, line 6 in the open on its viaducts and over the Seine past the Eiffel Tower, line 11 with the copper hall of Arts et Métiers. Lines 8 and 9 run too, with plainer stations for now. The trains are those of today, not of 2002. Below ground you see through the player's eyes, change lines on foot and can take a seat. Lines that go on beyond the map end at the last station on it. Rides are free until there are tickets.
 - **Montmartre funicular**: walk into a cabin while its doors are open and ride up or down.
 - **Catacombs**: the stairs are at Place Denfert-Rochereau, in the eastern of the two toll houses.
 - **The Seine**: sightseeing boats, barges, houseboats and a police launch. You can stand on a moving boat and go along with it.
@@ -34,7 +36,7 @@ The pictures come from the game, at the Ultra graphics level.
 
 Paris is built in stages. These parts are planned or being built:
 
-- The other nine metro lines and the RER A, tickets, and the real look of all stations. This is the current work.
+- The other seven metro lines and the RER A, tickets, and the real look of all stations. This is the current work.
 - Trams, a cable line, an airport and underground car parks.
 - Jobs and races. For now you can only roam.
 - More French cars, taxis and buses of 2002.
@@ -84,7 +86,7 @@ The macOS code is still in the file, but it is untested with Paris. The command 
 | C, V | Change the camera, look back |
 | Z | Replay the last trick, stunt or crash |
 | M | City map. In the metro: map of the lines |
-| T | With the map open: switch between the city map and the map of the metro and RER. All lines are drawn, trains run on 1, 3, 3bis, 6, 8, 9 and 11 |
+| T | With the map open: switch between the city map and the map of the metro and RER. All lines are drawn, trains run on 1, 3, 3bis, 4, 6, 8, 9, 11 and 14 |
 | Tab | Show all controls |
 | P or Esc | Pause |
 | F11 | Full screen |
