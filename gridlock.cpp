@@ -84562,7 +84562,7 @@ inline int Traffic::kindFor(int id) {
   for (float x : w) sum += x;
   float f = r.f() * sum;
   for (int k = 0; k < VK_N; k++)
-    if ((f -= w[k]) < 0) return k == VK_DELOREAN && r.chance(.12f) ? (int)VK_TIMECAR : newer(k, (uint32_t)(f * -1e4f));  // one in eight of an already rare car
+    if ((f -= w[k]) < 0) return newer(k == VK_DELOREAN && r.chance(.12f) ? (int)VK_TIMECAR : k, (uint32_t)(f * -1e4f));  // one in eight of an already rare car
   return VK_CAB;
 }
 // Could the player notice something appearing at p? Behind him, round a corner or beyond reach he could not.
