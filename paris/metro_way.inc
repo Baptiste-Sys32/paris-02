@@ -569,6 +569,10 @@ void WayKit::hall() {
   };
   auto edgeCuts = [&](float a, float b, float w, float tol) {
     std::vector<float> u{a, b};
+    for (auto &d : doors)  // where stairs go down through the platform its floor begins anew: in a bend the strip along the edge must turn at the same places
+      if (d.kind == HallDoor::DOWN && (isle || (d.v0 + d.v1) * w >= 0))
+        for (float x : {d.u0, d.u1})
+          if (x > a + .1f && x < b - .1f) u.push_back(x);
     float most = 0;
     for (float g : give[w < 0]) most = std::max(most, g);
     if (most > .01f)
