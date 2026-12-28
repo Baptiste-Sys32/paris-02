@@ -1344,7 +1344,7 @@ struct CarKit {
           // Height and width count against each other, as the skin falls outwards: added up they would stand still on the shoulder of a wing, and the lines would fan out
           // there. What the bonnet falls towards the nose is taken off, or they would run across it.
           const float fall = (cowl.y - nose.y) * clampf((v.p.x - cowl.x) / (nose.x - cowl.x), 0.f, 1.f) * smooth(.35f, .85f, v.n.y);
-          v.uv = {v.uv.x * .35f, (v.p.y + fall - fabsf(v.p.z) * .7f) * 34};
+          v.uv = {v.uv.x * .35f, (v.p.y + fall - fabsf(v.p.z) * .7f) * 110};  // fine: a third of it looked like corrugated iron from the driver's seat
         }
     };
     if (all) return comb(*all);
