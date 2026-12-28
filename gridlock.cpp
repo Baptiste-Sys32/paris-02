@@ -77646,8 +77646,8 @@ void Police::draw(MB &b, const Snap &s, const View &v) {
           for (int j = 0; j < NY; j++) {
             const float a = (float)i / NX, b_ = (float)(i + 1) / NX, d = (float)j / NY, e = (float)(j + 1) / NY;
             auto P = [&](float s_, float t_) {
-              const float y = c.y + (t_ * 2 - .87f) * h.y;
-              return vec3{c.x + (s_ * 2 - 1) * h.x * (NEW_YORK ? 1 : .8f) * z, y, (NEW_YORK ? c.z : .972f - .105f * std::max(0.f, y - 1.3f)) * z};  // the walls of the French van lean in
+              const float y = c.y + (t_ * 2 - .87f) * h.y + (NEW_YORK ? 0 : .11f);
+              return vec3{c.x + (s_ * 2 - 1) * h.x * (NEW_YORK ? 1 : .8f) * z, y, (NEW_YORK ? c.z : .994f - .105f * std::max(0.f, y - 1.3f)) * z};  // the walls of the French van lean in above a bulge
             };
             m.quadUV(P(a, d), P(b_, d), P(b_, e), P(a, e), {lerp(u.x, u.z, a), lerp(u.y, u.w, d), lerp(u.x, u.z, b_), lerp(u.y, u.w, e)});
           }
@@ -77698,7 +77698,7 @@ void Police::draw(MB &b, const Snap &s, const View &v) {
       b.box({x, top + .05f, 0}, {.13f, .045f, .62f});
       for (float z : {-1.f, 1.f}) {
         const bool lit = on && (fl < .5f) == (z < 0);
-        b.st = S(z < 0 ? 0xff2418 : 0x2a60ff, lit ? M_GLOW : M_PLAIN, .3f, lit ? 6 : 0);
+        b.st = S(NEW_YORK && z < 0 ? 0xff2418 : 0x2a60ff, lit ? M_GLOW : M_PLAIN, .3f, lit ? 6 : 0);
         b.box({x, top + .12f, z * .36f}, {.11f, .05f, .22f});
       }
       b.X = k;
