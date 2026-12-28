@@ -120,7 +120,7 @@ enum MouthStyle : uint8_t {
   MS_STEEL,     // a closed parapet of brushed sheets
   MS_STONE,     // a balustrade; MF_ROUND: round posts, MF_BAND: a white band over the stairs, MF_LAMP: a cast lamp post
   MS_SPEARS,    // the black fence of a palace; MF_ARCH: with a sign on scrolls and a globe
-  MS_LENS,      // a low oval of glass on steel ribs
+  MS_LENS,      // a low oval of glass: a thick silver edge, black ribs that cross
   MS_GLASS,     // frosted glass on steel posts, beside the newest lines
   MS_BEADS,     // two crowns of coloured glass beads on silver posts, silver rings between them for a railing
   MS_SHELTER,   // the cast iron of 1900 under a glass roof that opens to the street like a fan
@@ -2488,19 +2488,15 @@ struct RoomPieces {
       d.g.bbox(lo, hi, 4 | 8), d.m.st = steel, rod(d.m, {p + vec3{0, 1.0f, 0}, q + vec3{0, 1.0f, 0}}, .024f, .024f, 6);
       for (int j = 0; j <= 4; j++) d.m.cyl(lerp(p, q, j / 4.f), lerp(p, q, j / 4.f) + vec3{0, 1.0f, 0}, .018f, .018f, 5, false);
     });
-    const int N = 11, M_ = 9;
+    const int N = 11, M_ = 10;
     const float x0 = -a * .985f;
     auto at = [&](int i, int j) {
       const float x = lerp(x0, cut, (float)i / N), w = sqrtf(std::max(.0f, 1 - x * x / (a * a))), t = PI * j / M_;
-      return vec3{x, powf(sinf(t), .8f) * h * powf(w, .8f), -cosf(t) * b * w};
+      return vec3{x, powf(std::max(0.f, sinf(t)), .8f) * h * powf(w, .8f), -cosf(t) * b * w};
     };
-    for (int i = 0; i <= N; i++) {
-      std::vector<vec3> p;
-      for (int j = 0; j <= M_; j++) p.push_back(at(i, j));
-      p[0].y = p.back().y = low - .2f;
-      d.m.st = steel, rod(d.m, p, i == N ? .06f : .038f, i == N ? .06f : .038f, 5);
-      if (i == N) break;
-      d.g.st = S(0xc4d6d6, M_PANE, .1f, 0, .04f);
+    const Finish rib = S(0x2b2f33, M_METAL, .4f, 0, .4f);
+    for (int i = 0; i < N; i++) {
+      d.g.st = S(0xd3e4e6, M_PANE, .08f, 0, .10f);
       for (int j = 0; j < M_; j++) d.g.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
       for (int s : {0, M_}) {  // one does not walk through it
         const vec3 e = at(i, s), f = at(i + 1, s);
@@ -2511,14 +2507,28 @@ struct RoomPieces {
         }
       }
     }
-    for (int j = 2; j < M_ - 1; j += 1) {
-      std::vector<vec3> p;
-      for (int i = 0; i <= N; i++) p.push_back(at(i, j));
-      d.m.st = steel, rod(d.m, p, .022f, .022f, 4);
-      if (j == M_ / 2) {  // a line of light under the ridge
-        for (vec3 &q : p) q.y -= .05f;
-        d.m.st = S(0xf2f6ff, M_GLOW, .4f, .13f), rod(d.m, p, .016f, .016f, 4);
+    d.m.st = rib;  // black ribs that cross each other and leave diamonds between them
+    for (int o = 1 - M_; o < N; o += 2)
+      for (int turn = 0; turn < 2; turn++) {
+        std::vector<vec3> p;
+        for (int j = 0; j <= M_; j++)
+          if (const int i = o + j; i >= 0 && i <= N) p.push_back(at(i, turn ? M_ - j : j));
+        if (p.size() > 1) rod(d.m, p, .026f, .026f, 4);
       }
+    std::vector<vec3> rim, spine;  // the silver edge, thick, down to the pavement on both sides and round the back
+    for (int j = 0; j <= M_; j++) rim.push_back(at(N, j));
+    rim[0].y = rim.back().y = low - .2f;
+    d.m.st = steel, rod(d.m, rim, .085f, .085f, 8);
+    for (int j : {0, M_}) {
+      std::vector<vec3> p;
+      for (int i = 0; i <= N; i++) p.push_back(at(i, j) + vec3{0, .05f, 0});
+      rod(d.m, p, .06f, .06f, 6);
+    }
+    for (int i = 0; i <= N; i++) spine.push_back(at(i, M_ / 2) - vec3{0, .06f, 0});
+    d.m.st = S(0xf2f6ff, M_GLOW, .4f, .13f), rod(d.m, spine, .016f, .016f, 4);  // a line of light under the ridge
+    for (int j = 0; j < 5; j++) {  // five spots in the front edge, over the name
+      const vec3 c = at(N, 3 + j) + vec3{.02f, -.10f, 0};
+      d.m.st = steel, d.m.cyl(c + vec3{0, .08f, 0}, c, .05f, .06f, 7, false), disc(d.m, c - vec3{0, .001f, 0}, .055f, 7, S(0xffffff, M_GLOW, .4f, .20f));
     }
     const float w = sqrtf(1 - cut * cut / (a * a)), top = h * powf(w, .8f);
     d.block({cut - .03f, top + .06f, -1.0f}, {cut + .03f, top + .36f, 1.0f}, S(RoomSigns::BLUE, M_PLAIN, .4f));
