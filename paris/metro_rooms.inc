@@ -715,10 +715,14 @@ struct RoomBuild : RoomPieces {
       if (s < .05f || s > G.run[i].back() - .05f) continue;
       vec2 u;
       const vec3 p = G.onWay(i, near ? s + .002f : s - .002f, &u);
+      if (g.kind == RoomGraph::Gap::SHAFT) continue;
       if (g.kind == RoomGraph::Gap::FREE) ring({p.x, p.z}, p.y, u * (near ? -1.f : 1.f), w, q.hw, 3.0f);
       else if (g.y - p.y > RoomGraph::SPRING) ring({p.x, p.z}, p.y, u * (near ? -1.f : 1.f), w, w, g.y - p.y);
     }
     if (G.airy[i]) outside(i);
+    if (int mate; const RoomGraph::Shaft *q = RoomGraph::shaftOf(i, &mate)) {
+      if (mate > i) drum(*q, i, mate);
+    }
     wayBoards(i);
   }
   void side(const Cell &a, vec2 o, vec2 out, Span t, bool cut_ = false) {  // a piece of wall
@@ -789,6 +793,31 @@ struct RoomBuild : RoomPieces {
     const vec2 p = o + a.u * t.a, q = o + a.u * t.b, n = out * -1.f;
     const float ya = a.line(p), yb = a.line(q), d = dot(out, RoomGraph::right(a.u));
     const bool free_ = a.gap == RoomGraph::Gap::FREE;
+    if (a.gap == RoomGraph::Gap::SHAFT) {  // a bridge: a cheek of riveted steel on each side, a rail on it, panes above that nobody climbs over
+      const Finish plate = S(0x59615f, M_METAL, .55f, 0, .3f);
+      const vec2 e = out * .05f;
+      wall(p + e, q + e, out, ya - .62f, yb - .62f, ya + .90f, yb + .90f, plate);
+      flat({p, q, q + e, p + e}, [&](vec2 g) { return a.line(g) + .90f; }, 1, plate);
+      const vec2 g = p - out * (a.w * 2) - e, h_ = q - out * (a.w * 2) - e;
+      if (d > 0) flat({p + e, q + e, h_, g}, [&](vec2 x) { return a.line(x) - .62f; }, -1, plate);
+      const int n_ = std::max(1, (int)roundf((t.b - t.a) / 1.3f));
+      for (int j = 0; j < n_; j++) {
+        const vec2 A = p + (q - p) * ((j + .03f) / n_) + e * .5f, B = p + (q - p) * ((j + .97f) / n_) + e * .5f;
+        MB pane(&k.glass);
+        pane.st = S(0xb8ccca, M_PANE, .1f, 0, .05f);
+        for (float f : {-1.f, 1.f}) {
+          const vec3 c[4] = {{A.x, a.line(A) + .90f, A.y}, {B.x, a.line(B) + .90f, B.y}, {B.x, a.line(B) + 1.55f, B.y}, {A.x, a.line(A) + 1.55f, A.y}};
+          f > 0 ? pane.quad(c[0], c[1], c[2], c[3]) : pane.quad(c[1], c[0], c[3], c[2]);
+        }
+      }
+      m.st = HALL_PIPE, m.tube({{p.x + e.x * .5f, ya + 1.57f, p.y + e.y * .5f}, {q.x + e.x * .5f, yb + 1.57f, q.y + e.y * .5f}}, .024f, 6);
+      const int c = std::max(1, (int)ceilf((t.b - t.a) / 1.1f));
+      for (int j = 0; j < c; j++) {
+        const float s = lerp(t.a, t.b, (float)j / c), r = lerp(t.a, t.b, (j + 1.f) / c), y0 = a.line(o + a.u * s), y1 = a.line(o + a.u * r);
+        box(o, a.u, s, r, 0, d * .12f, std::min(y0, y1) - .3f, std::max(y0, y1) + 2.5f, SF_METAL);
+      }
+      return;
+    }
     if (free_) wall(p, q, out, a.gy, a.gy, ya, yb, look.tile);
     else {
       wall(p, q, n, ya - .4f, yb - .4f, std::max(ya, a.gy), std::max(yb, a.gy), look.tile, dot(p - org, a.u), ya);
@@ -811,6 +840,93 @@ struct RoomBuild : RoomPieces {
         const vec3 e = lerp(A, B, (float)j / c);
         m.cyl(e, e - vec3{0, .95f, 0}, .016f, .016f, 6, false);
       }
+  }
+  // The shaft that ways i and j cross: a drum of riveted plates with a rib on every course. Where a flight comes through its wall the tube round it stands out into the drum.
+  void drum(const RoomGraph::Shaft &q, int i, int j) {
+    const Finish plate = S(0x8f9a94, M_METAL, .6f, 0, .22f), rib = S(0x4c5654, M_METAL, .5f, 0, .3f), dark = S(0x232629, M_PLAIN, .8f), tube = S(0x6d7774, M_METAL, .55f, 0, .3f);
+    vec2 u;
+    const vec3 p0 = G.onWay(i, q.at, &u), p1 = G.onWay(j, q.at);
+    const vec2 c = vec2{p0.x + p1.x, p0.z + p1.z} * .5f, r = RoomGraph::right(u);
+    const int way[2] = {i, j};
+    const float mid[2] = {dot(vec2{p0.x, p0.z} - c, r), dot(vec2{p1.x, p1.z} - c, r)}, wide = 1.74f, under = -.62f, over = 3.0f;
+    auto at = [&](float x, float y, float v) { const vec2 g = c + u * x + r * v; return vec3{g.x, y, g.y}; };
+    auto high = [&](int f, float x) { return G.onWay(way[f], q.at + x).y; };
+    // the wall in upright strips, cut where the edges of the tubes are
+    std::vector<float> t;
+    const int N = 44;
+    for (int k_ = 0; k_ < N; k_++) t.push_back(TAU * k_ / N);
+    for (float m_ : mid)
+      for (float e : {-wide, wide}) {
+        const float a = asinf(clampf((m_ + e) / q.b, -1, 1));
+        t.push_back(a < 0 ? a + TAU : a), t.push_back(PI - a);
+      }
+    std::sort(t.begin(), t.end()), t.push_back(t[0] + TAU);
+    const float row = (q.y1 - q.y0) / 8;
+    for (size_t k_ = 0; k_ + 1 < t.size(); k_++) {
+      const float a = t[k_], b = t[k_ + 1];
+      if (b - a < 1e-4f) continue;
+      const vec2 A{cosf(a) * q.a, sinf(a) * q.b}, B{cosf(b) * q.a, sinf(b) * q.b}, n = norm(u * (cosf((a + b) * .5f) / q.a) + r * (sinf((a + b) * .5f) / q.b)) * -1.f;
+      int f = -1;
+      for (int w = 0; w < 2; w++)
+        if (fabsf((A.y + B.y) * .5f - mid[w]) < wide) f = w;
+      const vec2 wa = c + u * A.x + r * A.y, wb = c + u * B.x + r * B.y;
+      const float ya = f < 0 ? 0 : high(f, A.x), yb = f < 0 ? 0 : high(f, B.x);
+      if (f < 0) wall(wa, wb, n, q.y0, q.y0, q.y1, q.y1, plate);
+      else wall(wa, wb, n, q.y0, q.y0, ya + under, yb + under, plate), wall(wa, wb, n, ya + over, yb + over, q.y1, q.y1, plate);
+      for (int l = 0; l <= 8; l++) {  // the ribs, with two rows of rivets
+        const float y = std::min(q.y0 + row * l, q.y1 - .15f);
+        if (f >= 0 && y + .3f > std::min(ya, yb) + under && y - .3f < std::max(ya, yb) + over) continue;
+        const vec2 e = n * .05f, wc = wa + e, wd = wb + e;
+        const bool turn = dot(cross(vec3{wd.x - wc.x, 0, wd.y - wc.y}, vec3{0, 1, 0}), vec3{n.x, 0, n.y}) < 0;
+        const vec2 g = turn ? wd : wc, h = turn ? wc : wd;
+        vec4 uv = RoomArt::rivets;
+        uv.z = lerp(uv.x, uv.z, sat(len(h - g) / 1.4f));
+        m.st = S(rib.col, M_SIGN, .55f), m.quadUV({g.x, y - .14f, g.y}, {h.x, y - .14f, h.y}, {h.x, y + .14f, h.y}, {g.x, y + .14f, g.y}, uv);
+        for (float s : {-1.f, 1.f}) poly({{wa.x, y + s * .14f, wa.y}, {wb.x, y + s * .14f, wb.y}, {wd.x, y + s * .14f, wd.y}, {wc.x, y + s * .14f, wc.y}}, {0, s, 0}, rib, {{0, 0}, {1, 0}, {1, .1f}, {0, .1f}});
+      }
+      if (k_ % 4 == 0 && f < 0) {  // an upright one now and then
+        const vec2 e = n * .07f, s = norm(wb - wa) * .07f;
+        wall(wa + e - s, wa + e + s, n, q.y0, q.y0, q.y1, q.y1, rib);
+        for (float w : {-1.f, 1.f}) wall(wa + s * w, wa + s * w + e, s * (w / .07f), q.y0, q.y0, q.y1, q.y1, rib);
+      }
+      const vec2 mA = c, tri[3] = {mA, wa, wb};
+      flat({tri[0], tri[1], tri[2]}, [&](vec2) { return q.y0; }, 1, dark), flat({tri[0], tri[1], tri[2]}, [&](vec2) { return q.y1; }, -1, S(0xc9cdc9, M_PLAIN, .6f));
+    }
+    for (int f = 0; f < 2; f++)  // the tubes, seen from outside, and what closes them in front round the vault
+      for (float s : {-1.f, 1.f}) {
+        const float x0 = s * q.open, x1 = s * (q.a + .1f), y0 = high(f, x0), y1 = high(f, x1), v = mid[f];
+        for (float e : {-1.f, 1.f}) wall(c + u * x0 + r * (v + e * wide), c + u * x1 + r * (v + e * wide), r * e, y0 + under, y1 + under, y0 + over, y1 + over, tube);
+        for (float e : {under, over}) poly({at(x0, y0 + e, v - wide), at(x1, y1 + e, v - wide), at(x1, y1 + e, v + wide), at(x0, y0 + e, v + wide)}, {0, e < 0 ? -1.f : 1.f, 0}, tube, {{0, 0}, {1, 0}, {1, 1}, {0, 1}});
+        const vec2 g = c + u * x0 + r * v;
+        ring(g, y0, u * -s, G.cell[way[f]][0].w, wide, over);
+        wall(g - r * wide, g + r * wide, u * -s, y0 + under, y0 + under, y0, y0, tube);
+        Dig d = frame(g, y0, atan2f(-u.y * s, -u.x * s));
+        const Finish edge = S(0xd8a21c, M_PLAIN, .5f);  // a yellow line round the mouth
+        for (float e : {-1.f, 1.f}) d.block({0, 0, e * (wide - .10f)}, {.05f, over, e * wide}, edge, 1);
+        d.block({0, over - .10f, -wide}, {.05f, over, wide}, edge, 1);
+      }
+    // beams under the top, three great globes, lamps on brackets further down, and on the floor what pumps the water out
+    Dig d = frame(c, 0, atan2f(u.y, u.x));
+    for (int l = -2; l <= 2; l++) {
+      const float x = l * q.a * .36f, v = q.b * sqrtf(std::max(0.f, 1 - x * x / (q.a * q.a)));
+      d.block({x - .14f, q.y1 - .42f, -v}, {x + .14f, q.y1, v}, rib, 8);
+    }
+    for (int l = 0; l < 3; l++) {
+      const float t_ = TAU * l / 3 + .5f;
+      const vec3 g{cosf(t_) * .62f, q.y1 - 1.55f, sinf(t_) * .62f};
+      d.m.st = rib, rod(d.m, {{0, q.y1 - .4f, 0}, {0, q.y1 - .95f, 0}, {g.x * .8f, q.y1 - 1.02f, g.z * .8f}, g + vec3{0, .2f, 0}}, .035f, .025f, 6);
+      d.m.st = S(0xfff3dc, M_GLOW, .4f, .15f), d.m.ball(g, {.27f, .27f, .27f}, 14, 9);
+    }
+    d.lamp({0, q.y1 - 2.0f, 0}, NEON * 1.7f, 13);
+    for (int l = 0; l < 4; l++) {
+      const float s = l & 1 ? 1.f : -1.f, y = l < 2 ? -3.0f : -8.4f, x = l < 2 ? 0 : s * 2.f;
+      const float v = s * q.b * sqrtf(1 - x * x / (q.a * q.a));
+      d.block({x - .03f, y + .1f, v}, {x + .03f, y + .16f, v - s * .45f}, rib), d.m.st = S(0xfff3dc, M_GLOW, .4f, .15f), d.m.ball({x, y - .08f, v - s * .42f}, {.17f, .17f, .17f}, 10, 7);
+      d.lamp({x, y - .3f, v - s * 1.3f}, NEON * 1.2f, 10);
+    }
+    for (float x : {-2.6f, 2.4f}) d.block({x - .8f, q.y0, -.5f}, {x + .8f, q.y0 + 1.1f, .5f}, S(0x3f6b5a, M_METAL, .5f), 4), d.m.st = rib, d.m.cyl({x, q.y0 + 1.1f, 0}, {x, q.y0 + 1.5f, 0}, .28f, .28f, 10);
+    d.m.st = rib, rod(d.m, {{2.4f, q.y0 + 1.4f, .3f}, {2.4f, q.y0 + 1.4f, q.b * .8f}, {2.4f, q.y1 - .5f, q.b * .88f}}, .11f, .11f, 8);
+    d.hard({-q.a, q.y0 - .3f, -q.b}, {q.a, q.y0, q.b}, SF_CONCRETE);
   }
   // Round the vault of a way where it ends in a plane: up to W beside its middle and H over its floor. n: the way that plane looks, k_: longer across when it stands aslant
   void ring(vec2 p, float y, vec2 n, float w, float W, float H, float k_ = 1) {

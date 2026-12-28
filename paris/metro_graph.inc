@@ -50,9 +50,9 @@ struct RoomGraph {
     }
   };
   // Where a way is open above: it goes down through the floor of a platform (PIT: walls up to that floor), climbs from one before it passes its vault (FREE: no walls), or
-  // comes up through the floor of a hall (WELL: as a pit).
+  // comes up through the floor of a hall (WELL: as a pit). Or it crosses a shaft like a bridge (SHAFT).
   struct Gap {
-    enum { PIT, FREE, WELL };
+    enum { PIT, FREE, WELL, SHAFT };
     int kind;
     float s0, s1, y;  // from where to where along the way; the height of that floor
   };
@@ -255,6 +255,23 @@ struct RoomGraph {
     int i, k;  // a way and a piece of it
   };
   std::vector<Belt> belt;
+  // A deep round shaft that two flights beside each other cross in the open, so that from the one you see the other. way: the first of the two, counted from the first way of the name; at: how far along it the
+  // middle of the shaft lies; a, b: half of it along the flights and across them; y0, y1: its floor and its top; open: so far on both sides of the middle a flight has no vault.
+  struct Shaft {
+    const char *name;
+    int way;
+    float at, a, b, y0, y1, open;
+  };
+  static const Shaft *shaftOf(int i, int *mate = nullptr) {
+    static const Shaft ROOM_SHAFT[] = {{"Cite", 0, 23.4f, 9.4f, 8.4f, -13.4f, 4.35f, 5.1f}};
+    const RoomGroupRow &g = ROOM_GROUP[ROOM_WAY[i].group];
+    for (auto &q : ROOM_SHAFT)
+      if (const int j = i - g.way0 - q.way; (j == 0 || j == 1) && !strcmp(q.name, g.name)) {
+        if (mate) *mate = j ? i - 1 : i + 1;
+        return &q;
+      }
+    return nullptr;
+  }
   void belts(int i) {
     static const struct {
       const char *name;
@@ -450,6 +467,7 @@ struct RoomGraph {
         gap[i].push_back({Gap::WELL, e ? d.back() - s : 0, e ? d.back() : s, h.y});
       }
     }
+    if (const Shaft *q = shaftOf(i)) gap[i].push_back({Gap::SHAFT, q->at - q->open, q->at + q->open, onWay(i, q->at).y});
     for (int k = 0; k + 1 < n; k++) {
       const vec2 a = pt(i, k), b = pt(i, k + 1);
       Cell c;
@@ -1265,6 +1283,7 @@ struct RoomGraph {
     const int n = (int)run[i].size() - 1;
     const Cell &c = cell[i][seg];
     const float s0 = run[i][seg], s1 = run[i][seg + 1];
+    if (int mate; shaftOf(i, &mate) && way[mate]) o.seen.push_back(1000000 + mate);  // across the shaft
     auto on = [&](int to, int entry, vec2 a, vec2 b) {
       Wedge q = w;
       o.lit.push_back(to);
@@ -1507,7 +1526,8 @@ void MetroMap::rooms() {
       lo = {std::min(lo.x, p.x), std::min(lo.y, p.y)}, hi = {std::max(hi.x, p.x), std::max(hi.y, p.y)};
       if (k + 1 < (int)T.size() && std::min(T[k].y, T[k + 1].y) < terrainY(p.x, p.y) - .5f) hollow_(p, g.pt(i, k + 1), 2.4f);
     }
-    tile(21, i, lo - vec2{2.2f, 2.2f}, hi + vec2{2.2f, 2.2f});
+    const float wide = RoomGraph::shaftOf(i) ? 18.f : 2.2f;
+    tile(21, i, lo - vec2{wide, wide}, hi + vec2{wide, wide});
     if (g.airy[i]) part.back().b = 1;
     for (auto &c : g.cell[i])
       if (c.kind == RoomGraph::RIDES) {
