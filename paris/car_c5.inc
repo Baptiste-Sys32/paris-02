@@ -109,7 +109,7 @@ static CarShape c5Shape() {
   c.cut.push_back({C::LAYER, C::FRONT, mouth, -.030f, black, {}, {}, 0, 0, TUB}), c.cut.push_back({C::LAYER, C::FRONT, mouth, 0, black, {}, {}, 2, 0, TUB, 1});
   c.grille.push_back({C::FRONT, mouth, C::Grille::SLATS, .0290f, .0052f, -.008f, S(0x232528, M_PLAIN, .40f)});
   c.bar.push_back({C::FRONT, {0, .688f}, {.190f, .687f}, .0125f, -.002f, bright}), c.bar.push_back({C::FRONT, {.190f, .687f}, {.352f, .682f}, .0125f, -.002f, bright});
-  c.cut.push_back({C::LAMP, C::CORNER_F, q.corner({{95, 621, 424, 6}, {160, 690, 468, -1}, {250, 757, 531, -1}, {320, 799, 584, -1}, {395, 836, 652, -1}, {430, 844, 700, -1}, {446, 834, 722, 8}, {443, 790, 726, -1}, {388, 703, 693, -1}, {300, 631, 643, -1}, {246, 611, 602, -1}, {180, 608, 528, -1}}), .056f, clear, S(0x9aa1a6, M_METAL, .34f, 0, .55f), S(0x6d767d, M_METAL, .24f, 0, .35f), 2, 0, TUB});
+  c.cut.push_back({C::LAMP, C::CORNER_F, q.corner({{95, 621, 424, 6}, {160, 690, 468, -1}, {190, 760, 480, 0}, {280, 880, 560, 0}, {360, 880, 640, 0}, {385, 836, 655, 0}, {430, 844, 700, -1}, {446, 834, 722, 8}, {443, 790, 726, -1}, {388, 703, 693, -1}, {300, 631, 643, -1}, {246, 611, 602, -1}, {180, 608, 528, -1}}), .056f, clear, S(0x9aa1a6, M_METAL, .34f, 0, .55f), S(0x6d767d, M_METAL, .24f, 0, .35f), 2, 0, TUB});
   // two bowls side by side and, above and outside them, the ribbed indicator
   const vec3 b0{q.x(205), .698f, .540f}, b1{q.x(285), .706f, .634f}, b2{q.x(366), .795f, .684f};
   for (vec3 b : {b0, b1}) c.cut.push_back({C::LAMP, C::CORNER_F, C::oval(b, .052f, .044f, .2f, cf, 8), 0, clear, {}, S(0xe2e8ea, M_METAL, .16f, 0, .45f), 1, 0, TUB, 1});
@@ -157,7 +157,7 @@ static CarShape c5Shape() {
   c.wiper = {{C::FRONT, {.60f, 1.016f}, {.56f, 1.040f}, {-.02f, 1.054f}}, {C::FRONT, {-.02f, 1.024f}, {-.06f, 1.058f}, {-.62f, 1.036f}}};
   c.stud = {{{q.x(1090), .004f, .30f}, {.012f, .006f, .009f}, S(0x101112, M_PLAIN, .5f), C::BONNET}};
   C::Rim petals;  // a silver cap with fourteen petals, slits between them; and one with seven broad arms
-  petals.kind = C::Rim::HOLES, petals.n = 14, petals.in = .205f, petals.out = .042f, petals.at = .710f, petals.egg = .45f, petals.dome = .12f, petals.rim = .625f, petals.f = S(0xa4a9ae, M_METAL, .36f, 0, .50f), petals.cap = S(0x8a8f94, M_METAL, .3f, 0, .5f), petals.capR = .11f;
+  petals.kind = C::Rim::HOLES, petals.n = 14, petals.in = .215f, petals.out = .054f, petals.at = .710f, petals.egg = .45f, petals.dome = .12f, petals.rim = .625f, petals.f = S(0xa4a9ae, M_METAL, .36f, 0, .50f), petals.cap = S(0x8a8f94, M_METAL, .3f, 0, .5f), petals.capR = .11f;
   C::Rim arms = petals;
   arms.n = 7, arms.in = .125f, arms.out = .150f, arms.at = .745f, arms.egg = .55f, arms.square = 2.6f;
   c.rims = {petals, arms, petals};
