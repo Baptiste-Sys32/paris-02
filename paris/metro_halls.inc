@@ -128,7 +128,7 @@ enum MouthStyle : uint8_t {
   MS_PORTAL,    // rich stone with an arch and carved heads
   MS_PILLARS    // a flat roof on two round pillars of concrete
 };
-enum : uint16_t {
+enum : uint32_t {
   MF_ARCH = 1, MF_MAST = 2, MF_GREY = 4, MF_ROUND = 8, MF_BAND = 16, MF_LAMP = 32, MF_PALE = 64,
   MF_M = 128,      // the steel mast with its M although the railing is of another kind
   MF_RED = 256,    // the same with the post of the 1920s and its red sign
@@ -136,13 +136,15 @@ enum : uint16_t {
   MF_LANTERN = 1024,  // stone: two lanterns behind the stairs, black rails that end in a loop, the word cut into its first posts
   MF_LINE = 2048,  // stone: a line of light under the coping
   MF_GLOBE = 4096, // a white globe on a dark post
-  MF_TOTEM = 8192  // a tall marker that glows turquoise, where one changes to the fast trains
+  MF_TOTEM = 8192,  // a tall marker that glows turquoise, where one changes to the fast trains
+  MF_TWO = 16384,  // a second mast on the other side of the stairs
+  MF_DARK = 32768  // stone: its coping is dark metal
 };
 struct MouthLook {
   const char *name;
   short no, nth;  // the number on its sign and which of those with that number, in the order of ROOM_MOUTH; -1: all that are left
   MouthStyle style;
-  uint16_t more;
+  uint32_t more;
 };
 static const MouthLook MOUTH_LOOK[] = {
     {"Louise Michel", 1, -1, MS_PILLARS, 0},
@@ -215,8 +217,9 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Reuilly - Diderot", 3, -1, MS_CAST, 0},
     {"Reuilly - Diderot", -1, -1, MS_DERVAUX, 0},
     {"Gare de Lyon", 1, -1, MS_GUIMARD, MF_ARCH},
-    {"Gare de Lyon", 11, -1, MS_MODERN, MF_GREY},
-    {"Gare de Lyon", 13, -1, MS_MODERN, MF_GREY},
+    {"Gare de Lyon", 11, -1, MS_DERVAUX, MF_MAST},
+    {"Gare de Lyon", 13, -1, MS_GLASS, MF_TOTEM},
+    {"Gare de Lyon", 0, 1, MS_MODERN, MF_GREY},
     {"Gare de Lyon", 2, -1, MS_GLASS, MF_TOTEM},
     {"Gare de Lyon", -1, -1, MS_GLASS, 0},
     {"Bastille", 1, -1, MS_DERVAUX, MF_MAST},
@@ -241,7 +244,7 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Chatelet", 13, -1, MS_GUIMARD, MF_ARCH},
     {"Chatelet", 18, -1, MS_DERVAUX, 0},
     {"Chatelet", 15, -1, MS_DERVAUX, MF_MAST},
-    {"Chatelet", 16, -1, MS_DERVAUX, MF_MAST},
+    {"Chatelet", 16, -1, MS_DERVAUX, MF_MAST | MF_TWO},
     {"Chatelet", 17, -1, MS_DERVAUX, MF_MAST},
     {"Chatelet", 19, -1, MS_DERVAUX, MF_MAST},
     {"Chatelet", 1, -1, MS_GLASS, MF_TOTEM},
@@ -271,17 +274,16 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Franklin D. Roosevelt", 2, 0, MS_STONE, MF_ROUND},
     {"Franklin D. Roosevelt", -1, -1, MS_STONE, MF_ROUND | MF_LANTERN},
     {"George V", -1, -1, MS_STONE, MF_SLAB},
-    {"Charles de Gaulle - Etoile", 1, -1, MS_STONE, MF_ROUND | MF_LANTERN},
-    {"Charles de Gaulle - Etoile", 4, -1, MS_CAST, 0},
+    {"Charles de Gaulle - Etoile", 1, -1, MS_STONE, MF_SLAB},
+    {"Charles de Gaulle - Etoile", 4, -1, MS_STONE, MF_ROUND | MF_RED | MF_TWO},
     {"Charles de Gaulle - Etoile", 5, -1, MS_STONE, MF_SLAB | MF_TOTEM},
-    {"Charles de Gaulle - Etoile", 9, -1, MS_MODERN, 0},
-    {"Charles de Gaulle - Etoile", 2, 0, MS_DERVAUX, 0},
-    {"Charles de Gaulle - Etoile", 8, -1, MS_DERVAUX, 0},
-    {"Charles de Gaulle - Etoile", -1, -1, MS_DERVAUX, MF_MAST},
+    {"Charles de Gaulle - Etoile", 9, -1, MS_DERVAUX, 0},
+    {"Charles de Gaulle - Etoile", -1, -1, MS_STONE, MF_SLAB | MF_DARK},
     {"Argentine", 1, -1, MS_DERVAUX, MF_MAST},
     {"Argentine", -1, -1, MS_DERVAUX, 0},
-    {"Porte Maillot", 1, -1, MS_MODERN, MF_RED},
-    {"Porte Maillot", 4, -1, MS_GLASS, MF_TOTEM},
+    {"Porte Maillot", 1, -1, MS_CAST, MF_RED},
+    {"Porte Maillot", 2, -1, MS_CAST, MF_RED},
+    {"Porte Maillot", 4, -1, MS_MODERN, MF_GREY | MF_MAST | MF_LINE},
     {"Porte Maillot", -1, -1, MS_MODERN, 0},
     {"Les Sablons", 1, -1, MS_DERVAUX, MF_MAST},
     {"Les Sablons", -1, -1, MS_DERVAUX, 0},
@@ -1841,7 +1843,7 @@ struct RoomPieces {
       }
     });
   }
-  void guimard(Dig &d, float low, uint16_t more, vec4 sign_, vec4 plate, float wide) {
+  void guimard(Dig &d, float low, uint32_t more, vec4 sign_, vec4 plate, float wide) {
     const unsigned g = more & MF_PALE ? 0x5a8c7c : 0x40705a;
     const Finish iron = S(g, M_METAL, .5f, 0, .2f), stone = S(0xb3aca0, M_STONE, .8f, 0, .3f);
     kerb(d, low, .14f, stone), keep(d, low);
@@ -1894,8 +1896,8 @@ struct RoomPieces {
     }
     mapCase(d, more & MF_PALE ? 0x3f7a68 : 0x2f6a4c, plate);
   }
-  void balustrade(Dig &d, float low, uint16_t more) {
-    const Finish stone = S(0xcfc5b0, M_STONE, .8f, 0, .25f), cap = S(0xdcd3c0, M_STONE, .75f, 0, .25f);
+  void balustrade(Dig &d, float low, uint32_t more) {
+    const Finish stone = S(0xcfc5b0, M_STONE, .8f, 0, .25f), cap = more & MF_DARK ? S(0x4d5052, M_METAL, .45f, 0, .3f) : S(0xdcd3c0, M_STONE, .75f, 0, .25f);
     keep(d, low, 1.02f, SF_CONCRETE), kerb(d, low, .20f, stone, .04f);
     runs([&](vec3 a, vec3 b, vec3 out) {
       const vec3 e = norm(b - a);
@@ -2112,7 +2114,7 @@ struct RoomPieces {
       for (int j = 0; j < n; j++) d.sign(p + vec3{s * .074f, 3.56f - j * .32f, 0}, .27f, .27f, {s, 0, 0}, MetroSigns::disc[l[j]], .06f);
     k.lights.push_back({xform(d.m.X, p + vec3{0, 3.2f, 0}), vec3{.35f, 1.1f, 1.15f}, 7, {0, 0, 0}, 0});
   }
-  void spears(Dig &d, float low, uint16_t more) {
+  void spears(Dig &d, float low, uint32_t more) {
     const Finish iron = S(0x1b1d20, M_METAL, .45f, 0, .25f);
     kerb(d, low, .16f, S(0xb3aca0, M_STONE, .8f, 0, .3f)), keep(d, low, 1.4f);
     bars(d, iron, {{.24f, .016f}, {1.14f, .016f}, {1.26f, .016f}}, .14f, 1.40f, .135f, .012f, .030f, 1.95f);
@@ -2305,7 +2307,7 @@ struct RoomPieces {
     const std::vector<int> on = linesOf();
     float s = q.side > 0 ? -1.f : 1.f;  // the side where nobody walks past, unless the sign would reach into a house there
     if (auto tight = [&](float s) { return housesBy(RoomGraph::world(q, A + .16f, s * (W + .30f)), .80f); }; tight(s) && !tight(-s)) s = -s;
-    const vec3 mast{A + .16f, 0, s * (W + .30f)};
+    const vec3 mast{A + .16f, 0, s * (W + .30f)}, other{mast.x, 0, -mast.z};
     const Finish pale = S(0xc2bcae, M_STONE, .8f, 0, .2f);
     switch (l.style) {
       case MS_GUIMARD: {
@@ -2319,6 +2321,7 @@ struct RoomPieces {
         bars(d, iron, {{.21f, .014f}, {.89f, .014f}, {1.01f, .020f}}, .12f, 1.0f, .128f, .011f, .024f, 1.47f);
         lyre(d, iron, .022f), mapCase(d, 0x23332b, {});
         if (l.more & MF_MAST) redMast(d, mast, on);
+        if (l.more & MF_MAST && l.more & MF_TWO) redMast(d, other, on);
         break;
       }
       case MS_CAST: {
@@ -2344,6 +2347,8 @@ struct RoomPieces {
         bars(d, iron, {{.27f, .012f}, {.93f, .012f}, {1.02f, .020f}}, .18f, 1.0f, .125f, .010f, .026f, 1.47f);
         mapCase(d, l.more & MF_GREY ? 0x6a7073 : 0x2c3a2a, {});
         if (l.more & MF_MAST) ringMast(d, mast, on);
+        if (l.more & MF_LINE)  // a line of light under the rail, towards the stairs
+          for (float w : {-1.f, 1.f}) d.block({-A, .965f, w * (W + .012f)}, {A, .99f, w * (W + .04f)}, S(0xfff4e0, M_GLOW, .4f, .14f));
         break;
       }
       case MS_STEEL: {
@@ -2376,6 +2381,7 @@ struct RoomPieces {
     }
     if (l.more & MF_M) ringMast(d, mast, on);
     if (l.more & MF_RED) redMast(d, mast, on);
+    if (l.more & MF_RED && l.more & MF_TWO) redMast(d, other, on);
     if (l.more & MF_TOTEM) totem(d, mast + vec3{0, 0, s * .10f}, on);
     if (l.more & MF_GLOBE) column(d, mast, 3.3f, S(0x25282b, M_METAL, .45f, 0, .25f)), globe(d, mast, 3.5f, .20f);
     // studs under the soles before the first step, laid on the pavement as it lies; where the setts of a square or the sand of a park cover it, they lie on those
@@ -2435,10 +2441,12 @@ struct RoomPieces {
     if (l.more & MF_GLOBE) d.block({A + .11f, 0, s * (W + .30f) - .05f}, {A + .21f, 3.3f, s * (W + .30f) + .05f}, S(0x25282b, M_METAL, .45f), 4), d.m.st = S(0xfff0d2, M_GLOW, .4f, .14f), d.m.box({A + .16f, 3.5f, s * (W + .30f)}, {.17f, .17f, .17f});
     if (l.more & (MF_MAST | MF_M | MF_RED)) {
       const bool red = l.more & MF_RED || (l.style == MS_DERVAUX && !(l.more & MF_M));
-      const float z = s * (W + .30f);
-      d.block({A + .11f, 0, z - .05f}, {A + .21f, red ? 3.8f : 3.5f, z + .05f}, S(red ? 0x2f4a3a : 0xaab0b2, M_METAL, .45f), 4);
-      if (red) d.block({A + .11f, 2.78f, z - .66f}, {A + .21f, 3.42f, z + .66f}, S(0x9c1a20, M_METAL, .4f)), d.m.st = S(0xfff0d2, M_GLOW, .4f, .14f), d.m.box({A + .16f, 4.0f, z}, {.19f, .19f, .19f});
-      else d.m.st = S(0xffd21c, M_GLOW, .4f, .07f), d.m.box({A + .16f, 4.05f, z}, {.05f, .34f, .30f});
+      for (int j = 0; j < (l.more & MF_TWO ? 2 : 1); j++) {
+        const float z = (j ? -s : s) * (W + .30f);
+        d.block({A + .11f, 0, z - .05f}, {A + .21f, red ? 3.8f : 3.5f, z + .05f}, S(red ? 0x2f4a3a : 0xaab0b2, M_METAL, .45f), 4);
+        if (red) d.block({A + .11f, 2.78f, z - .66f}, {A + .21f, 3.42f, z + .66f}, S(0x9c1a20, M_METAL, .4f)), d.m.st = S(0xfff0d2, M_GLOW, .4f, .14f), d.m.box({A + .16f, 4.0f, z}, {.19f, .19f, .19f});
+        else d.m.st = S(0xffd21c, M_GLOW, .4f, .07f), d.m.box({A + .16f, 4.05f, z}, {.05f, .34f, .30f});
+      }
     }
     if (l.style == MS_LENS) {
       const Finish glass = S(0x9fb2b6, M_METAL, .25f, 0, .4f);
