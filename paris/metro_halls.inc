@@ -39,7 +39,7 @@ struct RoomFace {
   // column, R columns that carry the domes, g glass walls beside the gates, v a glass case with blue light, r a blue call pillar, l a figure of coloured light, e lift doors, h lamps on
   // the walls, u posters all round, H beams twice as heavy, or a grid with panels of dark steel; a the band has a pattern, q fields of blue and speckled mosaic in its passages; b the arches between the beams are bare cream brick, not painted;
   // O round piers that open towards the ceiling, K the square ones are in upright beige tile, M a wall of lit plans, S a black shop front that is shut, U a machine for money, p purple ticket machines, I a pair of
-  // screens over the gates, X a red cross or a green arrow at every lane, W the columns R are drums of grey stone, lit blue from below, V half a round of black sheets that hang before the gates, violet light on the beams, w walls of smooth pale stone, t of bare concrete, A its passages are in silver tile, G they are glazed brown, T they have girders or ribs like the hall, D the band is a row of green diamonds; a on a brown skirting: the pattern is brown too;
+  // screens over the gates, X a red cross or a green arrow at every lane, W the columns R are drums of grey stone, lit blue from below, V half a round of black sheets that hang before the gates, violet light on the beams, w walls of smooth pale stone, t of bare concrete, A its passages are in silver tile, G they are glazed brown, T they have girders or ribs like the hall, Y the long ones have portals of steel with a line of light, D the band is a row of green diamonds; a on a brown skirting: the pattern is brown too;
   // f the cream tiles of the floor go on from the gates to the walls, s they are slabs of grey stone, n there are none, but bands of grey stone, x only the black asphalt
   const char *has;
 };
@@ -85,7 +85,7 @@ static const RoomFace ROOM_FACE[] = {
     {"Chatelet", "14", HT_GRID, HL_NONE, 0x8a9296, 0x6d7174, 0x6d7174, HF_STONE, 0xffffff, 5, "NCr"},
     {"Chatelet", "A", HT_GRID, HL_NONE, 0x4a4f55, TC_BLACK, TC_NIGHT, HF_STONE, 0xffffff, 5, "NBC"},
     {"Chatelet", "4", HT_FLAT, HL_TUBES, 0xe4dfd2, TC_YELLOW, TC_YELLOW, HF_BLACK, 0xffffff, 5, "INBPC"},  // the halls under Les Halles
-    {"Chatelet", nullptr, HT_BAYS, HL_NONE, 0xeeeae0, TC_NIGHT, TC_NIGHT, HF_BLACK, 0xfff6e8, 5, "OUNkBCf"},
+    {"Chatelet", nullptr, HT_BAYS, HL_NONE, 0xeeeae0, TC_NIGHT, TC_NIGHT, HF_BLACK, 0xfff6e8, 5, "OUNkBCfY"},
     {"Louvre - Rivoli", nullptr, HT_BEAMS, HL_BOXES, 0x1b1c1e, TC_BLACK, 0x8f887a, HF_STONE, 0xfff2dc, 2, "hhrT"},
     {"Palais Royal - Musee du Louvre", nullptr, HT_GRID, HL_NONE, 0x9aa0a4, TC_GREEN, TC_GREEN, HF_STONE, 0xffffff, 4, "XANFP"},
     {"Tuileries", nullptr, HT_BEAMS, HL_TUBES, 0x3f5a4c, TC_NIGHT, TC_GREEN, HF_BLACK, 0xffffff, 2, "bPsT"},

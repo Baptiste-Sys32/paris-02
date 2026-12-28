@@ -1108,8 +1108,10 @@ struct RoomBuild : RoomPieces {
           for (float e : {-1.f, 1.f}) d.face(P(t.a, e * .035f, 0), P(t.b, e * .035f, 0), P(t.b, e * .035f, .10f), P(t.a, e * .035f, .10f), {0, 0, e}, S(0xd9dbd8, M_PLAIN, .5f));
         }
       }
-    if (look.has('T') && a.kind == RoomGraph::LEVEL && a.gap < 0 && a.w > 1.4f)  // arches in the colour of the girders of the hall, between the lamps
+    const bool portal = look.has('Y') && a.L > 25 && fabsf(a.y1 - a.y0) < .011f;  // in a long passage only every third one, broad, of steel, with a line of light on its inner side
+    if ((portal || (look.has('T') && a.kind == RoomGraph::LEVEL)) && a.gap < 0 && a.w > 1.4f)  // arches in the colour of the girders of the hall, between the lamps
       for (int i = 1; i < n; i++) {
+        if (portal && i % 3 != 2) continue;
         const float s = a.L * i / n;
         bool free_ = true;  // not where another passage comes in
         auto off = [&](int w) {
@@ -1120,8 +1122,8 @@ struct RoomBuild : RoomPieces {
         for (int to : {ROOM_WAY[wayNow].a, ROOM_WAY[wayNow].b})
           if (const RoomNode q = RoomNode::of(to); q.kind == RoomNode::WAY) off(q.i);
         if (!free_) continue;
-        const Finish iron = S(look.row->beam, M_PLAIN, .55f);
-        const float b = look.row->top == HT_BEAMS ? .09f : .14f, in = .075f, low = RoomGraph::SPRING - .06f;  // half its width, how far it stands out, its feet: right above the band
+        const Finish iron = portal ? S(0xb4b9bb, M_METAL, .38f, 0, .5f) : S(look.row->beam, M_PLAIN, .55f);
+        const float b = portal ? .30f : look.row->top == HT_BEAMS ? .09f : .14f, in = .075f, low = RoomGraph::SPRING - .06f;  // half its width, how far it stands out, its feet: right above the band
         std::vector<vec2> q{{-a.w, low}};
         for (float v : across(a.w, -a.w, a.w)) q.push_back({v, shell(a.w - fabsf(v))});
         q.push_back({a.w, low});
@@ -1133,6 +1135,7 @@ struct RoomBuild : RoomPieces {
           if (len(t) < .004f) continue;
           const vec2 nn = norm(vec2{t.y, -t.x});
           d.face(P(r[k], -b), P(r[k], b), P(r[k + 1], b), P(r[k + 1], -b), {0, nn.y, nn.x}, iron);
+          if (const vec2 g = nn * .006f; portal) d.face(P(r[k] + g, -.05f), P(r[k] + g, .05f), P(r[k + 1] + g, .05f), P(r[k + 1] + g, -.05f), {0, nn.y, nn.x}, S(rgb(look.row->light), M_GLOW, .4f, .11f));
           for (float e : {-1.f, 1.f}) d.face(P(q[k], e * b), P(r[k], e * b), P(r[k + 1], e * b), P(q[k + 1], e * b), {e, 0, 0}, iron);
         }
         for (float e : {-1.f, 1.f}) d.block({s - b - .02f, a.y0 + low - .07f, e * a.w - (e > 0 ? in + .03f : 0)}, {s + b + .02f, a.y0 + low, e * a.w + (e > 0 ? 0 : in + .03f)}, iron);
