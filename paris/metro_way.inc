@@ -1122,7 +1122,12 @@ void WayKit::hall() {
     HallDress d(*this, *look, shape, stn);
     bool ways[2] = {false, false};  // can one get out at that end?
     for (auto &q : doors) ways[(q.u0 + q.u1) > 0] = true;
-    for (float g : sides) d.wallThings(g), d.lamps(g), d.boards(g, whither(stn, g > 0 ? 0 : 1), ways), d.change(g), d.alarms(g);
+    const HallLook *other = hallLook(stn, true);  // two platforms that differ
+    HallDress dl(*this, other ? *other : *look, shape, stn);
+    for (float g : sides) {
+      HallDress &x = g < 0 ? dl : d;
+      x.wallThings(g), x.lamps(g), x.boards(g, whither(stn, g > 0 ? 0 : 1), ways), x.change(g), x.alarms(g);
+    }
     if (isle || twin) d.islands();
     return d.extras();
   }

@@ -115,6 +115,28 @@ void HallDress::itemLeft(Dig &d, float u, char what, float g, float out, int &ad
       d.hard({-X - .16f, 0, v - g * .06f}, {X + .16f, 2.5f, V(g, 1.4f) + g * .2f}, SF_BRICK);
       break;
     }
+    case '2': {
+      const float v = V(g, .75f);
+      d.m.st = S(0xf0efe9, M_PLAIN, .3f);
+      for (float o : {-.66f, .66f}) {
+        const vec3 p[] = {{o - .52f, .42f, v}, {o - .52f, .66f, v - g * .20f}, {o - .36f, .80f, v - g * .26f}, {o + .36f, .80f, v - g * .26f}, {o + .52f, .66f, v - g * .20f}, {o + .52f, .42f, v}};
+        for (int i = 0; i < 5; i++) Kit::strut(d.m, p[i], p[i + 1], .06f, .06f);
+      }
+      d.hard({-1.2f, .5f, v - g * .28f}, {1.2f, .84f, v}, SF_METAL, true);
+      break;
+    }
+    case '8': {
+      const float X = 3.5f, y = 1.12f, v = V(g, 0) - g * .78f;
+      const HallSkin t = hallSkin(k.tile, k.wall);
+      laid(d.m, t.k, [&] {
+        d.along(-X, X, v, 0, y, -g, t.f);
+        for (float e : {-X, X}) d.face({e, 0, v}, {e, 0, V(g, 0)}, {e, y, V(g, y)}, {e, y, v}, {e, 0, 0}, t.f);
+      });
+      d.deck(-X, X, std::min(v, V(g, y)), std::max(v, V(g, y)), y, S(0xd9d6cc, M_PLAIN, .4f));
+      poster(u, 0, g, Posters::wideAt(stn, ad++), 3.4f, 1.7f, 1.35f, k.frame);
+      d.hard({-X, 0, v}, {X, y, V(g, 0) + g * .2f}, SF_BRICK);
+      break;
+    }
   }
 }
 
@@ -141,6 +163,24 @@ void HallDress::spots() const {
   }
 }
 
+// ---- V: near its ends the vault runs under level slabs of smooth concrete, each lower than the last one, with tiles on the steps between them ----
+void HallDress::slabs() const {
+  const HallSkin t = hallSkin(k.tile, k.wall);
+  static const vec2 STEP[] = {{12.6f, 4.45f}, {8.3f, 4.12f}, {4.2f, 3.80f}};  // so far from the end does it begin, so high does it lie
+  for (float e : {1.f, -1.f})
+    for (int i = e > 0 ? 0 : 1; i < 3; i++) {
+      const float a = e * (half - STEP[i].x), b = e * (half - (i < 2 ? STEP[i + 1].x : .20f)), y = STEP[i].y, X = h.out(y) + .03f;
+      w.sheet(along(std::min(a, b), std::max(a, b)), {h.C - X, UP + y, 0}, {h.C + X, UP + y, 0}, false, S(0xd8d2c3, M_PLAIN, .7f));
+      Dig d = here(a);
+      static constexpr int N = 12;
+      auto V_ = [&](int j) { return h.C - X * cosf(PI * j / N); };
+      auto up = [&](float v) { return .02f + (i == (e > 0 ? 0 : 1) ? h.top(v) : std::min(h.top(v), STEP[i - 1].y)); };  // the first one comes down from the vault itself
+      laid(d.m, t.k, [&] {
+        for (int j = 0; j < N; j++)
+          if (up(V_(j)) > y + .02f || up(V_(j + 1)) > y + .02f) d.face({0, y, V_(j)}, {0, y, V_(j + 1)}, {0, std::max(y, up(V_(j + 1))), V_(j + 1)}, {0, std::max(y, up(V_(j))), V_(j)}, {-e, 0, 0}, t.f);
+      });
+    }
+}
 
 // What a hall has besides, by the letters of HallLook::has that only this file knows.
 void HallDress::extrasLeft() {
@@ -170,4 +210,5 @@ void HallDress::extrasLeft() {
     for (int i = 0; i < 4; i++) w.bar(along(-half * .55f + i * .4f, half * .30f + i * .5f), (i - 1.5f) * .15f, 0, RAIL_BED + .02f, RAIL_BED + .16f, .035f, S(0x6b4a36, M_METAL, .7f, 0, .3f));
   if (has('v')) sheets9();
   if (has('B')) spots();
+  if (has('V')) slabs();
 }
