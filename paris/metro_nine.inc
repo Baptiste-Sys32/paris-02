@@ -305,6 +305,32 @@ void HallDress::paler(float g) const {
   }
 }
 
+// ---- j: the vault stops short, and the rest of the hall lies under a low level deck on pillars, with dark blue walls behind them ----
+std::vector<float> HallDress::pillars9(float half) {  // where they stand along it, clear of the boards that hang there
+  std::vector<float> o;
+  for (float u = LOW9 + 3.4f; u < half - 5; u += 6.4f) o.push_back(u);
+  return o;
+}
+void HallDress::lowHall() const {
+  static constexpr float Y = 3.40f;
+  const Cuts c = along(LOW9, half - .26f);
+  const float X = h.out(Y) + .04f;
+  w.sheet(c, {-X, UP + Y, 0}, {X, UP + Y, 0}, false, S(0xc2c3bf, M_CORRUGATE, .6f));
+  Dig d = here(LOW9), e = here(half - .27f);
+  d.block({-.16f, Y - .10f, -X}, {.16f, Y + .34f, X}, S(0x6c7176, M_METAL, .55f, 0, .3f), 16 | 32), e.block({-.10f, Y - .10f, -X}, {0, Y + .10f, X}, S(0x6c7176, M_METAL, .55f, 0, .3f), 16 | 32);
+  w.curtain(w.cut(part(LOW9 - .02f)), 0, -X, X, {}, [&](float, float v) { return vec2{UP + Y + .30f, std::max(UP + Y + .30f, UP + h.top(v) + .01f)}; }, -1, tiles(TI_PLASTER, 0xb9b6ac, .8f));
+  const HallSkin blue = hallSkin('s', 0x2f4292);
+  for (float g : {-1.f, 1.f}) {
+    for (float u = LOW9 + 3.6f; u < half - 4; u += 8.2f) laid(w.m, blue.k, [&] { Hung(w, g, u, -2.7f, 2.7f, .16f, Y, .02f).sheet(.010f, blue.f); });
+    const float v = g * (E + PILLAR9);
+    for (float u : pillars9(half)) {
+      Dig q = here(u);
+      q.block({-.15f, .96f, v - .15f}, {.15f, Y, v + .15f}, S(0xb4b6b6, M_METAL, .42f, 0, .35f), 4 | 8), q.block({-.18f, 0, v - .18f}, {.18f, .98f, v + .18f}, S(0x1b1b1d, M_PLAIN, .45f), 4);
+      for (float y : {.10f, .36f, .62f, .88f}) q.block({-.21f, y, v - .21f}, {.21f, y + .09f, v + .21f}, S(0x2c2c2f, M_PLAIN, .3f), 4);
+      q.hard({-.18f, 0, v - .18f}, {.18f, Y, v + .18f}, SF_METAL);
+    }
+  }
+}
 
 
 
@@ -335,4 +361,5 @@ void HallDress::extras9() {
   }
   if (has('n') && h.flat) netting();
   if (has('v')) sheets9();
+  if (has('j')) lowHall();
 }

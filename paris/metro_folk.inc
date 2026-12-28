@@ -24,6 +24,9 @@ static const std::vector<QuayBox> &quayBoxes(int stn) {
   const bool twin = k && k->vault == 'T';
   if (const ModernHall *q = modernHall(stn); q && k)
     for (vec4 b : HallModern::blocks(*q, s.half)) o.push_back({b.x, b.y, b.z, b.w});
+  if (k && strchr(k->has, 'j'))  // the pillars under a low deck
+    for (float u : HallDress::pillars9(s.half))
+      for (float g : {-1.f, 1.f}) o.push_back({u - .18f, u + .18f, g * (s.edge() + PILLAR9) - .18f, g * (s.edge() + PILLAR9) + .18f});
   const bool wide = k && k->vault == 'W';  // seats down the middle of the platform on the left
   if (!s.island && !twin && !wide) return o;
   const float L = k ? (k->row - 1) * hallPitch(*k) * .5f + .32f : 1.2f, P = std::max((twin ? 2.94f : k ? k->pw : 0) * .5f + .12f, 1.42f) + .06f;
