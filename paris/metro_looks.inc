@@ -1628,7 +1628,7 @@ struct HallDress {
         else if (const float q = (side[i].u + side[i].len * .5f + side[i + 1].u - side[i + 1].len * .5f) * .5f; fabsf(q - x) < off) off = fabsf(q - x), to = q;
       if (h.wide && g < 0) to = x < 0 ? -11.8f : 11.8f;  // between the seats and the names in the middle of the island
       Dig d = here(to);
-      const float v = s.form == 1 ? (h.mod ? lampV(g) : g * 1.75f) : h.twin ? g * 5.6f : h.wide && g < 0 ? -ISLE_MID : V(g, 2.4f) - g * .32f;
+      const float v = s.form == 1 ? (h.mod ? lampV(g) : g * 1.75f) : h.twin ? g * 5.6f : h.wide && g < 0 ? -ISLE_MID : h.mod ? V(g, 2.46f) - g * .28f : V(g, 2.4f) - g * .32f;
       d.block({-.05f, 2.27f, v - .28f}, {.05f, 2.46f, v + .28f}, S(0xf2c21a, M_PLAIN, .4f));
       for (float f : {-1.f, 1.f}) d.sign({f * .056f, 2.365f, v}, .55f, .175f, {f, 0, 0}, LookArt::alarm, .12f);
       if (s.form == 1 || h.twin || (h.wide && g < 0)) rod(d, 0, v, 2.46f, h.top(v), .014f, black);
