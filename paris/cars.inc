@@ -48,6 +48,8 @@ struct CarShape {
   float cornerR, deckRound;  // as corner and bonnetRound
   Line deckFront;            // {z, x}: its front edge, from the middle out
   float gutter = .004f;      // how deep the joint before it lies
+  bool chassis = false;      // a lorry, whose skin is that of the cab: what lies under it and behind it its own file makes
+  float span = 1;            // how much longer than usual the edges of the net may be: for long flat sides
   struct Bed {
     float x0 = 0, x1 = 0, z = 0, floor = 0;  // of a pick-up: from (behind) to (ahead), half its width, height of its bottom. In place of the lid
     Finish f;
@@ -64,6 +66,7 @@ struct CarShape {
     SCREEN,  // the windscreen; from behind, the rear window
     LAMP,    // a hollow behind a cover: f. a: how deep; less than 30 mm: a thin one that follows the skin, for bars of light that go round a corner
     NET,     // nothing but more corners there
+    HOLE,    // a way through the skin, for doors that a model makes itself. a: how deep its frame is, f: what that is made of; none in the far version
   };
   enum From : uint8_t { SIDE, FRONT, BACK, TOP, CORNER_F, CORNER_B };  // the view in which the outline lies: corner: from 45 degrees
   typedef std::vector<vec4> Outline;  // {x, y, z, radius}: corners; a radius below 0: a point on a smooth curve. The coordinate that the view does not show does not matter
@@ -152,7 +155,7 @@ struct CarShape {
   };  // what lights up: patches of the skin
   std::vector<Glow> glow;
   vec3 headAt{0, 0, 0}, tailAt{0, 0, 0};  // where its beams come from, if that is no bulb: bars of light
-  vec3 mirror, mirrorHalf;  // middle and half axes of the housing
+  vec3 mirror, mirrorHalf;  // middle and half axes of the housing; none if these are 0
   bool mirrorFlat = false;  // a housing of today: flat below with a black tray and a sharp edge round it, its back falling to the front
   Finish mirrorF = S(0x1b1c1e, M_PLAIN, .55f);
   float mirrorArm = 1;       // how thick its foot is; below 1 a thin arm of the same metal as the housing, as on old cars
@@ -266,9 +269,11 @@ struct CarShape {
     bool dials = true, radio = true, vents = true;
     bool heads = true;          // head rests on the front seats: old cars have none
     float ventCorners = 5;      // shape of the openings for air: 5 a box with round corners, 2 a circle
+    bool own = false;           // no car at all inside: the kit makes the lining, everything else its own file (buses)
     enum Lever { STICK, AUTOMATIC, NO_LEVER } lever = STICK;
     Finish dashF, dashLow, seat, seatMid, door, pillar, roof, carpet, strip;  // strip: a band along the dashboard, none if it is black
   } cabin;
+  std::vector<vec4> places;  // {hip, the way he faces: 0 ahead}: where passengers may sit, in buses
   std::function<void(CarKit &, CarModel &, int, Mesh *)> more;  // what no other car has: drawn by its own file, after everything else. version, and in the far one the mesh for all of it
 };
 
@@ -289,7 +294,7 @@ struct CarKit {
   float tol, most, fine;  // how far the net may lie off the surface, its longest edge, how far an outline may be simplified
   std::vector<Piece> skin, whole;  // whole: before the knife, for finding places on it
   std::vector<vec3> lid[2];        // the edge of the bonnet as the net has it, from the middle of the nose to the middle of the cowl and beyond; the same of the boot lid
-  CarKit(const CarShape &shape, const VehSpec &spec, float tol_, float most_, float fine_) : c(shape), s(spec), tol(tol_ * (tol_ < .01f ? shape.slack : lerp(1.f, shape.slack, .2f))), most(most_), fine(fine_) { surfaces(); }
+  CarKit(const CarShape &shape, const VehSpec &spec, float tol_, float most_, float fine_) : c(shape), s(spec), tol(tol_ * (tol_ < .01f ? shape.slack : lerp(1.f, shape.slack, .2f))), most(most_ * shape.span), fine(fine_) { surfaces(); }
 
   // ---- the surfaces ----
   static float herm(float a, float b, float ta, float tb, float u) {
@@ -991,7 +996,7 @@ struct CarKit {
     static const uint8_t part[] = {FDOOR, RDOOR, HOOD_, LID, NOSE, TAIL_};
     if (k.what <= CarShape::BUMP_R)
       a.part = part[k.what];
-    else if (k.what == CarShape::ARCH)
+    else if (k.what == CarShape::ARCH || k.what == CarShape::HOLE)
       a.part = GONE;
     else if (k.what != CarShape::SEAM && k.what != CarShape::NET)
       a.top = (int16_t)(id - 1), a.off += k.what == CarShape::LAMP ? 0 : k.a;
@@ -1140,7 +1145,7 @@ struct CarKit {
       uint16_t at[8] = {};  // which corners lie on the outline
       for (int b = 0; b < 8 && q.by[b]; b++) {
         const Blade &k = blade[abs(q.by[b]) - 1];
-        if (lod && k.c->what != CarShape::ARCH && k.c->what != CarShape::LAYER) continue;
+        if (lod && k.c->what != CarShape::ARCH && k.c->what != CarShape::LAYER && k.c->what != CarShape::HOLE) continue;
         const float g = lod ? 0 : gap(k.c->what) * .5f;
         for (int i = 0; i < q.n; i++) {
           vec2 d;
@@ -1233,6 +1238,8 @@ struct CarKit {
             if (!lod) wall(h, p[i], p[j], a1, b1, dim(f, .8f), dim(f, .5f), li, lj, true);
             Weld &z = on(all ? *all : o.body);
             wall(z, lod ? p[i] : a1, lod ? p[j] : b1, {p[i].x, p[i].y, k.c->a}, {p[j].x, p[j].y, k.c->a}, black, black, li, lj, false);
+          } else if (what == CarShape::HOLE) {
+            if (!inside) wall(h, p[i], p[j], p[i] - n[i] * k.c->a, p[j] - n[j] * k.c->a, k.c->f, dim(k.c->f, .6f), li, lj, false);
           } else if (what == CarShape::LAMP) {
             if (inside && q.top == abs(q.by[b]) - 1) well();
           } else if ((what == CarShape::LAYER || what == CarShape::PANE) && k.c->a != 0 && inside == (k.c->a > 0)) {
@@ -1438,6 +1445,7 @@ struct CarKit {
   // What one sees of the inside through the windows of the street version: seats, dashboard and shelf as blocks
   void stage(Mesh &m) {
     const auto &C = c.cabin;
+    if (C.own) return;
     MB b(&m);
     const float y = s.seat.y;
     auto seat = [&](float x, float z, float w) {
@@ -1474,7 +1482,8 @@ struct CarKit {
           for (size_t i = 0; i < q.size(); i++) b.tri(v, v + 1 + (uint32_t)i, v + 1 + (uint32_t)((i + 1) % q.size()));
         }
       }
-    const float y = c.rib[0].p[0].x + .015f, za = .47f;
+    if (c.chassis) return;
+    const float y = (c.cabin.own ? s.cy - s.half.y : c.rib[0].p[0].x) + .015f, za = .47f;
     auto low = [&](float u) {
       const vec3 p = tub(u, 0);
       return p + vec3{0, .004f, 0};
@@ -1503,7 +1512,7 @@ struct CarKit {
       b.quad(a, d, m1, m0);
       b.quad({a.x, a.y, -a.z}, m0, m1, {d.x, d.y, -d.z});
     }
-    if (lod) return;
+    if (lod || c.cabin.own) return;
     b.st = S(0x2a2826, M_METAL, .6f, 0, .3f);
     b.cyl({s.axR, s.wheelR, -s.track + .06f}, {s.axR, s.wheelR, s.track - .06f}, .032f, .032f, 8);
     b.cyl({s.axF, s.wheelR, -s.track + .06f}, {s.axF, s.wheelR, s.track - .06f}, .020f, .020f, 8);
@@ -1546,6 +1555,7 @@ struct CarKit {
     for (int side = 1; side >= -1; side -= 2) {
       const float w = (float)side;
       const vec3 m{c.mirror.x, c.mirror.y, c.mirror.z * w}, h = c.mirrorHalf;
+      if (h.x <= 0) continue;
       Pen k(&o.part[side > 0 ? VP_DOOR_FR : VP_DOOR_FL]);
       k.m.st = trim;
       k.hy = m.y;
@@ -1868,9 +1878,15 @@ struct CarKit {
       t.push_back(q);
     }
     // A lamp that is no deeper than the lining lies in stays behind it: one beside the rear window would be seen from the seats
+    auto through = [](const CarShape::Cut &k) { return k.what == CarShape::DOOR_F || k.what == CarShape::DOOR_R || k.what == CarShape::GATE || k.what == CarShape::PANE || k.what == CarShape::SCREEN || (((k.what == CarShape::LAMP && k.a > .018f) || k.what == CarShape::ARCH) && !k.first) || k.what == CarShape::HOLE; };
     for (auto &k : c.cut)
-      if (k.what == CarShape::DOOR_F || k.what == CarShape::DOOR_R || k.what == CarShape::GATE || k.what == CarShape::PANE || k.what == CarShape::SCREEN || (((k.what == CarShape::LAMP && k.a > .018f) || k.what == CarShape::ARCH) && !k.first)) in.slice(k, t);
+      if (through(k) && !k.lr) in.slice(k, t);
+    const std::vector<Piece> both = t;
+    const size_t keep = in.blade.size();
     for (int side = 1; side >= -1; side -= 2) {
+      in.blade.resize(keep), t = both;
+      for (auto &k : c.cut)
+        if (through(k) && k.lr == side) in.slice(k, t);  // a window on one side only
       auto M = [&](vec3 p) { return vec3{p.x, p.y, p.z * side}; };
       for (auto &q : t) {
         if (q.part == GONE || q.top >= 0) continue;
@@ -1903,6 +1919,7 @@ struct CarKit {
   void cabin(CarModel &o) {
     const auto &C = c.cabin;
     lining(o);
+    if (C.own) return;
     const Finish dkp = S(0x101112, M_PLAIN, .6f), chrome = S(0xced2d6, M_METAL, .2f, 0, .9f), silver = S(0x8f959a, M_METAL, .42f, 0, .55f);
     Pen k(&o.body);
     MB &m = k.m;
@@ -2265,6 +2282,32 @@ struct CarKit {
     }
   }
   // ---- wheels ----
+  // The steel wheel of buses and lorries: a deep bowl round a dark hub, nuts on a ring, holes at its edge
+  static CarShape::Rim heavy(Finish f, float rim, int nuts = 10) {
+    CarShape::Rim d;
+    d.n = 0, d.dome = 0, d.rim = rim, d.f = f;
+    d.face = [f, nuts](Mesh &o, float r, float h) {
+      Pen k(&o);
+      k.hy = 0;
+      k.m.st = f;
+      k.turn({0, 0, 0}, {0, 0, 1}, {{r - .012f, h * .80f}, {r * .86f, h * .30f}, {r * .74f, h * .22f}, {r * .62f, h * .52f}, {r * .40f, h * .58f}}, 28);
+      k.m.st = S(0x1c1e20, M_PLAIN, .6f);
+      k.turn({0, 0, 0}, {0, 0, 1}, {{r * .40f, h * .56f}, {r * .37f, h * .92f}, {r * .28f, h * 1.02f}, {.001f, h * 1.04f}}, 18);
+      k.m.st = S(0x7f8486, M_METAL, .4f, 0, .6f);
+      for (int i = 0; i < nuts; i++) {
+        const float a = TAU * i / nuts;
+        const vec3 p{cosf(a) * r * .53f, sinf(a) * r * .53f, h * .54f};
+        k.m.cyl(p, p + vec3{0, 0, .030f}, .016f, .014f, 6);
+      }
+      k.m.st = S(0x17181a, M_PLAIN, .8f);
+      for (int i = 0; i < nuts; i++) {
+        const float a = TAU * (i + .5f) / nuts;
+        const vec3 p{cosf(a) * r * .80f, sinf(a) * r * .80f, h * .27f};
+        k.m.cyl(p, p + vec3{0, 0, .006f}, .024f, .024f, 8);
+      }
+    };
+    return d;
+  }
   static int rims(const CarShape &c) { return std::min(3, (int)c.rims.size()); }
   // One of the designs of a model, centred on the hub, its face towards +z. lod: as in buildWheel, 0 near, 1 street, 2 near but turning too fast to see the spokes
   static void rim(Mesh &o, const VehSpec &s, const CarShape &c, int i, int lod) {
