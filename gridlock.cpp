@@ -44936,7 +44936,12 @@ static bool fireEngine(int k) {
   static const int it = kitWith("A FIRE ENGINE", -1);
   return k == it && k >= 0;
 }
-static bool hasSiren(int k) { return policeCar(k) || fireEngine(k); }
+static bool ambulance(int k) {
+  static const int it = kitWith("AN AMBULANCE", -1);
+  return k == it && k >= 0;
+}
+static bool calledOut(int k) { return fireEngine(k) || ambulance(k); }  // drives with its siren on every now and then, and the others make way
+static bool hasSiren(int k) { return policeCar(k) || calledOut(k); }
 static bool vanLike(int k) { return oldKind(k) == VK_VAN || oldKind(k) == VK_EDV || (policeCar(k) && kitCar(k) && kitOf(k).doors < 3); }  // the van of the police too: it has their duties, but the body of a van
 static bool openBed(int k) { return oldKind(k) == VK_R1T; }  // a pick-up: its tailgate falls open downwards
 static bool hatchback(int k) { return kitCar(k) ? kitOf(k).gate : k == VK_COMPACT || k == VK_SUV || k == VK_TESLAY || k == VK_TESLAX || k == VK_CIVIC || k == VK_PRIUS || k == VK_DOLPHIN; }  // the rear window belongs to the lid
@@ -85925,7 +85930,7 @@ inline void Traffic::move(int i, float dt) {
   a.late = a.late ? a.acc < -.25f || a.v < .25f : a.acc < -.9f || a.v < .02f;
   const bool dark = gEnv.lamps() || gEnv.rain > .3f || sp.cls == VC_MOTO;
   a.lights = s | (a.late && sp.cls != VC_BICYCLE ? VL_BRAKE : 0) | (dark && sp.cls != VC_BICYCLE ? VL_HEAD : 0) | (a.vacant ? VL_TAXI : 0) |
-             (a.honk > 0 ? VL_HORN : 0) | (fireEngine(a.kind) && a.gen % 5 < 3 && a.drv >= 0 && !a.limp ? VL_SIREN : 0);  // three in five are called out
+             (a.honk > 0 ? VL_HORN : 0) | (calledOut(a.kind) && a.gen % 5 < 3 && a.drv >= 0 && !a.limp ? VL_SIREN : 0);  // three in five are called out
 }
 // Hands the agent's state to its vehicle.
 inline void Traffic::sync(int i, float dt) {
@@ -86091,7 +86096,7 @@ inline void Traffic::ponder(int i, float dt) {
         a.halt = H_NONE, a.haltLane = -1;
       else
         a.haltT = r.r(4, 9), a.haltLat = l.phase == 1 ? .32f : .9f, a.vacant = !a.vacant;
-    } else if ((vanLike(a.kind) || (truckLike(a.kind) && !fireEngine(a.kind))) && l.right < 0 && l.left >= 0 && l.spd < 16 && a.age > 5 && gEnv.hour > 6 && gEnv.hour < 21 &&
+    } else if (((vanLike(a.kind) || truckLike(a.kind)) && !calledOut(a.kind)) && l.right < 0 && l.left >= 0 && l.spd < 16 && a.age > 5 && gEnv.hour > 6 && gEnv.hour < 21 &&
                r.chance(.028f * dt / .27f)) {
       int n = 0;
       for (auto &o : ag)
@@ -86190,7 +86195,7 @@ inline void Traffic::hear(vec3) {
   if (tick % 15 == 0)
     for (auto &v : cars.v)
       if (v.on &&
-          (((v.siren || (v.lights & VL_SIREN && fireEngine(v.kind))) && len(v.v) > 4) ||
+          (((v.siren || (v.lights & VL_SIREN && calledOut(v.kind))) && len(v.v) > 4) ||
            (v.id == hero.veh && hero.heat > 1 &&
             len(v.v) >
                 8))) {  // sirens, and whoever they are after: out to the sides, over the crossing if that is close, and nobody drives in from the side streets
