@@ -832,6 +832,39 @@ void WayKit::hall() {
           if (fine) d.hard({-g * .16f, -THICK, v[i]}, {0, air0, v[i + 1]}, SF_BRICK);
         }
       }
+    if (s.air == 9)  // and behind them the ground, from beside the tracks to the banks: a wall of stone up to the street
+      for (float g : {-1.f, 1.f}) {
+        const Finish stone = S(0x9a917f, M_STONE, .88f, 0, .7f);
+        const WayCut c = cut(part(g * half));
+        const float in = c.g * .5f + tube.side + .30f;
+        auto spot = [&](float v, float y) { return c.p + c.r * v + c.ahead() * (g * .06f) + vec3{0, y, 0}; };
+        for (float w : {-1.f, 1.f}) {
+          std::vector<float> v{in, std::max(in, w > 0 ? R_ : -L_) + .30f};
+          for (float x = in + 1; x < v[1] - .5f; x += 1) v.push_back(x);
+          for (auto &q : doors)
+            if (q.kind == (g > 0 ? HallDoor::FAR_ : HallDoor::NEAR))
+              for (float x : {q.v0 * w, q.v1 * w})
+                if (x > in && x < v[1]) v.push_back(x);
+          std::sort(v.begin(), v.end());
+          for (size_t i = 0; i + 1 < v.size(); i++) {
+            if (v[i + 1] - v[i] < .01f) continue;
+            const float mid = (v[i] + v[i + 1]) * .5f * w;
+            float foot = -.6f;
+            for (auto &q : doors)
+              if (q.kind == (g > 0 ? HallDoor::FAR_ : HallDoor::NEAR) && mid > std::min(q.v0, q.v1) && mid < std::max(q.v0, q.v1)) foot = UP + HallDoor::H;
+            float top_[2];
+            for (int k = 0; k < 2; k++) {
+              const vec3 o = spot(v[i + k] * w, 0) + c.ahead() * (g * .5f);
+              top_[k] = terrainY(o.x, o.z) - c.p.y + .9f;
+            }
+            if (std::max(top_[0], top_[1]) < UP + 1.4f) continue;
+            const vec3 a = spot(v[i] * w, foot), b = spot(v[i + 1] * w, foot), b1 = spot(v[i + 1] * w, std::max(foot, top_[1])), a1 = spot(v[i] * w, std::max(foot, top_[0]));
+            Dig::face(m, a, b, b1, a1, c.ahead() * -g, stone);
+            const vec3 o = c.ahead() * (g * .25f), dn{0, -1.3f, 0};  // the parapet seen from the street
+            Dig::face(m, a1 + dn + o, b1 + dn + o, b1 + o, a1 + o, c.ahead() * g, stone), Dig::face(m, a1, b1, b1 + o, a1 + o, {0, 1, 0}, stone);
+          }
+        }
+      }
     if (s.air == 6) deck(all, rough, R_ + .35f, 0, RAIL_BED - .02f, false);
     if (!fine) return;
   }
