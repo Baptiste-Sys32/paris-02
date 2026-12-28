@@ -1417,13 +1417,21 @@ struct CarKit {
     b.roundBox({s.axR - .34f, y + .055f, .26f}, {.07f, .032f, .15f}, .03f);
   }
   // ---- what is fitted to the skin ----
+  // find() knows the right half only. Seen from in front or behind a place left of the middle is that on the right, mirrored: without this every wiper that lies
+  // or turns on the left was missing
+  bool mirrored(CarShape::From f, float across, float up, vec3 &p, vec3 &n) const {
+    const bool left = across < 0 && (f == CarShape::FRONT || f == CarShape::BACK);
+    if (!find(f, left ? -across : across, up, p, n)) return false;
+    if (left) p.z = -p.z, n.z = -n.z;
+    return true;
+  }
   // Points on the skin from one place in a view to another, `off` above it
   std::vector<vec3> run(CarShape::From f, vec2 a, vec2 b, int n, float off) const {
     std::vector<vec3> r;
     for (int i = 0; i <= n; i++) {
       const vec2 q = a + (b - a) * ((float)i / n);
       vec3 p, m;
-      if (find(f, q.x, q.y, p, m)) r.push_back(p + m * off);
+      if (mirrored(f, q.x, q.y, p, m)) r.push_back(p + m * off);
     }
     return r;
   }
@@ -1628,7 +1636,7 @@ struct CarKit {
       Pen k(w.from == CarShape::FRONT ? &o.body : &o.part[VP_TRUNK]);
       const auto bl = run(w.from, w.a, w.b, 4, .014f), rb = run(w.from, w.a, w.b, 4, .004f);
       vec3 p, n;
-      if (bl.size() < 3 || !find(w.from, w.pivot.x, w.pivot.y, p, n)) continue;
+      if (bl.size() < 3 || !mirrored(w.from, w.pivot.x, w.pivot.y, p, n)) continue;
       k.m.st = rubber;
       for (size_t i = 0; i + 1 < bl.size(); i++) k.bar(bl[i], bl[i + 1], .006f, .005f, n);
       for (size_t i = 0; i + 1 < rb.size(); i++) k.bar(rb[i], rb[i + 1], .003f, .006f, n);
