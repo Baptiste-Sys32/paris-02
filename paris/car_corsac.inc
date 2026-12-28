@@ -45,7 +45,6 @@ static CarShape corsaCShape() {
   post({1219, 872, 722}, {1800, 1358, 530}, .5f, false), post({1522, 892, 716}, {1950, 1368, 546}, .4f, false), post({1879, 932, 709}, {2150, 1382, 550}, .4f, false), post({2700, 961, 705}, {2700, 1388, 546}, .5f, false);
   post({3337, 975, 696}, {3110, 1364, 512}, 1.8f, false), post({3515, 960, 672}, {3182, 1358, 462}, 3.2f, false), post({3625, 909, 592}, {3230, 1345, 405}, .8f, false), post({3653, 907, 300}, {3246, 1362, 250}, 2.7f, false), post({3666, 908, 0}, {3252, 1368, 0}, 3.3f, false);
   c.side0 = 2, c.side1 = 9;
-  c.fold = {4};  // the edge of the black bands
   c.bend = {{0, 0}, {.25f, .008f}, {.5f, .015f}, {.72f, .014f}, {.88f, .008f}, {1, 0}};
   c.crest = q.line({{1715, 1366}, {1780, 1384}, {1879, 1403}, {2088, 1427}, {2360, 1440}, {2613, 1440}, {2863, 1430}, {3030, 1414}, {3160, 1391}, {3252, 1368}});
   c.round = 3.6f;
@@ -54,7 +53,6 @@ static CarShape corsaCShape() {
   c.bonnetRound = 2.4f;
   c.cowl = {{0, q.x(900)}, {.35f, q.x(918)}, {.55f, q.x(960)}, {.680f, q.x(1010)}};
   c.paints = {0x9ea4a9, 0x9ea4a9, 0xb28e30, 0x244d68, 0xae1f2a, 0x14171b, 0x5c9096, 0xecedec, 0x1c2c5a};
-
   // ---- finishes ----
   const Finish paint = S(0xffffff, M_CARPAINT, .32f), rubber = S(0x1a1b1d, M_PLAIN, .55f), strip = S(0x292b2d, M_PLAIN, .60f), black = S(0x0a0b0c, M_PLAIN, .9f), band = S(0x0b0c0e, M_PLAIN, .10f), bright = S(0xc8ccd0, M_METAL, .18f, 0, .9f),
                clear = S(0xc8d2d6, M_PANE, .05f, 0, .02f), red = S(0xc41a24, M_PANE, .08f, 0, .50f);
@@ -72,7 +70,7 @@ static CarShape corsaCShape() {
   c.cut.push_back({C::ARCH, C::SIDE, q.side({{420, 50, 0}, {424, 270, -1}, {445, 385, -1}, {550, 521, -1}, {647, 570, -1}, {765, 577, -1}, {882, 539, -1}, {960, 451, -1}, {998, 344, -1}, {1008, 230, -1}, {1010, 50, 0}}), .46f, {}, {}, {}, 2});
   c.cut.push_back({C::ARCH, C::SIDE, q.side({{2900, 50, 0}, {2907, 278, -1}, {2952, 417, -1}, {3034, 516, -1}, {3137, 565, -1}, {3260, 564, -1}, {3384, 513, -1}, {3467, 412, -1}, {3492, 291, -1}, {3496, 50, 0}}), .46f, {}, {}, {}, 2});
   // ---- the windscreen and the glass of the hatch, which reaches from lamp to lamp ----
-  c.cut.push_back({C::LAYER, C::FRONT, C::front({{-.05f, .944f, 0}, {.40f, .936f, 0}, {.668f, .918f, 0}, {.640f, .990f, -1}, {.582f, 1.120f, -1}, {.530f, 1.240f, -1}, {.488f, 1.322f, .02f}, {.30f, 1.346f, -1}, {.10f, 1.355f, -1}, {-.05f, 1.355f, 0}}), 0, band, {}, {}, 2, 0, UPPER});
+  c.cut.push_back({C::LAYER, C::FRONT, C::front({{-.05f, .900f, 0}, {.40f, .895f, 0}, {.684f, .870f, 0}, {.668f, .930f, 0}, {.640f, .990f, -1}, {.582f, 1.120f, -1}, {.530f, 1.240f, -1}, {.488f, 1.322f, .02f}, {.30f, 1.346f, -1}, {.10f, 1.355f, -1}, {-.05f, 1.355f, 0}}), 0, band, {}, {}, 2, 0, UPPER});
   c.cut.push_back({C::SCREEN, C::FRONT, C::front({{-.05f, .985f, 0}, {.35f, .978f, -1}, {.616f, .962f, .03f}, {.560f, 1.095f, -1}, {.505f, 1.220f, -1}, {.464f, 1.304f, .03f}, {.30f, 1.328f, -1}, {.10f, 1.337f, -1}, {-.05f, 1.337f, 0}}), 0, {}, {}, {}, 1, 0, UPPER});
   c.cut.push_back({C::LAYER, C::BACK, q.front({{-50, 908, 0}, {592, 909, 0}, {585, 977, 0}, {515, 1143, 0}, {455, 1292, 0}, {430, 1340, 0}, {250, 1352, -1}, {100, 1358, -1}, {-50, 1358, 0}}), 0, band, {}, {}, 2, 0, UPPER | TUB});
   c.cut.push_back({C::SCREEN, C::BACK, q.front({{-50, 975, 0}, {250, 975, -1}, {434, 977, 26}, {390, 1100, -1}, {330, 1230, -1}, {298, 1296, 26}, {150, 1308, -1}, {-50, 1310, 0}}), 0, {}, {}, {}, 1, 0, UPPER});
@@ -100,7 +98,7 @@ static CarShape corsaCShape() {
   // between the lamps a low black slot, with one bright bar across it
   c.cut.push_back({C::LAYER, C::FRONT, q.front({{-50, 662, 0}, {250, 662, 0}, {378, 660, 0}, {358, 624, 0}, {330, 592, 0}, {-50, 590, 0}}), -.014f, black, {}, {}, 1, 0, TUB});
   c.bar.push_back({C::FRONT, {0, .628f}, {.200f, .628f}, .0125f, .006f, bright}), c.bar.push_back({C::FRONT, {.200f, .628f}, {.356f, .630f}, .0125f, .006f, bright});
-  c.cut.push_back({C::LAMP, C::CORNER_F, q.corner({{70, 582, 362, 6}, {95, 640, 410, -1}, {124, 687, 469, -1}, {160, 719, 538, -1}, {228, 731, 613, -1}, {290, 733, 650, -1}, {317, 718, 690, 14}, {319, 678, 699, -1}, {304, 582, 686, 6}, {225, 582, 612, -1}, {156, 584, 532, -1}}), .055f, clear, S(0x9aa1a6, M_METAL, .34f, 0, .55f), S(0x6d767d, M_METAL, .24f, 0, .35f), 2, 0, TUB});
+  c.cut.push_back({C::LAMP, C::CORNER_F, q.corner({{70, 582, 362, 6}, {95, 640, 410, -1}, {124, 690, 466, 0}, {130, 760, 469, 0}, {200, 790, 560, 0}, {228, 760, 622, 0}, {290, 733, 650, -1}, {317, 718, 690, 14}, {319, 678, 699, -1}, {304, 582, 686, 6}, {225, 582, 612, -1}, {156, 584, 532, -1}}), .055f, clear, S(0x9aa1a6, M_METAL, .34f, 0, .55f), S(0x6d767d, M_METAL, .24f, 0, .35f), 2, 0, TUB});
   // two round bowls, and outside them the plain strip of the indicator
   const vec3 b0{q.x(142), .637f, .512f}, b1{q.x(208), .661f, .592f}, b2{q.x(290), .655f, .672f};
   for (vec3 b : {b0, b1}) c.cut.push_back({C::LAMP, C::CORNER_F, C::oval(b, .050f, .046f, .1f, cf, 6), 0, clear, {}, S(0xe2e8ea, M_METAL, .16f, 0, .45f), 1, 0, TUB, 1});
@@ -148,9 +146,9 @@ static CarShape corsaCShape() {
   c.aerial = {q.x(3131), .40f, 0};
   c.wiper = {{C::FRONT, {-.56f, .950f}, {-.52f, .974f}, {.02f, .984f}}, {C::FRONT, {.03f, .954f}, {.06f, .984f}, {.58f, .968f}}, {C::BACK, {.12f, .985f}, {.08f, 1.012f}, {-.40f, 1.002f}}};
   C::Rim eight;  // a silver cap with eight short arms, dark openings between them at the rim; and one with ten flat paddles
-  eight.kind = C::Rim::HOLES, eight.n = 8, eight.in = .135f, eight.out = .135f, eight.at = .810f, eight.egg = .15f, eight.square = 5, eight.dome = .14f, eight.rim = .625f, eight.nuts = 0, eight.f = S(0xa4a9ae, M_METAL, .36f, 0, .50f), eight.cap = S(0x8a8f94, M_METAL, .3f, 0, .5f), eight.capR = .13f;
+  eight.kind = C::Rim::HOLES, eight.n = 8, eight.in = .150f, eight.out = .165f, eight.at = .800f, eight.egg = .15f, eight.square = 5, eight.dome = .14f, eight.rim = .625f, eight.nuts = 0, eight.f = S(0xa4a9ae, M_METAL, .36f, 0, .50f), eight.cap = S(0x8a8f94, M_METAL, .3f, 0, .5f), eight.capR = .13f;
   C::Rim ten = eight;
-  ten.n = 10, ten.in = .200f, ten.out = .050f, ten.at = .700f, ten.egg = .30f, ten.square = 3, ten.nuts = 4;
+  ten.n = 10, ten.in = .210f, ten.out = .080f, ten.at = .700f, ten.egg = .30f, ten.square = 3, ten.nuts = 4;
   c.rims = {eight, ten, eight};
   c.exhaust = {q.x(3702), .262f, -.45f}, c.pipe = .020f;
   // ---- inside ----
