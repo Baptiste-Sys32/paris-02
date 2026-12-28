@@ -154,7 +154,7 @@ struct CarShape {
   vec2 plateF, plateR;      // number plates: height, and how far they stand off the skin
   vec2 badgeF, badgeR;      // and of the ovals above them
   vec2 badge = {.040f, .027f};  // half their width and height
-  vec3 aerial;              // its foot; w: none if z is over 1
+  vec3 aerial;              // {x of its foot, its length, z of its foot}; none if z is over 1
   int plateOnR;             // the part the rear one is screwed to
   struct Wiper {
     From from;
@@ -943,6 +943,12 @@ struct CarKit {
     else if (k.what != CarShape::SEAM && k.what != CarShape::NET)
       a.top = (int16_t)(id - 1), a.off += k.what == CarShape::LAMP ? 0 : k.a;
   }
+  // Between those corners it lies in the middle of a lamp: a gap that was cut before the lamp, as that of a bonnet which reaches down on both sides of it, ends there
+  bool inLamp(const Piece &q, int i, int j) const {
+    if (q.top < 0 || blade[q.top].c->what != CarShape::LAMP) return false;
+    const Blade &k = blade[q.top];
+    return !onEdge(k, flat(k.v, (q.p[i] + q.p[j]) * .5f));
+  }
   static float gap(CarShape::What w) { return w <= CarShape::SEAM ? .0042f : 0; }
   bool onEdge(const Blade &k, vec2 a, vec2 *dir = nullptr) const {
     const int n = (int)k.p.size();
@@ -1082,7 +1088,7 @@ struct CarKit {
           vec2 d;
           if (!onEdge(k, flat(k.v, q.p[i]), &d)) continue;
           at[b] |= (uint16_t)(1 << i);
-          if (g <= 0) continue;
+          if (g <= 0 || inLamp(q, i, i)) continue;
           const float dn = dot(k.v.d, q.m[i]);
           const vec3 t = k.v.a * d.x + k.v.b * d.y + k.v.d * (-(dot(k.v.a, q.m[i]) * d.x + dot(k.v.b, q.m[i]) * d.y) / std::max(.05f, dn));
           const vec3 l = norm(cross(t, q.m[i])) * (turn[abs(q.by[b]) - 1] * (q.by[b] > 0 ? -1.f : 1.f) * (dot(cross(k.v.a, k.v.b), k.v.d) > 0 ? 1.f : -1.f));  // away from the gap
@@ -1149,6 +1155,7 @@ struct CarKit {
             wall(h, p[i], p[j], hollow(q.top, p[i], n[i]), hollow(q.top, p[j], n[j]), a, b_, n[i], n[j], false);
           };
           if (what <= CarShape::SEAM) {
+            if (inLamp(q, i, j)) continue;
             const Finish own = pane ? black : f;
             if (top && top->what == CarShape::LAMP)
               well();  // in place of the dark wall, which would show through the cover as a thick black rim
@@ -1634,7 +1641,8 @@ struct CarKit {
     if (c.aerial.z < 1) {
       Pen k(&o.body);
       vec3 p, n;
-      if (find(CarShape::TOP, c.aerial.x, 0, p, n)) {
+      if (find(CarShape::TOP, c.aerial.x, fabsf(c.aerial.z), p, n)) {
+        p.z *= sgn(c.aerial.z), n.z *= sgn(c.aerial.z);
         const vec3 up = norm(vec3{-.85f, 1, 0});
         k.m.st = rubber;
         k.m.cyl(p - n * .004f, p + up * .035f, .021f, .007f, 12);
