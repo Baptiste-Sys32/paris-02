@@ -1044,7 +1044,7 @@ void WayKit::hall() {
           }
         return vec2{lo + UP, std::max(lo, hi) + UP};
       };
-      const HallSkin last = mod ? HallSkin{kit.wall, {.15f / mod->bay, .075f}} : look && look->ends ? hallSkin(look->ends, look->wall) : HallSkin{kit.wall, laid_};
+      const HallSkin last = mod ? HallSkin{kit.wall, {.15f / mod->bay, .075f}} : look && look->ends ? hallSkin(look->ends, look->endCol ? look->endCol : look->wall) : HallSkin{kit.wall, laid_};
       const size_t first = m.out->v.size();
       laid(m, last.k, [&] {
         curtain(in, 0, twin || split ? -C - W : C - W, C + W, X, [&](float mid, float v) { return lim(mid, v, false); }, -g, last.f);
