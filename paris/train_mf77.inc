@@ -980,10 +980,8 @@ struct Mf77 : TrainArt::Paints {
   // On line 13 the map over each door has a small lamp for every station still to come.
   static void live(MB &m, const Rolling &q, const MetroLine &l, int to, float time) {
     if (q.look != L13) return;
-    std::vector<int> on;  // as in MetroSigns::stops
-    for (int j = 0; j < (int)l.stop.size(); j++)
-      if (l.stop[j].pair < 0 || l.stop[j].pair > j) on.push_back(l.stop[j].station);
-    const int n = (int)on.size(), at_ = (int)(std::find(on.begin(), on.end(), l.stop[to].station) - on.begin()), way = l.stop[to].nth == to ? 1 : -1;
+    const std::vector<int> on = l.row();  // as in MetroSigns::stops
+    const int n = (int)on.size(), at_ = (int)(std::find(on.begin(), on.end(), l.stop[to].nth == to || l.stop[to].pair < 0 ? to : l.stop[to].pair) - on.begin()), way = l.stop[to].nth == to ? 1 : -1;
     const float a0 = n > 7 ? .110f : .140f, a1 = n > 7 ? .910f : .940f, y = n > 7 ? .17f : .34f;
     m.st = S(0xffc21e, M_GLOW, .4f, .45f);
     for (int k = at_; k >= 0 && k < n; k += way) {

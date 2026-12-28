@@ -968,10 +968,8 @@ struct Mf19 : TrainArt::Paints {
         m.quad(a - r - w, a + r - w, a + r + w, a - r + w);
       }
     }
-    std::vector<int> on;  // as in MetroSigns::stops
-    for (int j = 0; j < (int)l.stop.size(); j++)
-      if (l.stop[j].pair < 0 || l.stop[j].pair > j) on.push_back(l.stop[j].station);
-    const int n = (int)on.size(), at_ = (int)(std::find(on.begin(), on.end(), l.stop[to].station) - on.begin());
+    const std::vector<int> on = l.row();  // as in MetroSigns::stops
+    const int n = (int)on.size(), at_ = (int)(std::find(on.begin(), on.end(), l.stop[to].nth == to || l.stop[to].pair < 0 ? to : l.stop[to].pair) - on.begin());
     if (at_ >= n || fmodf(time, 1.f) > .6f) return;
     const float a0 = n > 7 ? .110f : .140f, a1 = n > 7 ? .910f : .940f, y = n > 7 ? .17f : .34f;
     m.st = S(0xe03a1e, M_GLOW, .4f, .45f);

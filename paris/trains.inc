@@ -757,10 +757,8 @@ struct TrainArt {
     if (q.kind == CK_MF01 || q.kind == CK_MF67) {  // on the map a lamp for every station still to come
       const bool old = q.kind == CK_MF67;
       const float t0 = old ? .16f : .12f, t1 = old ? .84f : .86f, w = old ? .78f : .82f;
-      std::vector<int> on;  // as in MetroSigns::stops
-      for (int j = 0; j < (int)l.stop.size(); j++)
-        if (l.stop[j].pair < 0 || l.stop[j].pair > j) on.push_back(l.stop[j].station);
-      const int n = (int)on.size(), at_ = (int)(std::find(on.begin(), on.end(), l.stop[to].station) - on.begin()), way = l.stop[to].nth == to ? 1 : -1;
+      const std::vector<int> on = l.row();  // as in MetroSigns::stops
+      const int n = (int)on.size(), at_ = (int)(std::find(on.begin(), on.end(), l.stop[to].nth == to || l.stop[to].pair < 0 ? to : l.stop[to].pair) - on.begin()), way = l.stop[to].nth == to ? 1 : -1;
       const float a0 = n > 7 ? .110f : .140f, a1 = n > 7 ? .910f : .940f, y = n > 7 ? .17f : .34f;
       m.st = S(0xffa31e, M_GLOW, .4f, .45f);
       for (int k = at_; k >= 0 && k < n; k += way) {

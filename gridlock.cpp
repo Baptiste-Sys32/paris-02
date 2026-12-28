@@ -7226,6 +7226,19 @@ struct MetroLine {
   float plat(const MetroStop &q, float in) const { return q.v + q.way * q.side * (rim(q) + in); }  // on the platform of a stop, that far from its edge, in the frame of the station
   int last(int j) const { return j + stop[j].left; }                                      // where a train that comes to stop j ends its run
   int end(int way) const { return last(way ? (int)stop.size() - 1 : 0); }                 // and where those of one direction do, 0 out and 1 back
+  std::vector<int> row() const {  // the stops as they lie along the line, every station once: for its maps. What only the way back serves stands beyond the stop before it
+    std::vector<int> o;
+    for (int j = 0; j < (int)stop.size(); j++) {
+      if (stop[j].nth != j && stop[j].pair >= 0) continue;
+      auto at = o.end();
+      if (stop[j].nth != j && stop[j - 1].nth != j - 1) {
+        at = std::find(o.begin(), o.end(), stop[j - 1].pair < 0 ? j - 1 : stop[j - 1].pair);
+        while (at != o.begin() && stop[*(at - 1)].pair < 0) at--;
+      }
+      o.insert(at, j);
+    }
+    return o;
+  }
   bool ends(int station, int way) const { const MetroStop &q = stop[end(way)]; return q.station == station && q.pair >= 0; }  // a platform where the trains of that direction end: nobody gets in there
   float bore() const { return wide() ? 3.6f : 3.0f; }                                     // the running tunnel: half its width, and above the platforms
   float spring() const { return wide() ? 2.2f : 1.35f; }                                  // where it begins to close
@@ -36271,9 +36284,7 @@ struct MetroSigns {
   }
   // The names of all that stops at a line, side by side over the length of a strip: across it where there are few, at a slant where there are many.
   static void stops(Paint &p, const MetroLine &l) {
-    std::vector<int> on;  // the way out, and what only the way back serves
-    for (int j = 0; j < (int)l.stop.size(); j++)
-      if (l.stop[j].pair < 0 || l.stop[j].pair > j) on.push_back(l.stop[j].station);
+    const std::vector<int> on = l.row();
     const size_t n = on.size();
     const bool many = n > 7;
     const float y = many ? 17 : 34, r = many ? std::min(5.f, 260.f / n) : 9;
@@ -36283,12 +36294,19 @@ struct MetroSigns {
     for (size_t i = 0; i < n; i++) {
       const float x = lerp(many ? 110 : 140, many ? 910 : 940, i / std::max(1.f, n - 1.f));
       const bool end = !i || i + 1 == n;
-      p.disc(0x101010, x, y, end ? r * 11 / 9 : r);
-      p.disc(0xffffff, x, y, end ? r * 6 / 9 : r * 5 / 9);
+      const char *name = gMetro.stn[l.stop[on[i]].station].print();
+      if (l.stop[on[i]].pair < 0) {  // trains of one direction only: an arrow the way they go
+        const float a = r * 1.35f * (l.stop[on[i]].nth == on[i] ? 1.f : -1.f), b = r * 1.35f;
+        p.poly(0x101010, {{x + a, y}, {x - a * .8f, y - b}, {x - a * .8f, y + b}});
+        p.poly(0xffffff, {{x + a * .4f, y}, {x - a * .5f, y - b * .5f}, {x - a * .5f, y + b * .5f}});
+      } else {
+        p.disc(0x101010, x, y, end ? r * 11 / 9 : r);
+        p.disc(0xffffff, x, y, end ? r * 6 / 9 : r * 5 / 9);
+      }
       if (many)
-        p.text(gMetro.stn[on[i]].print(), F_HELV, std::min(12.f, 460.f / n), x + 2, y + 11, end ? 0x16357f : 0x202024, 94, -1, 0, 0, .78f);
+        p.text(name, F_HELV, std::min(12.f, 460.f / n), x + 2, y + 11, end ? 0x16357f : 0x202024, 94, -1, 0, 0, .78f);
       else
-        p.text(gMetro.stn[on[i]].print(), F_HELV, 21, clampf(x, 190, 890), 70, end ? 0x16357f : 0x202024, 190);
+        p.text(name, F_HELV, 21, clampf(x, 190, 890), 70, end ? 0x16357f : 0x202024, 190);
     }
   }
   // Only of lines that run: the others have no stations to hang them in. Paris has many more lines and names than New York, and paints them smaller.
