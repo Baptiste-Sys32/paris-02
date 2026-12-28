@@ -21,12 +21,14 @@ The pictures come from the game, at the Ultra graphics level.
 - **Streets**: the real streets with their names, real hills, squares, roundabouts, bridges and traffic lights. The riverside road along the Seine is open to cars, as it was in 2002.
 - **Houses**: twelve styles, chosen by quarter and street, with shop fronts of 22 trades, cafe terraces and lit windows. Shop names are made up.
 - **39 landmarks**: among them the Eiffel Tower, the Louvre, Notre-Dame, the Arc de Triomphe, Sacre-Coeur, the Opera, the Luxembourg garden and the big stations.
-- **Metro**: go down the stairs, through the gates and ride. Lines 1, 3, 3bis, 4, 6, 11 and 14 have the real look of their stations: lines 1, 4 and 14 with platform doors and driverless trains, line 6 in the open on its viaducts and over the Seine past the Eiffel Tower, line 11 with the copper hall of Arts et Métiers. Lines 8 and 9 run too, with plainer stations for now. The trains are those of today, not of 2002. Below ground you see through the player's eyes, change lines on foot and can take a seat. Lines that go on beyond the map end at the last station on it. Rides are free until there are tickets.
+- **Metro**: go down the stairs, through the gates and ride. Lines 1, 3, 3bis, 4, 6, 8, 9, 10, 11 and 14 run, 151 stations with their real look: lines 1, 4 and 14 with platform doors and driverless trains, line 6 in the open on its viaducts and over the Seine past the Eiffel Tower, line 11 with the copper hall of Arts et Métiers. The street entrances look as they do at each station, from the iron arches of 1900 to the glass of line 14. The trains are those of today, not of 2002. Below ground you see through the player's eyes, change lines on foot and can take a seat. Lines that go on beyond the map end at the last station on it. Rides are free until there are tickets.
 - **Montmartre funicular**: walk into a cabin while its doors are open and ride up or down.
 - **Catacombs**: the stairs are at Place Denfert-Rochereau, in the eastern of the two toll houses.
 - **The Seine**: sightseeing boats, barges, houseboats and a police launch. You can stand on a moving boat and go along with it.
 - **Street life**: people on the pavements and in the gardens, traffic, trees, benches and kiosks where the city has them.
-- **Things to drive**: cars, vans, motorcycles, scooters, BMX bikes and a skateboard. Parked cars can be taken too. Crashes bend the bodywork, the police give chase, and tricks and crashes can be replayed.
+- **French traffic of 2002**: more than twenty models of the time, such as the Clio, 206, Twingo, Mégane, 406 and Xsara, with French number plates. City buses stop at their shelters, taxis pick people up, and police, fire engines and ambulances drive with their sirens on.
+- **Cars out of time**: a DeLorean, a Countach, a DB5 and a 2CV, and some electric cars of today that do not belong in 2002 at all.
+- **Things to drive**: all of these, and motorcycles, scooters, BMX bikes and a skateboard. Parked cars can be taken too. Crashes bend the bodywork, the police give chase, and tricks and crashes can be replayed.
 - **Time and weather**: day turns into night, and hour, rain and fog can be set in the options.
 - **City map**: street names, landmarks, metro stations, hospitals and police stations. You can zoom and set a pin.
 
@@ -36,10 +38,9 @@ The pictures come from the game, at the Ultra graphics level.
 
 Paris is built in stages. These parts are planned or being built:
 
-- The other seven metro lines and the RER A, tickets, and the real look of all stations. This is the current work.
+- The other six metro lines and the RER A, and tickets.
 - Trams, a cable line, an airport and underground car parks.
 - Jobs and races. For now you can only roam.
-- More French cars, taxis and buses of 2002.
 
 Some leftovers of New York are still in the game, such as the print on the player's shirt.
 
@@ -86,7 +87,7 @@ The macOS code is still in the file, but it is untested with Paris. The command 
 | C, V | Change the camera, look back |
 | Z | Replay the last trick, stunt or crash |
 | M | City map. In the metro: map of the lines |
-| T | With the map open: switch between the city map and the map of the metro and RER. All lines are drawn, trains run on 1, 3, 3bis, 4, 6, 8, 9, 11 and 14 |
+| T | With the map open: switch between the city map and the map of the metro and RER. All lines are drawn, trains run on 1, 3, 3bis, 4, 6, 8, 9, 10, 11 and 14 |
 | Tab | Show all controls |
 | P or Esc | Pause |
 | F11 | Full screen |
