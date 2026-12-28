@@ -240,3 +240,8 @@
 #include "car_scooter_x9.inc"
 #endif
 #undef KIT_PLACE
+#define KIT_PLACE 46
+#if __has_include("car_taxi406.inc")
+#include "car_taxi406.inc"
+#endif
+#undef KIT_PLACE

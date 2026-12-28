@@ -9448,12 +9448,15 @@ struct CarSigns {
       p.text("30c PER 1/5 MILE", F_HELV, 25, 210, 68, 0x141414, 380);
       p.text("20c PER 90 SEC STOPPED", F_HELV, 25, 210, 38, 0x141414, 380);
     });
-    cabMedal = A.add(150, 70, [&](Paint &p) { p.text("7V36", F_COND, 66, 75, 35, 0x141414, 144); });
+    cabMedal = A.add(150, 70, [&](Paint &p) {
+      if (!NEW_YORK) p.all(0x17181b), p.ring(0xc9ccd0, 22, 35, 14, 3);  // the number on the wing of a taxi
+      p.text(NEW_YORK ? "7V36" : "4731", F_COND, NEW_YORK ? 66 : 62, NEW_YORK ? 75 : 94, 35, NEW_YORK ? 0x141414 : 0xe0322c, NEW_YORK ? 144 : 100);
+    });
     for (int i = 0; i < 2; i++)
       cabRoof[i] = A.add(270, 80, [&](Paint &p) {
         p.all(0xf6f2e2);
         if (!NEW_YORK) {
-          p.text("TAXI", F_HELV, 54, 135, 48, 0x141414, 200), p.text("PARISIEN", F_HELV, 19, 135, 13, 0x141414, 200);
+          p.text("TAXI", F_HELV, 82, 135, 40, 0xb02420, 230);
           return;
         }
         const char *no[] = {"7V36", "2K81"};
@@ -44874,11 +44877,17 @@ static const int VK_ROWS = VK_N - (VK_SPORTBIKE - VK_TUG - 1);  // tables with o
 static int oldKind(int k) { return kitCar(k) ? kitOf(k).like : k; }  // for everything that goes by the model: a new Countach is one too
 static int rowOf(int k) { return k <= VK_TUG ? k : k < VK_SPORTBIKE ? kitOf(k).like : k - (VK_N - VK_ROWS); }
 // In Paris a new car that takes all the places of its older version (ofOld 1) has replaced it: whoever still asks for the older one gets the new one, a saved game too.
+// Two that share them, as the two taxis do, have replaced it as well: then the more common one comes.
 static int heir(int k) {
-  if (!NEW_YORK)
+  float all = 0, most = 0;
+  int best = k;
+  if (!NEW_YORK && k != VK_VAN)  // vans differ too much for that: who needs one says which
     for (auto &q : KIT_CARS)
-      if (q.like == k && q.ofOld >= 1) return q.kind;
-  return k;
+      if (q.like == k) {
+        all += q.ofOld;
+        if (q.ofOld > most) most = q.ofOld, best = q.kind;
+      }
+  return all > .999f ? best : k;
 }
 // Which car stands or drives where one of an older kind was meant to. n: any number that belongs to the place, so that it is always the same one.
 static int newer(int k, uint32_t n) {
@@ -44910,6 +44919,7 @@ static bool scissor(int k) { return oldKind(k) == VK_COUNTACH; }                
 static bool truckLike(int k) { return oldKind(k) == VK_TRUCK || k == VK_TANKER || k == VK_STAIRS; }
 static bool busLike(int k) { return oldKind(k) == VK_BUS; }
 static const vec3 AMBULANCE = rgb(0xf3f4ef);  // a van in this white is one, see CarArt::draw
+static bool taxiCab(int k) { return oldKind(k) == VK_CAB; }
 static bool policeCar(int k) { return oldKind(k) == VK_POLICE; }  // a car or the van
 static bool fireEngine(int k) {
   static const int it = kitWith("A FIRE ENGINE", -1);
@@ -57631,7 +57641,7 @@ struct Ride {
       if (hornT == 0)
         for (float &p : hp) p = 0;
       hornT += dt;
-      float tap = kind == VK_CAB ? smooth(.13f, .11f, hornT) + smooth(.20f, .22f, hornT) : 1;
+      float tap = taxiCab(kind) ? smooth(.13f, .11f, hornT) + smooth(.20f, .22f, hornT) : 1;
       hf.set(q.cut * dop, .8f);
       int c = 0;
       for (float f : q.f) c += f > 0;
@@ -65944,6 +65954,7 @@ inline void Garage::draw(const Snap &s, const View &vw) {
     if (L & VL_LEFT && on && lampL) lit(LT_IND_L, row);
     if (L & VL_RIGHT && on && lampR) lit(LT_IND_R, row);
     if (L & VL_TAXI) lit(LT_ROOF, row);
+    else if (kit && taxiCab(k) && o.driver >= 0) lit(gEnv.hour > 7 && gEnv.hour < 19 ? LT_RED : LT_BLUE, row);  // taken: the small lamp of the tariff, A by day and B by night
     const float fl = fmodf(s.t * 2.1f + (id & 7) / 8.f, 1.f);
     const bool strobe = fmodf(fl * 6, 1.f) < .55f;
     if (L & VL_SIREN && strobe) lit(fl < .5f ? LT_RED : LT_BLUE, row);
@@ -66120,7 +66131,7 @@ inline void Garage::draw(const Snap &s, const View &vw) {
       } else
         R.inst(&A.sitter[0][o.driver == DR_COP ? CarArt::CREW - 1 : id % (CarArt::CREW - 1)], in({sp.seat.x, std::min(sp.seat.y, f.roofY - .71f), sp.seat.z}));
       if (policeCar(k) && id >> 5 & 1) R.inst(&A.sitter[1][CarArt::CREW - 1], in({sp.seat.x, sp.seat.y, -sp.seat.z}));
-      if (k == VK_CAB && !me && !(L & VL_TAXI)) R.inst(&A.sitter[1][(id >> 3) % (CarArt::CREW - 1)], in({-.84f, .60f, id >> 6 & 1 ? .40f : -.40f}));
+      if (taxiCab(k) && !me && !(L & VL_TAXI)) R.inst(&A.sitter[1][(id >> 3) % (CarArt::CREW - 1)], in({kit ? shapeOf(k).cabin.rear.x : -.84f, kit ? shapeOf(k).cabin.rear.y : .60f, id >> 6 & 1 ? .40f : -.40f}));
       if (const auto &at = kit ? shapeOf(k).places : std::vector<vec4>(); !at.empty()) {
         for (size_t q = 0; q < at.size(); q++)
           if ((id * 73 + q * q * 31 + q * 17) % 97 < 28) R.inst(&A.sitter[1][(id + q * 5) % (CarArt::CREW - 1)], in({at[q].x, at[q].y, at[q].z}) * mQuat(qaxis({0, 1, 0}, at[q].w)));
@@ -72820,7 +72831,7 @@ struct Skater {
                                   "Get off! That's a lease!",
                                   "What am I, a tow truck?!",
                                   "My insurance does not cover you!"};
-      gDash.talk(c.kind == VK_CAB ? "CABBIE" : busLike(c.kind) ? "BUS DRIVER" : "DRIVER", say[towGen % 6]);
+      gDash.talk(taxiCab(c.kind) ? "CABBIE" : busLike(c.kind) ? "BUS DRIVER" : "DRIVER", say[towGen % 6]);
       noiseAt(SX_HORN, c.p + vec3{0, 1, 0}, .6f, 1);
     }
     static const struct {
@@ -74858,7 +74869,7 @@ struct Player {
     const bool bus = busLike(c.kind);
     const float X[] = {bus && kitCar(c.kind) ? 5.3f : 3.6f, bus && kitCar(c.kind) ? .35f : 2.7f, bus && kitCar(c.kind) ? -.4f : -1.6f, bus && kitCar(c.kind) ? -1.1f : -2.6f};
     if (bus && kitCar(c.kind)) sd = homeSide(c);  // its doors are on one side only
-    for (int n = bus ? 4 : c.kind == VK_CAB && !(c.lights & VL_TAXI) ? 1 : 0; n-- > 0;) {
+    for (int n = bus ? 4 : taxiCab(c.kind) && !(c.lights & VL_TAXI) ? 1 : 0; n-- > 0;) {
       vec3 q = c.at({bus ? X[n] : -.9f, 0, sd * (c.s().half.z + .55f + .3f * (n & 1))});
       q.y = floorAt(q, c.p.y + .7f);
       if (roomAt(q, c.id)) life.stepOut(q, c.yaw() + sd * PI / 2, randomLook(r), 1);
@@ -84741,7 +84752,7 @@ inline int Traffic::kindFor(int id) {
   for (int k = 0; k < VK_N; k++)
     if ((f -= w[k]) < 0 && !NEW_YORK && k == VK_TRUCK && r.chance(.045f)) return kitWith("A FIRE ENGINE", VK_TRUCK);
     else if (f < 0) return newer(k == VK_DELOREAN && r.chance(.12f) ? (int)VK_TIMECAR : k, (uint32_t)(f * -1e4f));  // one in eight of an already rare car
-  return VK_CAB;
+  return newer(VK_CAB, (uint32_t)gTime);
 }
 // Could the player notice something appearing at p? Behind him, round a corner or beyond reach he could not.
 inline bool Traffic::seen(vec3 p, float reach) {
@@ -84805,13 +84816,13 @@ inline bool Traffic::put(int id, float s, bool open) {
   a.plan[0] = id;
   a.s = s;
   extend(a, 0);
-  a.rude = kind == VK_CAB ? r.r(.35f, 1) : kind == VK_LIMO || busLike(kind) ? r.r(0, .4f) : r.r(0, .8f);
+  a.rude = taxiCab(kind) ? r.r(.35f, 1) : kind == VK_LIMO || busLike(kind) ? r.r(0, .4f) : r.r(0, .8f);
   a.pace = r.r(.84f, 1.08f) + a.rude * .10f;
   a.head = lerp(1.45f, .75f, a.rude) * r.r(.9f, 1.1f);
   a.s0 = lerp(2.7f, 1.4f, a.rude);
   a.A = lerp(1.9f, 2.9f, a.rude);
   a.off = r.r(.75f, 1.9f);
-  a.vacant = kind == VK_CAB && r.chance(gEnv.hour > 16 && gEnv.hour < 19 ? .15f : .45f);
+  a.vacant = taxiCab(kind) && r.chance(gEnv.hour > 16 && gEnv.hour < 19 ? .15f : .45f);
   if (busLike(kind) || truckLike(kind)) a.A = 1.15f, a.pace *= .84f, a.s0 += .5f;
   if (kind == VK_BMX) a.pace = r.r(6.5f, 8.2f) / l.spd, a.A = 1.4f, a.head = .5f, a.s0 = 1;
   if (kind == VK_SCOOTER) a.pace = std::min(a.pace, 11 / l.spd);
@@ -86054,7 +86065,7 @@ inline void Traffic::ponder(int i, float dt) {
           a.haltLat = std::max(0.f, gMap.road[l.road].hw - gMap.road[l.road].fwd[l.idx] - 1.27f - .45f);
           break;
         }
-    } else if (a.kind == VK_CAB && l.right < 0 && a.s > 8 && end > 34 && a.age > 6 &&
+    } else if (taxiCab(a.kind) && l.right < 0 && a.s > 8 && end > 34 && a.age > 6 &&
                r.chance(.035f * dt / .27f * (gMap.road[l.road].kind == RK_BRIDGE || l.spd > 16 ? 0 : 1))) {
       a.halt = H_FARE;
       a.haltLane = a.plan[0];
@@ -90137,7 +90148,7 @@ void Missions::taxi(float dt) {
                                "Follow that... never mind. It turned.",
                                "I'm a critic. Of taxis."};
   Vehicle *c = mine();
-  if (!c || c->kind != VK_CAB || c->wrecked) {
+  if (!c || !taxiCab(c->kind) || c->wrecked) {
     if ((num[7] += dt) > 6) {
       quit("END OF SHIFT");
       return;
@@ -90666,12 +90677,12 @@ void Missions::idle(float dt) {
       sideBegin(TRICKS, i);
       return;
     }
-  if (c && (c->kind == VK_CAB || policeCar(c->kind)) && !c->wrecked && restT <= 0) {
+  if (c && (taxiCab(c->kind) || policeCar(c->kind)) && !c->wrecked && restT <= 0) {
     giftT = giftT < 0 ? 0 : giftT + dt;
-    if (giftT < 7) gDash.hint(c->kind == VK_CAB ? "E: start a taxi shift" : "E: answer police calls", .2f);
+    if (giftT < 7) gDash.hint(taxiCab(c->kind) ? "E: start a taxi shift" : "E: answer police calls", .2f);
     if (gKeys.act) {
       gKeys.act = false;
-      sideBegin(c->kind == VK_CAB ? TAXI : VIGIL);
+      sideBegin(taxiCab(c->kind) ? TAXI : VIGIL);
       if (cur == VIGIL) level = 0;
       return;
     }
