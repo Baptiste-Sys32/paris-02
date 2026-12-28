@@ -287,7 +287,7 @@ void HallDress::porthole(float u, float g, int nth) const {
   static constexpr float Y = 1.52f, R = .40f, OUT = .13f;  // its middle, its outer edge, how far its ring stands before the sheets
   static constexpr int N = 14;
   Dig d = here(u);
-  const float v = V(g, Y) - g * .02f, f = v - g * OUT;
+  const float v = V(g, Y + .31f) - g * .012f, f = V(g, Y) - g * (.02f + OUT);  // the wall leans over it: what lies behind stays clear of the sheets up to its upper edge
   const Finish brass = S(0xa07c44, M_METAL, .35f, 0, .5f), dark = S(0x1c140e, M_PLAIN, .6f);
   for (int i = 0; i < N; i++) {
     const float a = TAU * i / N, b = TAU * (i + 1) / N;
@@ -320,7 +320,7 @@ void HallDress::copper() const {
       const WayCut a = f.at(u - .075f), b = f.at(u + .075f);
       m.st = strap;
       for (size_t j = 0; j + 1 < q.size(); j++) {
-        const vec2 p0 = in(j, .014f), p1 = in(j + 1, .014f);
+        const vec2 p0 = in(j, .018f), p1 = in(j + 1, .018f);
         const vec2 d_ = p1 - p0;
         pane(m, w.at(a, p0.x, UP + p0.y), w.at(a, p1.x, UP + p1.y), w.at(b, p1.x, UP + p1.y), w.at(b, p0.x, UP + p0.y), a.r * -d_.y * (float)(g > 0 ? 1 : -1) + vec3{0, -fabsf(d_.x), 0}, bit(std::max(1, (int)roundf(len(d_) / .115f))));
       }
@@ -328,7 +328,7 @@ void HallDress::copper() const {
     for (float y : {.52f, 2.55f, 4.15f}) {  // and along it: in the middle of a sheet, where that is flat
       size_t j = 0;
       while (j + 2 < q.size() && (q[j].y + q[j + 1].y) * .5f < y) j++;
-      const vec2 p = (in(j, .012f) + in(j + 1, .012f)) * .5f, t = norm(q[j + 1] - q[j]) * .075f;
+      const vec2 p = (in(j, .011f) + in(j + 1, .011f)) * .5f, t = norm(q[j + 1] - q[j]) * .075f;
       for (size_t i = 0; i + 1 < f.cut.size(); i++) {
         const float L = f.u[i + 1] - f.u[i];
         const int k_ = std::max(1, (int)ceilf(L / 7.3f));
@@ -435,7 +435,7 @@ void HallDress::divide(bool fine) {
 
 // ---- h: the bust of a speaker of 1792 behind glass, in a niche lit from above ----
 void HallDress::bust(Dig &d, float g) const {
-  const float b = V(g, .5f) - g * .04f, f = b - g * .46f, X = .98f;
+  const float b = V(g, .34f) - g * .012f, f = b - g * .46f, X = .98f;  // b: clear of the wall below and above, which leans in there
   const Finish frame = S(0xa9adb0, M_METAL, .35f, 0, .7f), step = S(0x19191b, M_PLAIN, .3f), stone = S(0x8b8f92, M_METAL, .5f, 0, .25f), shirt = S(0xa9adb0, M_METAL, .45f, 0, .25f);
   d.m.st = print(.20f);
   pane(d.m, {g * X, .34f, b}, {-g * X, .34f, b}, {-g * X, 2.42f, b}, {g * X, 2.42f, b}, {0, 0, -g}, LookArt::bust);
@@ -489,7 +489,7 @@ void HallDress::well(bool fine) const {
   for (float g : {1.f, -1.f}) w.sweep(all, {{g * h.R, UP + y0, 0}, {g * h.R, UP + y1, 0}}, {0, UP + 3, 0}, false, plate);
   w.sheet(all, {h.L, UP + y1, 0}, {h.R, UP + y1, 0}, false, dark);
   auto above = [&](float, float v) { return vec2{UP + h.top(v) - .01f, UP + y1}; };
-  w.curtain(w.cut(part(h.well)), 0, h.L, h.R, {}, above, 1, plate), w.curtain(w.cut(part(far)), 0, h.L, h.R, {}, above, -1, plate);
+  w.curtain(w.cut(part(h.well)), 0, h.L, h.R, {}, above, 1, plate), w.curtain(w.cut(part(far + .004f)), 0, h.L, h.R, {}, above, -1, plate);
   if (!fine) return;
   const vec4 uv = LookArt::plates;
   static constexpr int ROWS = 3;
@@ -541,7 +541,7 @@ void HallDress::well(bool fine) const {
   for (float e : {-X, X}) d.face({e, ya - .32f, za}, {e, yb - .32f, zb}, {e, yb + .02f, zb}, {e, ya + .02f, za}, {e, 0, 0}, trim);
   for (float z = za - .9f; z > zb + .4f; z -= 1.15f) {  // ribs under it
     const float y = lerp(ya, yb, (za - z) / (za - zb)) - .32f;
-    d.block({-X, y - .12f, z - .05f}, {X, y + .02f, z + .05f}, iron);
+    d.block({-X + .01f, y - .12f, z - .05f}, {X - .01f, y + .02f, z + .05f}, iron);
   }
   d.block({-X - 1.3f, ya - .26f, za - .02f}, {3.0f, ya, h.R}, under), d.block({-X - 1.3f, yb - .26f, h.L}, {3.0f, yb, zb + .02f}, under);
   d.block({-X - 1.34f, ya - .30f, za - .06f}, {-X, ya + .06f, za + .02f}, trim), d.block({-X - 1.34f, yb - .30f, zb - .02f}, {-X, yb + .06f, zb + .06f}, trim);
