@@ -649,8 +649,8 @@ void HallDress::vaults() {
       if (strcmp(r.line, k.line) || strcmp(r.name, k.name)) continue;
       Dig d = here(r.u);
       static constexpr int N = 20;
-      auto X = [&](int i) { return h.C - h.W * .985f * cosf(PI * i / N); };
-      auto low = [&](float v) { return r.flat > 0 ? std::min(h.top(v), r.flat) : h.top(v) - r.deep * smooth(2.7f, 3.5f, h.top(v)); };
+      auto X = [&](int i) { return h.C - h.out(3.32f) * cosf(PI * i / N); };  // from over the posters on one side to over those on the other
+      auto low = [&](float v) { return r.flat > 0 ? std::min(h.top(v), r.flat) : h.top(v) - r.deep * smooth(3.34f, 3.9f, h.top(v)); };
       laid(d.m, t.k, [&] {
         for (int i = 0; i < N; i++) {
           const float a = X(i), b = X(i + 1), A = low(a), B = low(b), a1 = h.top(a) + .02f, b1 = h.top(b) + .02f;
