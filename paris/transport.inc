@@ -696,6 +696,8 @@ struct Transit {
         }
       }
     }
+    const auto &q = gMetro.line[line].stop;  // line 10 begins at a station its trains back do not serve: they end at another one, and that is the name they bear
+    if (q.size() > 1 && q[0].pair < 0 && q.back().pair < 0 && hubOf(q[0].station) == r.first) r.first = hubOf(q.back().station);
     return r;
   }
   void ends() {  // the number of a line at its ends
@@ -706,7 +708,7 @@ struct Transit {
     static const Own own[] = {{"1", "nation", 28, 12, 1, 0},          {"A", "nation", 28, 13, 1, .25f},       {"2", "nation", 28, 9.2f, 1, 0},      {"6", "nation", 28, 15.2f, 1, 0},
                               {"6", "charlesdegaulleetoile", -22, -3.9f, -1, .1f}, {"A", "charlesdegaulleetoile", -20.6f, -5, 0, -1}, {"3", "gambetta", 25, -1, -1, -.08f}, {"3bis", "gambetta", 25, -1, -.2f, -1},
                               {"3bis", "portedeslilas", 29, -5.2f, 1, 0}, {"11", "portedeslilas", 29, -6, 0, -1},   {"11", "telegraphe", 27, -6, 0, -1},   {"11", "chatelet", 4, 5, 0, 1},               {"5", "placeditalie", 8.7f, 21.3f, .8f, .6f},
-                              {"7bis", "louisblanc", 13, -9, 0, 1},   {"10", "garedausterlitz", 15, 15, 1, 0},  {"14", "maisonblanche", 8.3f, 25.7f, .8f, .6f}};
+                              {"7bis", "louisblanc", 13, -9, 0, 1},   {"10", "garedausterlitz", 15, 15, 1, 0}, {"10", "eglisedauteuil", -31.6f, 10, -1, 0},  {"14", "maisonblanche", 8.3f, 25.7f, .8f, .6f}};
     for (auto &t : path) {
       if (t.side) continue;
       for (int e = 0; e < 2; e++) {
@@ -1180,6 +1182,12 @@ struct Transit {
     if (h.line.size() > 1) t.push_back("Change here between " + std::string(gMetro.line[h.line[0]].wide() ? "" : "lines ") + list(h.line));
     if (!later.empty()) t.push_back(later.size() == h.line.size() ? (h.line.size() > 1 ? "These lines open later" : "This line opens later") : std::string(later.size() > 1 ? "Lines " : "Line ") + list(later) + (later.size() > 1 ? " open later" : " opens later"));
     if (t.empty()) t.push_back("No other line stops here");
+    for (int i : h.spot) {  // where trains of one direction only stop
+      const MetroLine &l = gMetro.line[spot[i].line];
+      for (int j = 0; j < (int)l.stop.size() && l.trains > 0; j++)
+        if (l.stop[j].pair < 0 && hubOf(l.stop[j].station) == int(&h - hub.data()))
+          t.push_back(l.loops(j) ? "Trains end here and go round a loop to " + std::string(called(l.stop[(j + 1) % l.stop.size()].station)) : "Only trains to " + std::string(called(l.stop[l.last(j)].station)) + " stop here");
+    }
     const float r = 11;
     float w = std::max(ink.width(FN_CAPS, 18, h.name), h.line.size() * (2 * r + 5.f));
     for (auto &s : t) w = std::max(w, ink.width(FN_BODY, 13.5f, s));
