@@ -2981,13 +2981,13 @@ struct RoomPieces {
     const bool band = more & MF_BAND, gate = more & MF_SLAB;
     const bool brick = more & MF_DARK;
     const Finish stone = brick ? S(0x6e4034, M_BRICK, .85f) : S(band ? 0xd3c8b2 : 0xc4a988, M_STONE, .8f, 0, .3f), steel = S(0x8b9094, M_METAL, .4f, 0, .5f), pane = S(0x9fb8c0, M_WINDOW, .2f, .02f);
-    const float u0 = -A - .42f, u1 = A + .55f, v = W + (more & MF_SLIM ? .34f : .75f), h = brick ? 3.25f : 3.9f, o = W + .02f, top = 2.6f;
+    const float u0 = -A - .42f, u1 = A + .55f, v = W + (more & MF_SLIM ? T : .75f), h = brick ? 3.25f : 3.9f, o = W + .02f, top = 2.6f;
     casing(d, low, u0, u1, v, h, stone, tiles(TI_BEVEL, 0xebe8e0, .10f));
     for (float s : {-1.f, 1.f}) {
       for (int j = 0; j < (brick ? 0 : 4); j++) d.block({u0, .55f + j * .85f, s * v}, {u1, .57f + j * .85f, s * (v + .012f)}, S(0x8f8676, M_STONE, .9f));  // the joints between the slabs
       d.block({-1.9f, 1.25f, s * v}, {1.9f, 2.95f, s * (v + .05f)}, steel), d.along(-1.82f, 1.82f, s * (v + .053f), 1.33f, 2.87f, s, pane);
       for (float u : {-.62f, .62f}) d.block({u - .03f, 1.33f, s * (v + .05f)}, {u + .03f, 2.87f, s * (v + .08f)}, steel, 12);
-      d.block({u1, low - .3f, s * (o + .06f)}, {u1 + .10f, h, s * v}, stone, 4);  // the piers stand forward
+      d.block({u1, low - .3f, s * (more & MF_SLIM ? W - .08f : o + .06f)}, {u1 + .10f, h, s * v}, stone, 4);  // the piers stand forward
     }
     // over the opening: a beam, then glass
     d.block({u1 - .22f, top, -o}, {u1 - .02f, top + .12f, o}, steel), d.block({u1 - .16f, top + .12f, -o}, {u1 - .10f, h, o}, pane);
@@ -3000,7 +3000,7 @@ struct RoomPieces {
       d.block({u1 + .10f, top + .10f, -v + .02f}, {u1 + .15f, top + .62f, v - .02f}, S(0x141416, M_PLAIN, .35f)), d.sign({u1 + .154f, top + .36f, 0}, 3.4f, .3825f, {1, 0, 0}, RoomArt::bergerBand, .06f);
     else {
       d.block({u1 - .02f, top - .30f, -.95f}, {u1 + .02f, top, .95f}, S(RoomSigns::BLUE, M_PLAIN, .4f)), d.sign({u1 + .024f, top - .15f, 0}, 1.7f, .255f, {1, 0, 0}, RoomSigns::name[group], .05f);
-      for (int j = 0; j < 4; j++) {  // spotlights in a row, each turned a little
+      for (int j = 0; j < (more & MF_SLIM ? 3 : 4); j++) {  // spotlights in a row, each turned a little; between thin walls the numbers of the lines need the last place
         const vec3 c{u1 + .28f, h - .22f, -.9f + j * .6f};
         d.block(c + vec3{-.20f, .06f, -.02f}, c + vec3{0, .10f, .02f}, steel), d.m.st = S(0x26282a, M_METAL, .45f), d.m.cyl(c + vec3{.02f, .08f, 0}, c + vec3{-.08f, -.12f, 0}, .06f, .08f, 7, false);
         d.m.st = S(0xfff3dc, M_GLOW, .4f, .15f), d.m.ball(c + vec3{-.07f, -.11f, 0}, {.06f, .035f, .06f}, 6, 3);
