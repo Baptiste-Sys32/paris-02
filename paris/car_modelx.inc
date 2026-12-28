@@ -63,7 +63,7 @@ static CarShape modelXShape() {
 
   // ---- finishes ----
   const Finish paint = S(0xffffff, M_CARPAINT, .22f), gloss = S(0x07080a, M_PLAIN, .07f), satin = S(0x16181a, M_PLAIN, .42f), black = S(0x08090a, M_PLAIN, .9f), edge = S(0x3a3d41, M_PLAIN, .30f),
-               roof = S(0x0a0d12, M_PANE, .03f, 0, .74f), shade = S(0x141a20, M_PANE, .03f, 0, .50f), pale = S(0xe6ecf0, M_PLAIN, .10f, .05f), glass = S(0x2c3436, M_PANE, .05f, 0, .20f), red = S(0xc8141e, M_PLAIN, .06f, .04f);
+               roof = S(0x0a0d12, M_PANE, .03f, 0, .74f), shade = S(0x141a20, M_PANE, .03f, 0, .50f), pale = S(0xe6ecf0, M_PLAIN, .10f, .05f), glass = S(0x2c3436, M_PANE, .05f, 0, .20f), tint = S(0x14181b, M_PANE, .05f, 0, .50f), red = S(0xc8141e, M_PLAIN, .06f, .04f);
   const int TUB = CarKit::TUB, UPPER = CarKit::UPPER, ROOF = CarKit::ROOF;
   // ---- moving parts ----
   c.cut.push_back({C::DOOR_F, C::SIDE, q.side({{1538, 1022, 0}, {1514, 960, -1}, {1499, 891, -1}, {1485, 777, -1}, {1478, 630, -1}, {1480, 441, -1}, {1482, 320, -1}, {1476, 230, 12}, {2086, 239, -1}, {2662, 254, 0}, {2670, 330, -1}, {2696, 440, -1}, {2703, 528, -1}, {2707, 766, -1}, {2718, 925, -1}, {2731, 1003, -1}, {2750, 1103, 0},
@@ -92,9 +92,9 @@ static CarShape modelXShape() {
                                              {2824, 1587, -1}, {2640, 1565, -1}, {2448, 1525, -1}, {2180, 1450, -1}, {1900, 1345, -1}, {1650, 1212, -1}, {1520, 1132, -1}}), 0, gloss, {}, {}, 1});
   c.cut.push_back({C::PANE, C::SIDE, q.side({{1560, 1048, 8}, {1758, 1060, 8}, {1776, 1240, 6}, {1660, 1180, 0}}), -.003f, glass, {}, {}, 0});
   c.cut.push_back({C::PANE, C::SIDE, q.side({{1800, 1064, 10}, {2200, 1088, 0}, {2655, 1115, 10}, {2700, 1300, 0}, {2748, 1556, 12}, {2600, 1532, -1}, {2448, 1496, -1}, {2184, 1420, -1}, {1980, 1344, -1}, {1814, 1262, 8}}), -.004f, glass, {}, {}, 1});
-  c.cut.push_back({C::PANE, C::SIDE, q.side({{2925, 1135, 10}, {3300, 1166, 0}, {3730, 1204, 10}, {3712, 1504, 12}, {3500, 1536, -1}, {3250, 1556, -1}, {2935, 1562, 10}}), -.004f, glass, {}, {}, 1});
-  c.cut.push_back({C::PANE, C::SIDE, q.side({{3770, 1208, 8}, {3978, 1228, 8}, {3930, 1466, 8}, {3752, 1498, 8}}), -.004f, glass, {}, {}, 0});
-  c.cut.push_back({C::PANE, C::SIDE, q.side({{4042, 1240, 10}, {4180, 1264, -1}, {4290, 1304, -1}, {4350, 1344, 14}, {4200, 1396, -1}, {3985, 1456, 10}}), -.003f, glass, {}, {}, 1});
+  c.cut.push_back({C::PANE, C::SIDE, q.side({{2925, 1135, 10}, {3300, 1166, 0}, {3730, 1204, 10}, {3712, 1504, 12}, {3500, 1536, -1}, {3250, 1556, -1}, {2935, 1562, 10}}), -.004f, tint, {}, {}, 1});
+  c.cut.push_back({C::PANE, C::SIDE, q.side({{3770, 1208, 8}, {3978, 1228, 8}, {3930, 1466, 8}, {3752, 1498, 8}}), -.004f, tint, {}, {}, 0});
+  c.cut.push_back({C::PANE, C::SIDE, q.side({{4042, 1240, 10}, {4180, 1264, -1}, {4290, 1304, -1}, {4350, 1344, 14}, {4200, 1396, -1}, {3985, 1456, 10}}), -.003f, tint, {}, {}, 1});
   c.cut.push_back({C::LAYER, C::SIDE, q.side({{1360, 1020, 0}, {2750, 1103, 0}, {4015, 1214, 0}, {4427, 1341, 0}, {3501, 1569, 0}, {2640, 1565, 0}, {1900, 1345, 0}}), -.002f, gloss, {}, {}, 2, 0, 255, 2});
   // ---- black skirts: over the wheels, along the sills, the chin and the rear bumper ----
   c.cut.push_back({C::LAYER, C::SIDE, q.side({{500, 40, 0}, {505, 236, -1}, {540, 400, -1}, {600, 580, -1}, {700, 710, -1}, {840, 788, -1}, {988, 813, -1}, {1160, 785, -1}, {1310, 695, -1}, {1415, 540, -1}, {1470, 320, 0}, {1476, 40, 0}}), 0, satin, {}, {}, 0, 0, TUB});
@@ -134,17 +134,17 @@ static CarShape modelXShape() {
   c.cut.push_back({C::LAYER, C::BACK, q.front({{-50, 1038, 0}, {412, 1038, 0}, {374, 940, -1}, {332, 876, -1}, {240, 842, -1}, {-50, 834, 0}}), -.008f, S(0xd4d4d4, M_CARPAINT, .22f), {}, {}, 0, 0, TUB});
   c.cut.push_back({C::LAYER, C::CORNER_B, q.corner({{4565, 966, 905, 0}, {4640, 1012, 893, -1}, {4711, 1068, 860, -1}, {4792, 1116, 795, -1}, {4906, 1134, 684, 0}, {4960, 1131, 600, 0}, {4985, 1127, 500, 10}, {4992, 1091, 452, 0}, {5005, 1092, 225, -1}, {5012, 1091, 0, 0}, {5012, 1091, -100, 0}, {5018, 1042, -100, 0}, {5018, 1042, 0, 0}, {5012, 1042, 256, -1}, {4992, 1046, 428, 0}, {4997, 1003, 424, 4},
                                                     {4965, 986, 590, 20}, {4932, 955, 676, 0}, {4795, 948, 850, 0}, {4645, 947, 908, 0}}), -.003f, gloss, {}, {}, 1, 0, TUB});
-  const C::Outline claw = q.corner({{4982, 1121, 512, 6}, {4906, 1127, 684, 0}, {4800, 1108, 785, -1}, {4730, 1062, 848, -1}, {4684, 1000, 885, 0}, {4688, 982, 885, 0}, {4800, 982, 846, 0}, {4932, 984, 676, 0}, {4992, 1004, 432, 0}, {4988, 1020, 440, 0}, {4925, 1018, 684, 0}, {4836, 1018, 786, 6}, {4832, 1090, 776, 6}, {4906, 1099, 684, 0}, {4984, 1097, 500, 0}}),
+  const C::Outline claw = q.corner({{4982, 1121, 512, 6}, {4906, 1127, 684, 0}, {4800, 1108, 785, -1}, {4762, 1070, 828, -1}, {4746, 1014, 862, 0}, {4752, 982, 866, 0}, {4800, 982, 846, 0}, {4932, 984, 676, 0}, {4992, 1004, 432, 0}, {4988, 1020, 440, 0}, {4925, 1018, 684, 0}, {4836, 1018, 786, 6}, {4832, 1090, 776, 6}, {4906, 1099, 684, 0}, {4984, 1097, 500, 0}}),
                    slot = q.corner({{4848, 1066, 768, 0}, {4906, 1068, 684, 0}, {4978, 1064, 545, 0}, {4978, 1050, 545, 0}, {4906, 1052, 684, 0}, {4848, 1050, 771, 0}}), low = q.corner({{4704, 974, 886, 0}, {4930, 972, 680, 0}, {4932, 961, 678, 0}, {4690, 959, 895, 0}}),
                    tip = q.corner({{4568, 966, 903, 0}, {4640, 1008, 893, 0}, {4676, 1036, 878, 0}, {4688, 951, 896, 0}, {4645, 950, 907, 0}});
   c.cut.push_back({C::LAYER, C::CORNER_B, claw, 0, red, {}, {}, 1, 0, TUB});
   c.cut.push_back({C::LAYER, C::CORNER_B, slot, 0, S(0xaab2b8, M_PLAIN, .10f, .02f), {}, {}, 0, 0, TUB});
   c.cut.push_back({C::LAYER, C::CORNER_B, low, 0, S(0xaab2b8, M_PLAIN, .10f, .02f), {}, {}, 0, 0, TUB});
-  c.cut.push_back({C::LAYER, C::CORNER_B, tip, 0, S(0x7a0c14, M_PLAIN, .08f), {}, {}, 1, 0, TUB});
-  c.cut.push_back({C::LAYER, C::CORNER_B, q.corner({{4640, 960, 900, 0}, {4792, 1116, 795, 0}, {4985, 1125, 500, 0}, {4997, 990, 424, 0}, {4795, 950, 850, 0}}), 0, S(0xa8121a, M_PLAIN, .08f, .02f), {}, {}, 2, 0, TUB, 2});
+  c.cut.push_back({C::LAYER, C::CORNER_B, tip, 0, S(0x3c1410, M_PLAIN, .08f), {}, {}, 1, 0, TUB});
+  c.cut.push_back({C::LAYER, C::CORNER_B, q.corner({{4735, 960, 872, 0}, {4775, 1100, 812, 0}, {4985, 1125, 500, 0}, {4997, 990, 424, 0}, {4795, 950, 850, 0}}), 0, S(0xa8121a, M_PLAIN, .08f, .02f), {}, {}, 2, 0, TUB, 2});
   c.tailAt = {q.x(4900), 1.06f, .66f};
-  c.wing.back = {{0, q.x(5010)}, {.20f, q.x(5007)}, {.40f, q.x(4984)}, {.51f, q.x(4945)}, {.568f, q.x(4868)}}, c.wing.top = {{0, 1.352f}, {.20f, 1.351f}, {.40f, 1.339f}, {.51f, 1.322f}, {.568f, 1.306f}}, c.wing.deep = {{0, .165f}, {.20f, .165f}, {.40f, .158f}, {.51f, .135f}, {.568f, .060f}};
-  c.wing.foot = .47f, c.wing.f = paint, c.wing.under = gloss, c.wing.light = S(0x7a0c14, M_PLAIN, .10f, .02f), c.wing.to = .27f;
+  c.wing.back = {{0, q.x(5010)}, {.20f, q.x(5007)}, {.40f, q.x(4984)}, {.51f, q.x(4945)}, {.568f, q.x(4868)}}, c.wing.top = {{0, 1.306f}, {.20f, 1.305f}, {.40f, 1.294f}, {.51f, 1.279f}, {.568f, 1.266f}}, c.wing.deep = {{0, .165f}, {.20f, .165f}, {.40f, .158f}, {.51f, .135f}, {.568f, .060f}};
+  c.wing.foot = .47f, c.wing.f = paint, c.wing.under = gloss, c.wing.light = S(0x7a0c14, M_PLAIN, .10f, .02f), c.wing.to = .27f, c.wing.board = .46f;
   // ---- the sides ----
   c.cut.push_back({C::LAYER, C::SIDE, q.side({{2520, 981, 0}, {2550, 1002, 4}, {2739, 1019, 0}, {2966, 1034, 0}, {2940, 1007, 6}, {2731, 991, 0}}), .003f, gloss, {}, {}, 1, 0, TUB});
   c.cut.push_back({C::LAYER, C::SIDE, q.side({{1288, 873, 0}, {1370, 879, 0}, {1448, 882, 0}, {1397, 840, 0}, {1340, 827, 5}}), .004f, gloss, {}, {}, 1, 0, TUB});
@@ -159,13 +159,13 @@ static CarShape modelXShape() {
   c.glow.push_back({LT_IND_R, C::CORNER_B, low, 0xff9a1e, .40f});
   c.glow.push_back({LT_REV, C::CORNER_B, slot, 0xf4f8ff, .30f});
   // ---- fitted to it ----
-  c.mirror = {q.x(1675), 1.124f, 1.036f}, c.mirrorHalf = {.085f, .066f, .100f};
+  c.mirror = {q.x(1675), 1.124f, 1.036f}, c.mirrorHalf = {.092f, .068f, .106f}, c.mirrorFlat = true;
   c.mirrorF = paint;
   c.plateF = {.515f, .012f}, c.plateR = {.950f, .012f}, c.plateOnR = VP_TRUNK;
   c.badgeF = {.718f, .003f}, c.badgeR = {1.158f, .003f}, c.badge = {.026f, .013f};
   c.aerial = {0, 0, 2};
   C::Rim blade, disc;  // twenty-two inch in black, ten blades that lean; twenty inch in silver
-  blade.n = 5, blade.pair = .628f, blade.in = .050f, blade.out = .092f, blade.twist = -.26f, blade.rim = .800f, blade.dome = -.10f, blade.nuts = 0, blade.capR = .12f, blade.f = S(0x3a3d42, M_METAL, .32f, 0, .55f), blade.cap = S(0x1a1c1e, M_PLAIN, .35f);
+  blade.n = 5, blade.pair = .628f, blade.in = .050f, blade.out = .092f, blade.twist = -.26f, blade.rim = .800f, blade.dome = -.10f, blade.nuts = 0, blade.capR = .12f, blade.disc = disc.disc = S(0x2b2d30, M_METAL, .55f, 0, .4f), blade.f = S(0x3a3d42, M_METAL, .32f, 0, .55f), blade.cap = S(0x1a1c1e, M_PLAIN, .35f);
   disc.n = 5, disc.in = .12f, disc.out = .34f, disc.twist = -.14f, disc.rim = .740f, disc.dome = .05f, disc.nuts = 0, disc.capR = .13f, disc.f = S(0xa9aeb3, M_METAL, .28f, 0, .8f), disc.cap = S(0x1a1c1e, M_PLAIN, .35f);
   c.rims = {blade, disc, blade};
   c.engine = C::NO_ENGINE;
@@ -176,7 +176,7 @@ static CarShape modelXShape() {
   i.floor = .250f, i.firewall = 1.18f;
   i.dash = {{1.40f, 1.072f}, {1.05f, 1.092f}, {.830f, 1.088f}, {.785f, 1.064f}, {.785f, 1.005f}, {.798f, .935f}, {.825f, .865f}, {.890f, .800f}, {1.04f, .730f}};
   i.brow = 2;
-  i.plain = true;
+  i.plain = i.whole = true;
   i.rear = {-.80f, .72f, 0};
   i.third = {-1.52f, .74f, 0};
   i.screen = {.725f, 1.120f, .205f, .125f}, i.screenZ = 0;
