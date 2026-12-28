@@ -226,7 +226,7 @@ struct CarShape {
     float at = .70f;              // HOLES: where their middle lies
     float egg = 0;                // HOLES: 0 an oval, above 0 wider outside, below 0 wider inside
     float square = 2;             // HOLES: 2 an oval, 4 and more with corners
-    float twist = 0, pair = 0;    // SPOKES: how far they lean round the wheel, in radians; the angle between the two of a pair
+    float twist = 0, pair = 0;    // how far they lean round the wheel, in radians from the middle to the rim, openings too; SPOKES: the angle between the two of a pair
     float dome = 0;               // how far the middle stands out (above 0) or lies back, in half widths of the tyre
     float rim = .64f;             // its radius, in tyre radii: 15 inch with 65 % tyres .60, 17 inch with 45 % .72
     int nuts = 4;
@@ -2225,7 +2225,7 @@ struct CarKit {
     // an opening from in front: the edge of it at the angle t round its own middle
     auto edge = [&](float a, float t, float g) {
       const float ct = cosf(t), st = sinf(t), e = powf(powf(fabsf(ct), d.square) + powf(fabsf(st), d.square), -1 / d.square), r = d.at + ct * e * d.in * g, w = st * e * d.out * g * (1 + d.egg * ct);
-      const float b = a + w / std::max(.2f, r);
+      const float b = a + w / std::max(.2f, r) + d.twist * (r - d.at);
       return vec3{cosf(b) * rr * r, sinf(b) * rr * r, face(r)};
     };
     if (mid) {
