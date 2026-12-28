@@ -61,6 +61,7 @@ static constexpr unsigned SK_BLACK = 0x232325, SK_GREEN = 0x4a654b, SK_BLUEGREY 
 // m the name over a wide panel in memory of somebody, between two uprights of iron, V seats before a coloured panel that opens like a pair of wings, with the name on it, X a deep case with a poster that shines, I a post to call for help, red and blue, O a round window like those of a ship with a small scene behind it, R seats and a bin of copper beside them,
 // Y handwriting in black as tall as the wall, y the same with seats before it, h a bust behind glass in a lit niche.
 // Z a box of white tiles with a steel door, E a long cabinet with a wave painted on its ends, x a frame with plain colour in it instead of a poster,
+// q seats under a poster, and beside them a shelf of steel to lean on,
 // In the halls of M every letter has a bay of 5 m from door to door for itself, and a dot leaves one bare. There T is two tall posters in lit frames, U one of them and a post to call for help, G a wide one that glows, on a field of grey
 static const HallLook HALL_LOOK[] = {
     {"1", "Nation", 'B', 'f', 0, 0, 0, 0, 0x3a3a3c, '-', 'e', 1.95f, .56f, 1.97f, nullptr, 'c', 0, '-', 0xc5c6c2, 0, 'w', 0x9a9da0, 'o', 0x552537, {"n p l d n p l p v b n p l d n p l p n D p", "v n p l d n b p l p n d l p n p l n d l p"}, 0, TILE_WHITE, "dr"},
@@ -182,6 +183,9 @@ static const HallLook HALL_LOOK[] = {
     {"9", "Saint-Ambroise", 'B', 'b', 0, 0, 0x1d2556, 0, 0xefede5, 'c', 't', 2.50f, .66f, 1.95f, "^STAMBROISE", 'l', 0xcf9d33, 'a', 0xee6f1e, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"s n p n s n Z n s n s n p n s n v s n s n p", "v n s n s n p n s n b n s n s n p n s n s n"}, 0, TILE_WHITE, "rh", 0, 0, nullptr, 8},
     {"9", "Voltaire", 'B', 'b', 0, 0, 0, 0, 0x6e3a28, '-', 'e', 1.65f, .48f, 1.95f, "Voltaire|L\303\251on Blum", 'l', 0xa98434, 'a', 0xf0d020, 5, 'w', 0x5a5c5e, 'a', 0xcdb02f, {"s n s n p n s n s n p n s n v s n s n p n s n", "s n p n Z B Z n s n p n s n s b n p n v s n s"}, 0, TILE_WHITE, "rep"},
     {"9", "Charonne", 'B', 'b', 0, 0, 0x2f3f97, 0, 0x5a453b, '-', 't', 2.70f, .72f, 2.13f, "CHARONNE", 'l', 0xd2a03a, 'm', 0xf0cf1a, 4, 'b', 0x2f3133, 'r', 0xe8e8e2, {"s n p n s n E n s n s n p n s n v s n s n", "v n s n s n p n s n E n s n p n s n s n s"}, 0, TILE_WHITE, "r", 0, 0, "Place du 8 F\303\251vrier 1962", 9},
+    {"9", "Rue des Boulets", 'B', 'b', 0, 0, 0, 0, 0xefede5, '-', 'e', 2.30f, .29f, 1.97f, nullptr, 'm', 0x9a9c9e, 'm', 0xf0cf1a, 4, 'b', 0x2f3133, 't', 0x8f8d88, {"n s n D n Z s n p n D v n s n p n D n s", "v n D n s n p n D n s Z n p n s n D n p"}, 0, TILE_WHITE, "rp"},
+    {"9", "Nation", 'B', 'b', .1f, 0, 0, 0, 0xefede5, 'b', 'e', 1.70f, .42f, 1.97f, "Nation|Place des Antilles", 'c', 0, 'a', 0x9bd01e, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n s B n p n s n s n B n p n v s n s n p n", "n p n s n v s n p n B B n s n p n s n s n"}, 0, TILE_WHITE, "rpT"},
+    {"9", "Buzenval", 'B', 'f', .15f, 0, 0, 0, 0x85898b, '-', 'e', 1.70f, .41f, 1.97f, nullptr, 'k', 0xcf3b27, 'm', 0xdc3a22, 3, 'w', 0x8a2a1e, 'r', 0xe8e8e2, {"n q n p b n q n q n p n q v n q n p n q n", "v n q n q n p n Z q n q n p n q n b q n p"}, 0, TILE_WHITE, "r"},
     {"11", "Chatelet", 'W', 'b', 0, 0, 0, 0, 0x6fb0d6, 'c', 'q', 2.14f, .43f, 1.97f, "Ch\303\242telet|Seine", 'm', 0xa8abae, 'm', 0x2c2f36, 4, 'b', 0x3a3d42, 'a', 0x255582, {"n D n p v n D n b p n D v n p n D n", "p n d n p p n d n p p n d n p p n p n"}, 0, TILE_WHITE, "T"},
     {"11", "Hotel de Ville", 'B', 'b', 0, 0, 0, 0, 0x3a6a4c, 'c', 't', 2.75f, .70f, 1.93f, "H\303\224TEL DE VILLE", 'h', 0xcb872b, 'm', 0x5183b6, 4, 'w', 0x9a9da0, 'r', 0xe8e8e2, {"n s p n s v n p s n b s n p s n", "s n p s n v s n p n s b n s p n"}},
     {"11", "Rambuteau", 'B', 'f', 0, 0, 0, 0, 0x1f4a38, 'c', 's', 2.40f, .60f, 1.95f, "Rambuteau|Centre Pompidou", 'k', 0x2c6a4c, 'm', 0xeff0ed, 5, 'b', 0xe2e3df, 'o', 0x18575a, {"n s p n s I n s p v n s b n s p n", "s n p s n v s n p n s I b n s p n"}, 0, TILE_WHITE, "C"},
@@ -311,6 +315,7 @@ static float hallPitch(const HallLook &k) { return k.seat == 'a' ? .65f : k.seat
 static float hallPair(const HallLook &k, int i) { return strchr(k.has, '2') ? .55f * (i / 2 - ((k.row - 1) / 2) * .5f) : 0; }  // so far aside stands seat i of a row that falls into pairs
 static float wingWide(const HallLook &k) { return std::max(k.pw + .35f, (k.row - 1) * hallPitch(k) + 1.60f); }
 static constexpr float ARCH_WIDE = 2.70f, ARCH_PIER = 1.90f, ARCH_SPRING = 1.30f, ARCH_TOP = 2.20f;  // `a`: so wide is either opening and the pier between them, so high begins its arch and lies its crown
+static constexpr float SHELF9 = 1.02f;  // `q`: half the way from the middle of the seats to that of the shelf
 static float hallLen(const HallLook &k, char c) {
   const bool small = k.vault == 'L' || k.plate == 'm' || k.lamp == 's' || strchr(k.has, 'H');
   const float one = small ? 3.2f : strchr("hl", k.frame) ? 4.45f : k.frame == '-' ? 4.05f : k.frame == 'm' ? 4.1f : 4.25f;
@@ -321,6 +326,7 @@ static float hallLen(const HallLook &k, char c) {
     case 'x': return one;
     case 'Z': return 2.2f;
     case 'E': return 6.1f;
+    case 'q': return one;
     case 'd': case 'D': return one * 2 - .05f;
     case 'b': return 1.9f;
     case 'L': return 3.6f;
@@ -459,7 +465,7 @@ static const HallSet &hallSet(int stn) {
         }
         if (!h.twin)
           for (auto &p : q.side[e])
-            if (strchr("sDFANVRy", p.what)) sit(p.u - (p.what == 'R' ? .30f : 0), h.wall(w, .5f) - w * (k->seat == 'a' ? .33f : k->on == 't' ? (h.flat ? .36f : .27f) : k->vault == 'L' ? .45f : strchr(k->has, 'H') ? .48f : .30f), -w);
+            if (strchr("sDFANVRyqJz", p.what)) sit(p.u - (p.what == 'R' ? .30f : p.what == 'q' ? SHELF9 : 0), h.wall(w, .5f) - w * (k->seat == 'a' ? .33f : k->on == 't' ? (h.flat ? .36f : .27f) : k->vault == 'L' ? .45f : strchr(k->has, 'H') ? .48f : .30f), -w);
       }
     }
     return o;
@@ -1302,6 +1308,10 @@ struct HallDress {
         glow(7.4f, {{v - g * .10f, y + .10f}, {v - g * .17f, y + .28f}, {v - g * .07f, y + .45f}, {v + g * .16f, y + .54f}, {v + g * .44f, y + .57f}}, LookArt::ren, .15f, only);
         if (strchr(k.has, 'h')) glow(7.4f, {{v + g * .30f, y + .16f}, {v + g * .27f, y + .29f}, {v + g * .36f, y + .39f}, {v + g * .56f, y + .43f}}, LookArt::ren, .15f, only);
       }
+      for (size_t i = 0; i + 1 < run.size(); i++) {  // a simple tube under every slab
+        const Cuts c = along(run[i].y + .25f, run[i + 1].x - .25f);
+        w.bar(c, v, 0, UP + 3.63f, UP + 3.70f, .06f, S(0xa9aaa6, M_PLAIN, .5f), true), w.bar(c, v, 0, UP + 3.585f, UP + 3.63f, .035f, S(0xfffdf4, M_GLOW, .4f, .20f));
+      }
     } else if (k.lamp == 'a') {
       w.sweep(along(a, b), {{v - .275f, UP + y, 0}, {v - .275f, UP + y + .50f, 0}, {v + .275f, UP + y + .50f, 0}, {v + .275f, UP + y, 0}}, {v, UP + y + .2f, 0}, true, iron);
       glow(4.8f, {{v - .26f, y + .035f}, {v + .26f, y + .035f}}, LookArt::wells, .30f);
@@ -1657,6 +1667,7 @@ void HallDress::wallThings(float g) {
       case 'r': poster(q.u, 0, g, LookArt::red, 4, 3, foot, k.frame), seats(d, 0, g); break;
       case 'X': deepCase(d, q.u, g, Posters::wideAt(stn, ad++)); break;
       case 'x': case 'Z': case 'E': item9(d, q.u, q.what, g, ad); break;
+      case 'q': item9(d, q.u, q.what, g, ad); break;
       case 'b': chest(d, 0, g, 1.80f, 2.30f, .55f, LookArt::box, white); break;
       case 'B': chest(d, 0, g, 5.20f, 2.42f, .50f, LookArt::long_, white); break;
       case 'L': chest(d, 0, g, 3.50f, 2.24f, .55f, LookArt::letters[ad & 1], S(0x4a4b50, M_PLAIN, .3f)); break;

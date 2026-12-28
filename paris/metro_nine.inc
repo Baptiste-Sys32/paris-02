@@ -146,6 +146,16 @@ void HallDress::palm(MB &m, vec3 p, vec3 a, vec3 up, vec3 n, float X, bool flat)
 // The stretches of a line of lamps between low slabs that cross the hall, see HALL_RIB: under those hang simple tubes.
 std::vector<vec2> HallDress::between(float a, float b) const {
   std::vector<vec2> o{{a, b}};
+  for (auto &r : HALL_RIB)
+    if (r.plaster && !strcmp(r.line, k.line) && !strcmp(r.name, k.name)) {
+      const float x = r.u - r.wide * .5f - .05f, y = r.u + r.wide * .5f + .05f;
+      std::vector<vec2> n;
+      for (vec2 q : o) {
+        if (std::min(q.y, x) - q.x > .5f) n.push_back({q.x, std::min(q.y, x)});
+        if (q.y - std::max(q.x, y) > .5f) n.push_back({std::max(q.x, y), q.y});
+      }
+      o = n;
+    }
   return o;
 }
 
@@ -187,6 +197,17 @@ void HallDress::item9(Dig &d, float u, char what, float g, int &ad) const {
       }
       d.face({-X, H, v + g * c}, {X, H, v + g * c}, {X, H, V1}, {-X, H, V1}, {0, 1, 0}, white);
       d.hard({-X, 0, v}, {X, H, V(g, 1.4f) + g * .3f}, SF_METAL);
+      break;
+    }
+    case 'q': {  // seats under a poster, and beside them a shelf of bright steel to lean on
+      poster(u, 0, g, Posters::wideAt(stn, ad++), 4, 3, .50f, k.frame);
+      seats(d, -SHELF9, g);
+      const float v = V(g, .75f), X = .86f;
+      const Finish f = S(0xc4c8ca, M_METAL, .26f, 0, .85f);
+      d.face({SHELF9 - X, .75f, v - g * .24f}, {SHELF9 + X, .75f, v - g * .24f}, {SHELF9 + X, .79f, v - g * .03f}, {SHELF9 - X, .79f, v - g * .03f}, {0, 1, -g * .2f}, f);
+      d.face({SHELF9 - X, .69f, v - g * .25f}, {SHELF9 + X, .69f, v - g * .25f}, {SHELF9 + X, .75f, v - g * .24f}, {SHELF9 - X, .75f, v - g * .24f}, {0, 0, -g}, f);
+      for (float e : {-.6f, .6f}) d.face({SHELF9 + e, .48f, v}, {SHELF9 + e, .48f, v}, {SHELF9 + e, .70f, v - g * .23f}, {SHELF9 + e, .72f, v}, {1, 0, 0}, steel), d.face({SHELF9 + e, .48f, v}, {SHELF9 + e, .48f, v}, {SHELF9 + e, .70f, v - g * .23f}, {SHELF9 + e, .72f, v}, {-1, 0, 0}, steel);
+      d.hard({SHELF9 - X, .60f, v - g * .25f}, {SHELF9 + X, .79f, v}, SF_METAL, true);
       break;
     }
   }

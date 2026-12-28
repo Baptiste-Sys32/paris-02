@@ -271,6 +271,7 @@ void HallDress::deepCase(Dig &d, float u, float g, vec4 uv) const {
 struct HallRib {
   const char *line, *name;
   float u, wide, deep, flat;  // its middle; along the hall; how far it hangs below the vault; or its level underside, 0 for none
+  bool plaster = false;       // not of tiles, and the lamps leave it out
 };
 static const HallRib HALL_RIB[] = {
     {"4", "Montparnasse - Bienvenue", 9.5f, 1.30f, .62f, 0},
@@ -280,6 +281,8 @@ static const HallRib HALL_RIB[] = {
     {"11", "Chatelet", -13, 1.10f, .60f, 0},
     {"11", "Republique", 29, 1.50f, 0, 3.75f},
     {"11", "Jourdain", 26, 1.30f, 0, 3.80f},
+    {"9", "Nation", -14, 4.6f, 0, 3.74f, true},
+    {"9", "Nation", 9, 5.4f, 0, 3.70f, true},
 };
 
 // ---- the hall that is a ship of copper: straps with rivets on its sheets, round windows with a small scene behind each, a light along the foot of the walls, and wheels that hang out of a slit in its crown ----
@@ -644,21 +647,24 @@ void HallDress::vaults() {
       }
     }
   if (has('T')) {
-    const HallSkin t = hallSkin(k.tile, k.wall, k.worn);
+    const HallSkin tile = hallSkin(k.tile, k.wall, k.worn), plain{hallSkin('p', 0xd6d1c8, .55f).f, {1, 1}};
     for (auto &r : HALL_RIB) {
       if (strcmp(r.line, k.line) || strcmp(r.name, k.name)) continue;
       Dig d = here(r.u);
+      const HallSkin &t = r.plaster ? plain : tile;
       static constexpr int N = 20;
-      auto X = [&](int i) { return h.C - h.out(3.32f) * cosf(PI * i / N); };  // from over the posters on one side to over those on the other
       auto low = [&](float v) { return r.flat > 0 ? std::min(h.top(v), r.flat) : h.top(v) - r.deep * smooth(3.34f, 3.9f, h.top(v)); };
-      laid(d.m, t.k, [&] {
-        for (int i = 0; i < N; i++) {
-          const float a = X(i), b = X(i + 1), A = low(a), B = low(b), a1 = h.top(a) + .02f, b1 = h.top(b) + .02f;
-          if (std::max(a1 - A, b1 - B) < .05f) continue;
-          for (float e : {-1.f, 1.f}) d.face({e * r.wide * .5f, A, a}, {e * r.wide * .5f, B, b}, {e * r.wide * .5f, b1, b}, {e * r.wide * .5f, a1, a}, {e, 0, 0}, t.f);
-          d.face({-r.wide * .5f, A, a}, {-r.wide * .5f, B, b}, {r.wide * .5f, B, b}, {r.wide * .5f, A, a}, {0, -1, 0}, t.f);
-        }
-      });
+      for (float w_ : h.split ? std::vector<float>{1, -1} : std::vector<float>{1}) {
+        auto X = [&](int i) { return w_ * h.C - (h.out(3.32f) + (r.plaster ? .05f : 0)) * cosf(PI * i / N); };  // from over the posters on one side to over those on the other
+        laid(d.m, t.k, [&] {
+          for (int i = 0; i < N; i++) {
+            const float a = X(i), b = X(i + 1), A = low(a), B = low(b), a1 = h.top(a) + .02f, b1 = h.top(b) + .02f;
+            if (std::max(a1 - A, b1 - B) < .05f) continue;
+            for (float e : {-1.f, 1.f}) d.face({e * r.wide * .5f, A, a}, {e * r.wide * .5f, B, b}, {e * r.wide * .5f, b1, b}, {e * r.wide * .5f, a1, a}, {e, 0, 0}, t.f);
+            d.face({-r.wide * .5f, A, a}, {-r.wide * .5f, B, b}, {r.wide * .5f, B, b}, {r.wide * .5f, A, a}, {0, -1, 0}, t.f);
+          }
+        });
+      }
     }
   }
 }
