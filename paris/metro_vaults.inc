@@ -628,10 +628,16 @@ void HallDress::vaults() {
   }
   if (has('P'))
     for (float g : sides) glow(7.2f, {{g * E - g * .012f, -.22f}, {g * E - g * .012f, -.13f}}, LookArt::points, .45f);
-  if (has('K'))
+  if (has('K'))  // over the posters; in a shaft it goes on along the plates
     for (float g : sides) {
       static const unsigned col[] = {0xd8611a, 0x17171a, 0x8f9294};
-      for (int i = 0; i < 3; i++) w.bar(along(-half + .3f, half - .3f), V(g, 2.90f + i * .055f) - g * .045f, 0, UP + 2.88f + i * .055f, UP + 2.925f + i * .055f, .024f, S(col[i], M_PLAIN, .5f), true);
+      const float b = half - .3f, m = std::min(b, h.well - .1f);
+      for (int i = 0; i < 3; i++) {
+        const float y = 3.32f + i * .055f;
+        const Finish f = S(col[i], M_PLAIN, .5f);
+        w.bar(along(-half + .3f, m), V(g, y + .02f) - g * .045f, 0, UP + y, UP + y + .045f, .024f, f, true);
+        if (m < b) w.bar(along(h.well + .15f, b), g * (h.R - .05f), 0, UP + y, UP + y + .045f, .024f, f, true);
+      }
     }
   if (has('T')) {
     const HallSkin t = hallSkin(k.tile, k.wall, k.worn);
