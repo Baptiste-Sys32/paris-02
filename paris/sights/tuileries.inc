@@ -297,9 +297,9 @@ void tuileries_walk(float s_, float u0, float u1, float za, float zb, float y, b
     for (float x : {xm - 3.15f, xm + 3.15f, x0 + .3f, x1 - .3f}) tuileries_pillar(x, z - o * .05f, g - .8f, y + .98f, .55f, fabsf(x - xm) < 4);
   }
 }
-// A gateway to the street between two stretches of the walk, from za to zb: a low wall with a fence on either side, two piers, and the leaves of the gate standing open
-void tuileries_street(float s_, float u, float za, float zb) {
-  const float x = s_ * (u - .3f), c = (za + zb) * .5f, half = 3.6f;
+// A gateway to the street between two stretches of the walk, from za to zb, its middle at c: a low wall with a fence on either side, two piers, and the leaves of the gate standing open
+void tuileries_street(float s_, float u, float za, float zb, float c) {
+  const float x = s_ * (u - .3f), half = 3.6f;
   for (float e : {-1.f, 1.f}) {
     const float z0 = c + e * (half + 1.1f), z1 = e < 0 ? za : zb, g = tuileries_span({x, z0}, {x, z1}).x, p = c + e * (half + .55f), a = std::min(z0, z1), b = std::max(z0, z1);
     m.st = tuileries_wall(), box({x - .22f, g - .6f, a}, {x + .22f, g + .62f, b}, 4 | 8 | 16 | 32), m.st = tuileries_trim(), box({x - .3f, g + .62f, a}, {x + .3f, g + .76f, b}, 16 | 32);
@@ -318,14 +318,15 @@ void tuileries_street(float s_, float u, float za, float zb) {
 }
 void tuileries_walks(float p0, float p1, float only = 0) {
   struct W { float s_, u0, u1, za, zb, y; bool e0, e1; std::vector<float> st; };
-  static const W w[] = {{-1, 156.5f, 168.5f, -333, -208, 1.35f, true, true, {-283}}, {-1, 156.5f, 168.5f, -192, -88, 1.35f, true, true, {-140}}, {-1, 156.5f, 168.5f, -72, 35, 1.35f, true, true, {-20}},
+  static const W w[] = {{-1, 156.5f, 168.5f, -333, -228, 1.35f, true, true, {-283}}, {-1, 156.5f, 168.5f, -180.5f, -88, 1.35f, true, true, {-140}}, {-1, 156.5f, 168.5f, -72, 35, 1.35f, true, true, {-20}},
                         {-1, 156.5f, 168.5f, 51, TU_END, 1.35f, true, false, {105, 165}}, {1, 131, 156, -331, -217, 2.7f, true, true, {-283}}, {1, 131, 156, -203, 33, 2.25f, true, true, {-155, -60}},
                         {1, 131, 156, 49, TU_END, 1.7f, true, false, {92, 160}}};
-  static const vec3 gate[] = {{-1, -208, -192}, {-1, -88, -72}, {-1, 35, 51}, {1, -217, -203}, {1, 33, 49}};
+  // at -200 it is wider: one opening of the metro stands inside the gate at -220, the other at -186 in the line of the fence, with its steps to the street
+  static const vec4 gate[] = {{-1, -228, -188.4f, -200}, {-1, -88, -72, -80}, {-1, 35, 51, 43}, {1, -217, -203, -210}, {1, 33, 49, 41}};
   for (auto &q : w)
     if (only == 0 || only == q.s_) tuileries_walk(q.s_, q.u0, q.u1, q.za, q.zb, q.y, q.e0, q.e1, p0, p1, q.st);
-  for (vec3 q : gate)
-    if (const float c = (q.y + q.z) * .5f; c >= p0 && c < p1 && (only == 0 || only == q.x)) tuileries_street(q.x, q.x < 0 ? 168.5f : 156, q.y, q.z);
+  for (vec4 q : gate)
+    if (q.w >= p0 && q.w < p1 && (only == 0 || only == q.x)) tuileries_street(q.x, q.x < 0 ? 168.5f : 156, q.y, q.z, q.w);
 }
 
 // ---- the high terraces at the Place de la Concorde ----

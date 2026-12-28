@@ -7372,7 +7372,7 @@ struct MetroPortal {
 struct MetroMap {
   std::vector<MetroLine> line;
   std::vector<MetroStation> stn;
-  std::vector<StairMouth> mouth;
+  std::vector<StairMouth> mouth, shut;  // shut: only what stands round them is there, see ROOM_SHOWN
   std::vector<MetroPart> part;
   std::vector<MetroWalk> walk;
   std::vector<MetroPortal> portal;
@@ -8840,6 +8840,7 @@ static const std::vector<StairMouth> &keepClear() {
   static const std::vector<StairMouth> o = [] {
     std::vector<StairMouth> l = gMetro.mouth;
     for (auto &m : gPark.gate) l.push_back({m.x0, m.x1, m.z0, m.z1});
+    l.insert(l.end(), gMetro.shut.begin(), gMetro.shut.end());
     return l;
   }();
   return o;
@@ -77901,6 +77902,7 @@ struct MetroArt {
           const float x = (i - 1) * T, y = i * T * up - .10f;
           Dig::face(m, {x, y, -w}, {x + T, y, -w}, {x + T, y, w}, {x, y, w}, {0, 1, 0}, top);
           Dig::face(m, {x, y - T * up - .02f, -w}, {x, y - T * up - .02f, w}, {x, y, w}, {x, y, -w}, {-1, 0, 0}, face);
+          if (up == 0) Dig::face(m, {x, y + .003f, -w}, {x + .022f, y + .003f, -w}, {x + .022f, y + .003f, w}, {x, y + .003f, w}, {0, 1, 0}, S(0x26282a, M_PLAIN, .6f));  // a walkway: the joint between two plates
           for (float s : {-1.f, 1.f}) Dig::face(m, {x, y + .002f, s * w}, {x + T, y + .002f, s * w}, {x + T, y + .002f, s * (w - .05f)}, {x, y + .002f, s * (w - .05f)}, {0, 1, 0}, line_);
         }
       }, nullptr);

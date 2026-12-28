@@ -10,7 +10,7 @@ OUT       work files; the table itself goes to paris/rooms.inc
 
 Everything hangs on the network as metro.py lays it (metro.inc): platforms and tunnels stay where they are, rooms go round them. Steps, each a command of its own so that
 none takes long: `halls` puts ticket halls and the stairs to the platforms, `ways N K` finds the corridors and the openings of every K-th station from N on, `join` puts
-the parts together, lets stations that got into each other's way try again, and writes the table.
+the parts together, lets stations that got into each other's way try again, and writes the table; `alone 0 1 NAMES` mends stations a line could not be left at while the others are shut.
 
 Heights are floors. A passage takes 2.0 m to either side of its middle, .4 m below its floor and 3.0 m above it; a flight of stairs to a platform 1.5 m; between two
 things stay .3 m, over a passage 1.4 m of earth.
@@ -608,6 +608,65 @@ class Town:
             if not far: break
             _, d, i, j, on = max(far); t.tried.add((i, j)); f = w.find(P[i], P[j], r, most=1500000)
             if f and length(f['pts']) + on < .7 * d: t.stair_ends(f); t.dig(group, 'change', f, f['a'][4], f['b'][4], line={i, j}, gate=0)
+    def together(t, group, S):
+        """What one gets to from the rooms S without setting foot on a platform."""
+        K = [k for k in t.w.way if k['group'] == group]; S = set(S); more = True
+        while more:
+            more = False
+            for k in K:
+                e = {k['own'], *(v for v in (k['a'], k['b']) if not isinstance(v, tuple))}
+                if e & S and not e <= S: S |= e; more = True
+        return S
+    def alone(t, group):
+        """A line opens by itself. Where its halls reach the street only over the platforms of another line, which may not run yet, they get a passage to rooms that reach it without."""
+        rooms_of = lambda i: t.together(group, {h['own'] for h in t.halls if h['group'] == group and h['stn'] == i} | {k['own'] for k in t.w.way if k['group'] == group and k.get('stn') == i and k['kind'] == 'platform'})
+        out = lambda S: any(m.kind == 0 and 30000 + m.way in S or m.kind and 10000 + m.hall in S for m in t.mouths)
+        for i in sorted({h['stn'] for h in t.halls if h['group'] == group}):
+            A = rooms_of(i)
+            if out(A): continue
+            B = {h['own'] for h in t.halls if h['group'] == group} | {k['own'] for k in t.w.way if k['group'] == group}; B = {o for o in B - A if out(t.together(group, {o}))}
+            ports = lambda S: [p for h in t.halls if h['own'] in S and not h.get('kind') for p in doors(h, 'change', TUBE)]; mid = lambda S: [p for p in t.w.joints(group, ('change', 'street'), TUBE) if p[4] in S]
+            f = t.w.find(ports(A) + mid(A), ports(B) + mid(B), TUBE, most=4000000)
+            if not f: t.log[group].append('NO WAY OUT for line ' + t.N.line[t.N.stn[i].line].name); continue
+            open_ = {k['own'] for k in t.w.way if k['kind'] == 'street'}; t.dig(group, 'change', f, f['a'][4], f['b'][4], line={i}, gate=int(bool({f['a'][4], f['b'][4]} & open_))); t.log[group].append('line %s alone: a passage of %.0f m' % (t.N.line[t.N.stn[i].line].name, length(f['pts'])))
+    def shared(t, group):
+        """Openings that belong to a hall of another line and are too fine to stay shut till that one runs: a passage from that hall, within its gates, to the rooms of the first line."""
+        for name, line, no in (('Palais Royal - Musée du Louvre', '1', 5),):   # the canopy of glass beads on Place Colette
+            if name != group: continue
+            m = next((m for m in t.mouths if m.group == group and m.kind == 0 and m.ent and m.ent.no == no), None); i = next(i for i in t.g[group] if t.N.line[t.N.stn[i].line].name == line)
+            A = t.together(group, {h['own'] for h in t.halls if h['group'] == group and h['stn'] == i})
+            if m is None or 30000 + m.way in A: continue
+            far = t.together(group, {30000 + m.way}); ports = lambda S: [p for h in t.halls if h['own'] in S and not h.get('kind') for p in doors(h, 'change', TUBE)]
+            f = t.w.find(ports(far), ports(A) + [p for p in t.w.joints(group, ('change',), TUBE) if p[4] in A], TUBE, most=6000000)
+            if f: t.dig(group, 'change', f, f['a'][4], f['b'][4], line={i}, gate=0); t.log[group].append('opening %d for line %s: a passage of %.0f m' % (no, line, length(f['pts'])))
+            else: t.log[group].append('opening %d stays without line %s' % (no, line))
+    def eased(t, group):
+        """Ways from the street whose last stairs end so near another passage that the game has to squeeze them into what is left (`lay` in metro_graph.inc): they look for another place to join."""
+        def steep(k):   # the steepest of its stairs, once the end in the middle of the other passage and half of every bend are taken off
+            P = k['pts']; o = 0.; n = len(P); own = {q['own'] for q in t.w.way}
+            turn = lambda i: 0. if i in (0, n - 1) else abs(math.remainder(math.atan2(P[i + 1][1] - P[i][1], P[i + 1][0] - P[i][0]) - math.atan2(P[i][1] - P[i - 1][1], P[i][0] - P[i - 1][0]), 2 * math.pi))
+            for i in range(1, n):
+                d = abs(P[i][2] - P[i - 1][2]); L = hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])
+                if d < .3: continue
+                rest = sum(hyp(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]) for j in range(i + 1, n))
+                if k['b'] in own and all(turn(j) < .1 for j in range(i, n - 1)): L -= max(0., TUBE - .2 - rest)
+                o = max(o, d / max(.05, L))
+            return o
+        w, G = t.w, t.G; mine = [m for m in t.mouths if m.group == group]; under = [h for h in t.halls if h['group'] == group and not h.get('kind') and not h.get('drop')]
+        for m in mine:
+            k = next((q for q in w.way if m.kind == 0 and q['id'] == m.way), None)
+            if k is None or steep(k) < 1.: continue
+            G.w.w_drop(k['own']); keep_ = k['a']; k['a'] = k['b']; near = t.together(group, {k['b']}); k['a'] = keep_; far = lambda p: hyp(p[0][0] - k['pts'][-1][0], p[0][1] - k['pts'][-1][1]); best = None
+            B = [p for h in under if h['own'] in near for p in doors(h, 'street', TUBE)] + [p for p in w.joints(group, ('street',), TUBE) if p[4] != k['own'] and p[4] in near and far(p) > 2.5]
+            for _ in range(12):   # where the stairs come out too steep again, the places round that end are left out
+                f = w.find([(m.foot, m.out, round(m.floor * 10), 0., m.own)], B, TUBE, most=2500000)
+                if not f: break
+                f = t.bend(f); q = dict(k, pts=f['pts'], b=f['b'][4])
+                if steep(q) < .95: best = (f['cost'], q); break
+                B = [p for p in B if hyp(p[0][0] - f['b'][0][0], p[0][1] - f['b'][0][1]) > 1.2]
+            if best: t.log[group].append('way %d: stairs of %.1f eased to %.2f, %.0f m instead of %.0f' % (k['id'], steep(k), steep(best[1]), length(best[1]['pts']), length(k['pts']))); k.update(best[1])
+            else: t.log[group].append('way %d stays too steep (%.1f)' % (k['id'], steep(k)))
+            for q in strip(k['pts'], k['r']): G.add(q, k['own'])
     def walks(t, group):
         """Distances on foot inside a station: a function from a platform (number of the station) to all places."""
         G = collections.defaultdict(list); N = t.N; K = [k for k in t.w.way if k['group'] == group]; by = {k['own']: k for k in K}; cut = {k['own']: {0., length(k['pts'])} for k in K}
@@ -832,7 +891,7 @@ def join(t, out):
         t.changes(g); m = t.openings(g); print('again', g, len(m), t.log[g])
     return again
 # ---- the table ----
-def text(s): return ''.join(c if ord(c) < 128 and c not in '"\\' else ''.join('\\%03o' % b for b in c.encode('utf-8')) for c in s.replace('\u2013', '-').replace('\u2014', '-').replace('\u2019', "'"))
+def text(s): return ''.join(c if ord(c) < 128 and c not in '"\\' else ''.join('\\%03o' % b for b in c.encode('utf-8')) for c in s.replace('Théatre', 'Théâtre').replace('\u2013', '-').replace('\u2014', '-').replace('\u2019', "'"))
 def plain(s):
     import unicodedata
     return ''.join(c for c in unicodedata.normalize('NFD', s.replace('œ', 'oe').replace('Œ', 'Oe')) if ord(c) < 128)
@@ -902,5 +961,12 @@ def main(res, town, ground, out, what='', a='0', b='1', only=''):
         keep(t, J('ways_%d.pkl' % a), names)
     elif what == 'join':
         t = Town(res, town, ground); join(t, out); write(t, town, os.path.join(HERE, 'rooms.inc')); keep(t, J('all.pkl'), list(t.g)); print(len(t.halls), 'halls', len(t.w.way), 'ways', len(t.mouths), 'openings')
+    elif what == 'alone':   # `alone 0 1 NAME+NAME`, after `join`: a passage more where a line that opens by itself would have no way out, and room for stairs that end too near another passage
+        t = Town(res, town, ground); load(t, J('all.pkl')); t.mouths += pickle.load(open(J('all.pkl'), 'rb'))['mouths']
+        for m in t.mouths:
+            if m.kind == 0:
+                for q in m.boxes(): t.G.add(q, m.own)
+        for n in only.split('+'): t.level(n); t.alone(n); t.shared(n); t.eased(n); print(n, *t.log.get(n, []), sep=' | ')
+        write(t, town, os.path.join(HERE, 'rooms.inc')); keep(t, J('all.pkl'), list(t.g))
     print('%s %d: %.0f s' % (what, a, time.time() - t0))
 if __name__ == '__main__': main(*sys.argv[1:])

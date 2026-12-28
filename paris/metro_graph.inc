@@ -250,6 +250,40 @@ struct RoomGraph {
       *m = dirOf(ROOM_MOUTH[to.i].yaw) * -1.f, *d = dot(*m, P);
     return true;
   }
+  // Where the passages between the lines are so long that moving walkways run in them: two belts side by side in every straight piece of at least so many metres.
+  struct Belt {
+    int i, k;  // a way and a piece of it
+  };
+  std::vector<Belt> belt;
+  void belts(int i) {
+    static const struct {
+      const char *name;
+      float least;
+    } ROOM_BELT[] = {{"Chatelet", 40}, {"Montparnasse - Bienvenue", 35}};
+    const RoomWayRow &q = ROOM_WAY[i];
+    float least = 1e9f;
+    for (auto &b : ROOM_BELT)
+      if (q.kind == 1 && !strcmp(b.name, ROOM_GROUP[q.group].name)) least = b.least;
+    auto &o = path[i];
+    for (size_t k = 0; k + 1 < o.size(); k++) {
+      const vec2 a{o[k].x, o[k].z}, d = vec2{o[k + 1].x, o[k + 1].z} - a;
+      const float L = len(d), y = o[k].y, s0 = 4.5f, s1 = L - 4.5f;  // room to step on and off
+      if (L < least || fabsf(o[k + 1].y - y) > .002f) continue;
+      const vec2 u = d * (1 / L);
+      bool free_ = true;  // nobody comes in from the side
+      for (int j = ROOM_GROUP[q.group].way0; j < ROOM_GROUP[q.group].way1; j++)
+        for (int e : {0, 1})
+          if (const RoomNode to = RoomNode::of(e ? ROOM_WAY[j].b : ROOM_WAY[j].a); way[j] && to.kind == RoomNode::WAY && to.i == i) {
+            const RoomPoint &p = ROOM_PT[e ? ROOM_WAY[j].p1 - 1 : ROOM_WAY[j].p0];
+            const vec2 t = vec2{p.x, p.z} - a;
+            if (dot(t, u) > s0 - 4 && dot(t, u) < s1 + 4 && fabsf(turn(u, t)) < 3) free_ = false;
+          }
+      if (!free_) continue;
+      const vec2 g = a + u * s0, h = a + u * s1;
+      o.insert(o.begin() + k + 1, {RoomPoint{g.x, g.y, y}, RoomPoint{h.x, h.y, y}});
+      belt.push_back({i, (int)k + 1}), k += 2;
+    }
+  }
   void lay(int i) {  // in the table stairs may begin right at a bend; here first comes as much level floor as the corner takes up, and the stairs are a little steeper for it
     const RoomWayRow &q = ROOM_WAY[i];
     const float w = inside(q.hw);
@@ -384,7 +418,7 @@ struct RoomGraph {
   void shape(int i) {  // the inside of a way, cut where walls of halls and platforms stand
     const RoomWayRow &q = ROOM_WAY[i];
     const float w = inside(q.hw);
-    lay(i);
+    lay(i), belts(i);
     const auto &T = path[i];
     const int n = (int)T.size();
     auto &o = cell[i];
@@ -422,7 +456,9 @@ struct RoomGraph {
       c.L = std::max(.01f, len(b - a)), c.u = (b - a) * (1 / c.L), c.v = right(c.u), c.o = a, c.w = w, c.side = 3, c.seg = (short)k;
       c.y0 = T[k].y, c.y1 = T[k + 1].y;
       const float rise = fabsf(c.y1 - c.y0);
-      c.kind = rise < .011f ? LEVEL : (q.flags & 1) && rise > 3 ? RIDES : STEPS;
+      bool flat_ = false;
+      for (auto &b : belt) flat_ |= b.i == i && b.k == k;
+      c.kind = rise < .011f ? flat_ ? RIDES : LEVEL : (q.flags & 1) && rise > 3 ? RIDES : STEPS;
       float more[2] = {0, 0};
       for (int e = 0; e < 2; e++)
         if (k == (e ? n - 2 : 0) && !inner[e] && end[e].kind != RoomNode::WAY && !(stub[i] >> e & 1)) {
@@ -1478,13 +1514,23 @@ void MetroMap::rooms() {
         const vec2 e = c.o + c.u * c.L;
         const vec3 a{c.o.x, c.y0, c.o.y}, b{e.x, c.y1, e.y}, foot = a.y < b.y ? a : b, head = a.y < b.y ? b : a;
         const vec2 r = RoomGraph::right(norm(vec2{head.x - foot.x, head.z - foot.z})) * .70f;
-        for (float s : {1.f, -1.f}) moving.push_back({foot + vec3{r.x * s, 0, r.y * s}, head + vec3{r.x * s, 0, r.y * s}, s});  // one keeps to the right
+        const float y = fabsf(b.y - a.y) < .011f ? .09f : 0;  // the plates of a walkway lie level with the floor, the lowest step of an escalator below it
+        for (float s : {1.f, -1.f}) moving.push_back({foot + vec3{r.x * s, y, r.y * s}, head + vec3{r.x * s, y, r.y * s}, s});  // one keeps to the right
       }
   }
+  // Openings worth seeing although none of the trains behind them runs yet: what stands round the stairs is there, the stairs are boarded over.
+  static const struct {
+    const char *name;
+    int no;
+  } ROOM_SHOWN[] = {{"Palais Royal - Musee du Louvre", 5}};
   for (int i = 0; i < RoomGraph::NM; i++) {
-    if (!g.mouth[i]) continue;
     const RoomMouthRow &m = ROOM_MOUTH[i];
     const float c = cosf(m.yaw), s = sinf(m.yaw);
+    if (!g.mouth[i]) {
+      for (auto &q : ROOM_SHOWN)
+        if (g.open[m.group] && !m.kind && m.no == q.no && !strcmp(ROOM_GROUP[m.group].name, q.name)) tile(22, i, vec2{m.x - 5, m.z - 5}, vec2{m.x + 5, m.z + 5}), shut.push_back({m.x - 2.9f, m.x + 2.9f, m.z - 1.1f, m.z + 1.1f, c, s});
+      continue;
+    }
     if (m.kind) {
       tile(22, i, vec2{m.x - 2, m.z - 2}, vec2{m.x + 2, m.z + 2});
       continue;
