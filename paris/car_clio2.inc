@@ -1,7 +1,10 @@
-// The shapes of the cars made with the kit in cars.inc. Metres; x ahead of the middle of the car, y up from the road, z to the right.
-
-// Renault Clio, second series, face of 2001, five doors. Length, height, axles and tyres from the maker's list; everything else from three photos of one car, whose
-// cameras were found by laying 40 points of it over each other (the points agree to about 3 mm).
+// Renault Clio, second series, face of 2001, five doors. How such a file is made up: see cars_table.inc.
+#ifdef KIT_CAR
+KIT_CAR(VK_CLIO, "Clio", VK_COMPACT, "A CLIO", 5, true, 11, 0, clioShape,
+        {1.8865f, .625f, .82f}, .80f, .291f, .175f, 1.1725f, -1.2995f, .70f, 980, 72, 44, .98f, .92f, .66f, .50f, 1, 5, {.02f, .56f, -.34f}, {.30f, 0, -1.4f}, 6500)
+#else
+// Length, height, axles and tyres from the maker's list; everything else from three photos of one car, whose cameras were found by laying 40 points of it over each
+// other (the points agree to about 3 mm).
 static CarShape clioShape() {
   CarShape c;
   c.plan = {{1.8865f, 0}, {1.879f, .15f}, {1.857f, .32f}, {1.815f, .47f}, {1.745f, .625f}, {1.655f, .735f}, {1.54f, .795f}, {1.40f, .823f}, {1.20f, .831f}, {.90f, .824f}, {.5f, .818f}, {0, .818f},
@@ -146,7 +149,7 @@ static CarShape clioShape() {
   c.aerial = {-1.16f, .40f, 0};
   c.wiper = {{C::FRONT, {.38f, .965f}, {.05f, .990f}, {-.60f, 1.005f}}, {C::FRONT, {-.10f, .965f}, {.62f, 1.005f}, {.12f, .990f}}, {C::BACK, {.02f, .925f}, {.01f, .955f}, {.40f, .925f}}};
   c.stud = {{{1.10f, .004f, .229f}, {.012f, .006f, .009f}, S(0x101112, M_PLAIN, .5f), C::BONNET}};
-  c.wheels = {WS_NINE, WS_CAP, WS_CAP};
+  c.rims = {{WS_NINE}, {WS_CAP}, {WS_CAP}};
   c.exhaust = {-1.76f, .228f, -.42f};
   // ---- inside ----
   auto &i = c.cabin;
@@ -160,3 +163,4 @@ static CarShape clioShape() {
   i.carpet = S(0x1b1c1e, M_CLOTH, .95f), i.strip = S(0xa4a6a8, M_METAL, .42f, 0, .45f);
   return c;
 }
+#endif
