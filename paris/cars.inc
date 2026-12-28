@@ -155,7 +155,8 @@ struct CarShape {
   vec2 badgeF, badgeR;      // and of the ovals above them
   vec2 badge = {.040f, .027f};  // half their width and height
   vec3 aerial;              // {x of its foot, its length, z of its foot}; none if z is over 1
-  int plateOnR;             // the part the rear one is screwed to
+  int plateOnR;             // the part the rear one is screwed to, -1: the body
+  float plateRz = 0;        // how far to the right of the middle it is: vans have it on one of their two rear doors
   struct Wiper {
     From from;
     vec2 pivot, a, b;
@@ -1197,9 +1198,30 @@ struct CarKit {
   // A frame on the skin: x to the right of somebody who looks at it, z out
   mat4 place(CarShape::From f, float across, float up, float off = 0) const {
     vec3 p{0, 0, 0}, n{0, 0, 1};
-    find(f, across, up, p, n);
+    mirrored(f, across, up, p, n);
     const vec3 u = norm(projPlane({0, 1, 0}, n));
     return mTrans(p + n * off) * mQuat(qbasis(cross(u, n), u));
+  }
+  // Words on the paint, a picture of the atlas that follows the skin. lo, hi: its corners as seen from there, {x, y} or {z, y}; lr: 1 the right side, -1 the left one
+  void print(Mesh &d, CarShape::From f, vec2 lo, vec2 hi, vec4 uv, int lr = 1, float off = .004f, int nx = 8, int ny = 3) const {
+    MB m(&d);
+    m.st = S(0xffffff, M_SIGN, .4f);
+    bool there = true;
+    auto at = [&](float a, float b) {  // a: from left to right for whoever reads it
+      const bool back = f == CarShape::FRONT || (f == CarShape::SIDE && lr < 0);
+      const float x = lerp(back ? hi.x : lo.x, back ? lo.x : hi.x, a), s = f == CarShape::SIDE ? lr : sgn(x);
+      vec3 p{0, 0, 0}, n{0, 0, 1};
+      there &= find(f, f == CarShape::SIDE ? x : std::max(.002f, fabsf(x)), lerp(lo.y, hi.y, b), p, n);
+      p = p + n * off;
+      return vec3{p.x, p.y, f != CarShape::SIDE && fabsf(x) < .002f ? 0 : p.z * s};
+    };
+    for (int j = 0; j < ny; j++)
+      for (int i = 0; i < nx; i++) {
+        const float a0 = i / (float)nx, a1 = (i + 1) / (float)nx, b0 = j / (float)ny, b1 = (j + 1) / (float)ny;
+        there = true;
+        const vec3 p0 = at(a0, b0), p1 = at(a1, b0), p2 = at(a1, b1), p3 = at(a0, b1);
+        if (there) m.quadUV(p0, p1, p2, p3, {lerp(uv.x, uv.z, a0), lerp(uv.y, uv.w, b0), lerp(uv.x, uv.z, a1), lerp(uv.y, uv.w, b1)});
+      }
   }
   // What swings has its hinge at its front edge (doors), in the roof (doors that go up), at the windscreen (bonnet) or at the roof or the rear window (tailgate, lid).
   void hinges(CarModel &o) const {
@@ -1439,7 +1461,7 @@ struct CarKit {
     const Finish trim = c.mirrorF, plastic = S(0x1b1c1e, M_PLAIN, .55f), rubber = S(0x0e0f10, M_PLAIN, .75f), chrome = S(0xced2d6, M_METAL, .16f, 0, .95f);
     for (int e = 0; e < 2; e++) {
       const bool r = e;
-      o.plate[e] = place(r ? CarShape::BACK : CarShape::FRONT, 0, (r ? c.plateR : c.plateF).x, (r ? c.plateR : c.plateF).y);
+      o.plate[e] = place(r ? CarShape::BACK : CarShape::FRONT, r ? c.plateRz : 0, (r ? c.plateR : c.plateF).x, (r ? c.plateR : c.plateF).y);
       o.plateOn[e] = r ? c.plateOnR : VP_BUMP_F;
     }
     o.helm = c.cabin.helm, o.helmR = c.cabin.helmR, o.helmTilt = c.cabin.helmTilt, o.floorY = c.cabin.floor;
