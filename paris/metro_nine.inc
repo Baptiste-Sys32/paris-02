@@ -1,0 +1,222 @@
+// ============================================================================
+//  THE METRO OF PARIS: PLATFORM HALLS OF LINE 9
+//     What its halls have that the others lack: frames of honey clay with rows
+//     of leaves and a palm over each poster, names in old letters, white tiled
+//     boxes and long cabinets along the walls, and the few that are like no
+//     other. Included by metro_looks.inc, whose codes and tools are used here.
+// ============================================================================
+// How long a line of print is, without drawing it.
+static float printed(const char *say, const char *font, float size) {
+  CFStringRef fs = CFStringCreateWithCString(nullptr, font, kCFStringEncodingUTF8), str = CFStringCreateWithCString(nullptr, say, kCFStringEncodingUTF8);
+  CTFontRef f = CTFontCreateWithName(fs, size, nullptr);
+  const void *k[] = {kCTFontAttributeName, kCTForegroundColorFromContextAttributeName}, *v[] = {f, kCFBooleanTrue};
+  CFDictionaryRef d = CFDictionaryCreate(nullptr, k, v, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+  CFAttributedStringRef a = CFAttributedStringCreate(nullptr, str, d);
+  CTLineRef ln = CTLineCreateWithAttributedString(a);
+  const float w = (float)CTLineGetTypographicBounds(ln, nullptr, nullptr, nullptr);
+  CFRelease(ln), CFRelease(a), CFRelease(d), CFRelease(f), CFRelease(fs), CFRelease(str);
+  return w;
+}
+// Letters of clay in one line, h high, in the middle of what is x0 to x1: what stands between two ~ is half as high and sits on the same line.
+static void clayLetters(Paint &p, const std::string &say, const char *font, float size, float x0, float x1, float mid, unsigned c) {
+  std::vector<std::string> part(1);
+  for (char a : say)
+    if (a == '~') part.push_back("");
+    else part.back() += a;
+  auto high = [&](size_t i) { return i & 1 ? size * .56f : size; };
+  float all = 0;
+  for (size_t i = 0; i < part.size(); i++) all += printed(part[i].c_str(), font, high(i));
+  const float k = std::min(1.f, (x1 - x0) / all);
+  float x = (x0 + x1 - all * k) * .5f;
+  for (size_t i = 0; i < part.size(); i++) {
+    const float s = high(i) * k, w = printed(part[i].c_str(), font, s);
+    p.text(part[i].c_str(), font, s, x, mid - (size * k - s) * .36f, c, 1e9f, -1), x += w;
+  }
+}
+
+void LookArt::nine(const std::function<void(vec4 &, int, int, const std::function<void(Paint &)> &)> &add) {
+  auto grey = [](float g) { return Kit::hex(vec3{g, g, g}); };
+  // clay: painted in greys, it takes the colour of what it lies on
+  add(clay, 1024, 40, [=](Paint &p) {  // 4.6 m of a round moulding with two rows of leaves and a string of pearls between them
+    for (int y = 0; y < 40; y++) p.fill(grey(.58f + .28f * sinf(PI * (y + .5f) / 40)), 0, y, 1024, 1.2f);
+    p.fill(0x5a5a5a, 0, 0, 1024, 2), p.fill(0x6a6a6a, 0, 38, 1024, 2), p.fill(0xffffff, 0, 35, 1024, 1.6f);
+    for (int i = 0; i < 32; i++) {
+      const float x = i * 32.f + 16;
+      for (float e : {-1.f, 1.f}) {
+        p.poly(0x606060, {{x - 15, 20 + e}, {x - 5, 20 + e * 12.5f}, {x + 15, 20 + e * 15}, {x + 7, 20 + e * 4}});
+        p.poly(0xf4f4f4, {{x - 13, 20 + e * 2}, {x - 4, 20 + e * 10.5f}, {x + 11, 20 + e * 12.6f}, {x + 5, 20 + e * 5}});
+        p.line(0x8a8a8a, x - 11, 20 + e * 2.6f, x + 8, 20 + e * 10.8f, 1.3f);
+      }
+      p.disc(0x5c5c5c, x + 16, 20, 4), p.disc(0xffffff, x + 15.4f, 20.8f, 2.8f);
+    }
+  });
+  add(crest, 384, 112, [=](Paint &p) {  // a palm between two flowers, and a long scroll that runs out to either side, on a double bar with pearls
+    auto stroke = [&](const std::vector<vec3> &q) {  // x, y, how thick
+      for (int pass = 0; pass < 3; pass++)
+        for (size_t i = 0; i + 1 < q.size(); i++) p.line(pass == 0 ? 0x565656 : pass == 1 ? 0xc2c2c2 : 0xffffff, q[i].x, q[i].y + (pass == 2 ? q[i].z * .18f : 0), q[i + 1].x, q[i + 1].y + (pass == 2 ? q[i + 1].z * .18f : 0), q[i].z * (pass == 0 ? 1.36f : pass == 1 ? 1 : .34f));
+    };
+    for (float s : {-1.f, 1.f}) {
+      std::vector<vec3> q;
+      for (int i = 0; i <= 12; i++) {
+        const float t = i / 12.f, r = 1 - t;
+        const vec2 b = vec2{24, 22} * (r * r * r) + vec2{76, 18} * (3 * r * r * t) + vec2{112, 62} * (3 * r * t * t) + vec2{156, 60} * (t * t * t);
+        q.push_back({192 + s * b.x, b.y, lerp(12.f, 8.f, t)});
+      }
+      for (int i = 1; i <= 16; i++) {  // and rolls itself up
+        const float t = i / 16.f, a = PI * .5f - t * TAU * 1.30f, r = lerp(23.f, 4.f, t);
+        q.push_back({192 + s * (156 + r * cosf(a)), 37 + r * sinf(a), lerp(8.f, 5.f, t)});
+      }
+      stroke(q), stroke({{192 + s * 84, 38, 7}, {192 + s * 100, 24, 6}, {192 + s * 118, 22, 4}});  // a leaf that hangs from it
+      for (int pass = 0; pass < 2; pass++)
+        for (int k = 0; k < 6; k++) p.disc(pass ? 0xe8e8e8 : 0x565656, 192 + s * 60 + 10.5f * cosf(k * TAU / 6 + .5f), 66 + 10.5f * sinf(k * TAU / 6 + .5f), pass ? 6.6f : 8.6f);
+      p.disc(0x707070, 192 + s * 60, 66, 5.4f), p.disc(0xffffff, 192 + s * 60 - .6f, 67, 3.6f);
+    }
+    for (int k = 4; k >= 0; k--)  // the leaves of the palm, the outer ones first
+      for (float s : {-1.f, 1.f}) {
+        const float a = PI * .5f + s * k * .30f, L = 82 - k * 9.f;
+        const vec2 o{192, 26}, d{cosf(a), sinf(a)}, n{-d.y, d.x};
+        for (int pass = 0; pass < 2; pass++) {
+          const float w = pass ? 6.4f : 8.8f, l = pass ? L - 3 : L;
+          p.poly(pass ? 0xd8d8d8 : 0x565656, {o, o + d * (l * .55f) + n * w, o + d * l, o + d * (l * .55f) - n * w});
+        }
+        p.line(0xffffff, o.x + d.x * 10, o.y + d.y * 10, o.x + d.x * (L - 12), o.y + d.y * (L - 12), 1.6f);
+      }
+    p.disc(0x565656, 192, 24, 15, 11), p.disc(0xe4e4e4, 192, 25, 12, 8.6f);
+    p.fill(0x565656, 96, 0, 192, 19), p.fill(0xcccccc, 98, 1, 188, 7), p.fill(0xffffff, 98, 5.5f, 188, 1.6f);
+    for (float x = 103; x < 286; x += 8) p.disc(0xdedede, x, 13, 3.4f), p.disc(0xffffff, x - .6f, 14, 1.6f);
+  });
+  add(cabin[0], 720, 228, [](Paint &p) {  // the front of a long cabinet: white doors over grey ones, and a wave of dark grey that breaks at either end
+    p.all(0xecebe5), p.fill(0x1a1a1b, 0, 0, 720, 12), p.fill(0x9ea1a2, 0, 12, 720, 70), p.fill(0xb9bbba, 0, 82, 720, 3);
+    for (int i = 0; i < 4; i++) p.fill(i & 1 ? 0xf6f5f0 : 0xdcdad3, 0, 216 + i * 3.f, 720, 3);
+    for (int i = 1; i < 6; i++) p.fill(0x7f8180, i * 120.f - 1, 12, 2, 204);
+    for (int i = 0; i < 6; i++) {
+      p.fill(0x3a3c3d, i * 120.f + 106, 128, 5, 18);
+      for (int k = 0; k < 5; k++) p.fill(0x77797a, i * 120.f + 34, 30 + k * 7.f, 52, 3);
+    }
+    for (float s : {0.f, 1.f}) {
+      auto X = [&](float x) { return s > 0 ? 720 - x : x; };
+      std::vector<vec2> q{{X(0), 12}, {X(0), 150}};
+      for (int i = 0; i <= 12; i++) q.push_back({X(110 * i / 12.f), 12 + 138 * powf(1 - i / 12.f, 2.2f)});
+      p.poly(0x4a4d50, q);
+    }
+  });
+  add(cabin[1], 72, 228, [](Paint &p) {  // its end: the crest of that wave, and two drops
+    p.all(0xecebe5), p.fill(0x1a1a1b, 0, 0, 72, 12);
+    std::vector<vec2> q{{0, 12}};
+    for (int i = 0; i <= 14; i++) q.push_back({44 * sinf(PI * .5f * i / 14), 60 + 108 * (1 - cosf(PI * .5f * i / 14))});
+    for (int i = 0; i <= 10; i++) q.push_back({44 + 12 * sinf(PI * i / 10), 168 - 44 * i / 10.f});
+    q.push_back({72, 92}), q.push_back({72, 12});
+    p.poly(0x4a4d50, q), p.disc(0xf8f8f4, 30, 60, 6), p.disc(0xf8f8f4, 46, 76, 4);
+  });
+}
+
+// ---- frame l: a moulding of clay with leaves ----
+void HallDress::leafy(MB &m, const std::vector<Knot> &e, float r) const {  // the closed line runs along its middle; every side of the frame begins with a whole leaf
+  const vec4 uv = Dig::inner(LookArt::clay);
+  m.st = S(k.rim, M_SIGN, .24f, .02f);
+  for (size_t i = 0; i < e.size(); i++) {
+    const Knot &a = e[i], &b = e[(i + 1) % e.size()];
+    const float u1 = lerp(uv.x, uv.z, std::min(1.f, len(b.p - a.p) / 4.6f));
+    const uint32_t v = (uint32_t)m.out->v.size();
+    for (const Knot *q : {&a, &b}) {
+      const float u = q == &a ? uv.x : u1;
+      m.vert(q->p - q->o * r, norm(q->n * .7f - q->o), {u, uv.y}), m.vert(q->p + q->n * (r * .62f), q->n, {u, (uv.y + uv.w) * .5f}), m.vert(q->p + q->o * r - q->n * .03f, norm(q->n * .7f + q->o), {u, uv.w});
+    }
+    for (uint32_t j = 0; j < 2; j++) m.tri(v + j, v + 3 + j, v + 4 + j), m.tri(v + j, v + 4 + j, v + 1 + j);
+  }
+}
+// What stands on it: p the middle of its upper edge, a to the right, up along the wall, n into the hall; flat: beside a track, where a train passes close by.
+void HallDress::palm(MB &m, vec3 p, vec3 a, vec3 up, vec3 n, float X, bool flat) const {
+  const vec3 o = p + n * (flat ? .012f : .055f) - up * .03f, h = up * .43f + n * (flat ? .02f : .17f);  // it leans away from the wall
+  m.st = S(k.rim, M_SIGN, .22f, .03f);
+  pane(m, o - a * .77f, o + a * .77f, o + a * .77f + h, o - a * .77f + h, n, Dig::inner(LookArt::crest));
+  m.st = S(rgb(k.rim) * .92f, M_PLAIN, .2f);
+  for (float e : {-1.f, 1.f}) {  // a knob on either corner
+    if (flat) break;
+    const vec3 c = p + a * (e * X) + n * .03f;
+    const uint32_t v = m.vert(c + n * .10f, n, {0, 0});
+    for (int i = 0; i <= 6; i++) {
+      const vec3 d = a * cosf(TAU * i / 6) + up * sinf(TAU * i / 6);
+      m.vert(c + d * .13f, norm(d + n * .5f), {0, 0});
+    }
+    for (int i = 0; i < 6; i++) m.tri(v, v + 1 + i, v + 2 + i);
+  }
+}
+
+// The stretches of a line of lamps between low slabs that cross the hall, see HALL_RIB: under those hang simple tubes.
+std::vector<vec2> HallDress::between(float a, float b) const {
+  std::vector<vec2> o{{a, b}};
+  return o;
+}
+
+// ---- things along the walls ----
+void HallDress::item9(Dig &d, float u, char what, float g, int &ad) const {
+  const float bent = s.bend == 0 ? 0 : fabsf(s.bend) * .6f;
+  switch (what) {
+    case 'x': {  // a frame whose paper was taken down: plain blue on the right, plain green on the left
+      poster(u, 0, g, Posters::wideAt(stn, 0), 4, 3, .50f, k.frame);
+      Hung(w, g, u, -2, 2, .50f, w.face[g < 0].up(.50f, 3)).sheet(.052f, S(g > 0 ? 0x2c5f9e : 0x2f7a48, M_PLAIN, .5f));
+      break;
+    }
+    case 'Z': {  // a box of white tiles with a door of steel, its lowest rows in the colour of the skirting or of the bench
+      const float X = 1.05f, H = 2.32f, in = g * (.03f + X * X * bent), v = V(g, 0) - g * .50f, V0 = V(g, 1.4f) + in, V1 = V(g, H) + in;
+      const HallSkin t = hallSkin('b', TILE_WHITE), f = hallSkin('b', k.on == 't' ? k.base : k.skirt ? k.skirt : TILE_WHITE);
+      laid(d.m, t.k, [&] {
+        d.along(-X, X, v, 0, .15f, -g, f.f), d.along(-X, X, v, .15f, H, -g, t.f);
+        for (float e : {-X, X}) d.face({e, 0, v}, {e, 0, V0}, {e, .15f, V0}, {e, .15f, v}, {e, 0, 0}, f.f), d.face({e, .15f, v}, {e, .15f, V0}, {e, H, V0}, {e, H, v}, {e, 0, 0}, t.f);
+      });
+      d.face({-X, H, v}, {X, H, v}, {X, H, V1}, {-X, H, V1}, {0, 1, 0}, white);
+      const vec4 b = LookArt::box;
+      d.sign({g * .18f, 1.13f, v - g * .008f}, .92f, 1.92f, {0, 0, -g}, {b.x, lerp(b.y, b.w, .06f), lerp(b.x, b.z, .5f), b.w}, .02f);
+      d.hard({-X, 0, v}, {X, H, V0 + g * .3f}, SF_BRICK);
+      break;
+    }
+    case 'E': {  // a long cabinet with rounded edges
+      const float X = 3.0f, H = 1.95f, in = s.bend == 0 ? 0 : g * (.03f + X * X * bent), v = V(g, 0) - g * .56f, V1 = V(g, H) + in, c = .13f;
+      const vec4 f = LookArt::cabin[0], e_ = LookArt::cabin[1];
+      const float y0 = lerp(f.y, f.w, .93f);
+      const vec3 to{0, 0, -g};
+      d.m.st = print(.02f, .35f);
+      pane(d.m, {g * (X - c), 0, v}, {-g * (X - c), 0, v}, {-g * (X - c), H - c, v}, {g * (X - c), H - c, v}, to, {f.x, f.y, f.z, y0});
+      pane(d.m, {g * (X - c), H - c, v}, {-g * (X - c), H - c, v}, {-g * (X - c), H, v + g * c}, {g * (X - c), H, v + g * c}, {0, 1, -g}, {f.x, y0, f.z, f.w});
+      for (float e : {-1.f, 1.f}) {
+        pane(d.m, {e * (X - c), 0, v}, {e * X, 0, v + g * c}, {e * X, H - c, v + g * c}, {e * (X - c), H - c, v}, {e, 0, -g}, {f.x, f.y, lerp(f.x, f.z, .02f), y0});
+        pane(d.m, {e * X, 0, v + g * c}, {e * X, 0, v + g * .80f}, {e * X, H, v + g * .80f}, {e * X, H, v + g * c}, {e, 0, 0}, e * g > 0 ? vec4{e_.z, e_.y, e_.x, e_.w} : e_);
+        d.face({e * (X - c), H - c, v}, {e * X, H - c, v + g * c}, {e * (X - c), H, v + g * c}, {e * (X - c), H - c, v}, {e, 1, -g}, white);
+        d.face({e * (X - c), H, v + g * c}, {e * X, H - c, v + g * c}, {e * X, H, v + g * c}, {e * (X - c), H, v + g * c}, {0, 0, -g}, white);
+      }
+      d.face({-X, H, v + g * c}, {X, H, v + g * c}, {X, H, V1}, {-X, H, V1}, {0, 1, 0}, white);
+      d.hard({-X, 0, v}, {X, H, V(g, 1.4f) + g * .3f}, SF_METAL);
+      break;
+    }
+  }
+}
+
+
+
+
+
+
+
+// What a hall has besides, by the letters of HallLook::has that only this file knows.
+void HallDress::extras9() {
+  const auto has = [&](char c) { return strchr(k.has, c) != nullptr; };
+  for (float g : {1.f, -1.f}) {
+    if (has('p')) {  // a pale strip of ribs across the platform, for those who feel their way with a stick
+      const HallSkin t = hallSkin('s', 0xcfc9ba);
+      Dig d = here(1.6f);
+      laid(d.m, t.k, [&] { d.deck(-.22f, .22f, g * (E + (k.floor == '-' ? .90f : 1.10f)), V(g, 0) - g * (k.on == 't' ? .46f : .02f), .006f, t.f); });
+    }
+  }
+  if (has('g'))  // thin yellow lines across the platform on the right
+    for (float u : {-13.f, -4.5f, 4.5f, 13.f}) here(u).deck(-.03f, .03f, E + .42f, V(1, 0) - .03f, .007f, S(0xd8b43c, M_PLAIN, .6f));
+  if (has('i')) {  // a broad beam before the wall at the near end, and arms from the walls that carry it
+    Dig d = here(-half + 1.5f);
+    const Finish f = S(0x9db0a6, M_PLAIN, .35f);
+    d.block({-.20f, 3.42f, -5.75f}, {.20f, 3.92f, 5.75f}, f);
+    for (float g : {-1.f, 1.f}) {
+      d.block({-.14f, 3.10f, g * 4.55f}, {.14f, 3.44f, g * 5.70f}, f, 8), d.m.st = f;
+      Kit::strut(d.m, {0, 2.86f, V(g, 2.86f)}, {0, 3.30f, g * 5.55f}, .24f, .30f);
+    }
+  }
+}
