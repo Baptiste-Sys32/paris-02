@@ -103,6 +103,7 @@ struct CarShape {
   vec3 mirror, mirrorHalf;  // middle and half axes of the housing
   vec2 plateF, plateR;      // number plates: height, and how far they stand off the skin
   vec2 badgeF, badgeR;      // and of the ovals above them
+  vec2 badge = {.040f, .027f};  // half their width and height
   vec3 aerial;              // its foot; w: none if z is over 1
   int plateOnR;             // the part the rear one is screwed to
   struct Wiper {
@@ -947,12 +948,18 @@ struct CarKit {
             else
               t.m->i.insert(t.m->i.end(), {i0, i2, i1, i0, i3, i2});
           };
-          // the wall of a lamp, lit like its bottom, or the side under the bonnet would be black
-          auto well = [&] { wall(h, p[i], p[j], hollow(q.top, p[i]), hollow(q.top, p[j]), dim(top->floor, .6f), top->floor, n[i], n[j], false); };
+          // the wall of a lamp, lit like its bottom, or the side under the bonnet would be black. It is dull: a mirror there would show the sky as a blue band
+          auto well = [&] {
+            Finish a = dim(top->floor, .55f), b_ = dim(top->floor, .85f);
+            a.mat = b_.mat = M_PLAIN, a.rough = b_.rough = .6f, a.param = b_.param = 0;
+            wall(h, p[i], p[j], hollow(q.top, p[i]), hollow(q.top, p[j]), a, b_, n[i], n[j], false);
+          };
           if (what <= CarShape::SEAM) {
-            if (top && top->what == CarShape::LAMP && !lod) well();
             const Finish own = pane ? black : f;
-            wall(h, p[i], p[j], p[i] - n[i] * .017f, p[j] - n[j] * .017f, dim(own, .40f), dim(own, .04f), li, lj, true);
+            if (top && top->what == CarShape::LAMP)
+              well();  // in place of the dark wall, which would show through the cover as a thick black rim
+            else
+              wall(h, p[i], p[j], p[i] - n[i] * .017f, p[j] - n[j] * .017f, dim(own, .40f), dim(own, .04f), li, lj, true);
             if (!inside) wall(h, p[i] - n[i] * .017f, p[j] - n[j] * .017f, p[i] - n[i] * .018f + li * .012f, p[j] - n[j] * .018f + lj * .012f, black, black, n[i], n[j], false);
           } else if (what == CarShape::ARCH) {
             if (inside) continue;
@@ -1215,12 +1222,13 @@ struct CarKit {
       k.grid(lin(0, TAU, 24), {0, 1, 2, 3}, [&](float a, float v) {
         static const vec2 q[] = {{1.05f, -.004f}, {1, .005f}, {.88f, .005f}, {.80f, .001f}};
         const vec2 r = q[(int)std::min(3.f, v + .5f)];
-        return vec3{cosf(a) * .040f * r.x, sinf(a) * .027f * r.x, r.y};
+        return vec3{cosf(a) * c.badge.x * r.x, sinf(a) * c.badge.y * r.x, r.y};
       });
       k.m.st = S(0x23262a, M_METAL, .25f, 0, .5f);
-      k.turnFlat({0, 0, .002f}, {.034f, 0, 0}, {0, .023f, 0}, 20);
+      k.turnFlat({0, 0, .002f}, {c.badge.x * .85f, 0, 0}, {0, c.badge.y * .85f, 0}, 20);
       k.m.st = chrome;
-      k.m.roundBox({0, 0, .004f}, {.017f, .0035f, .002f}, .0015f);
+      const bool tall = c.badge.y > c.badge.x;
+      k.m.roundBox({0, 0, .004f}, {tall ? .0045f : c.badge.x * .43f, tall ? c.badge.y * .5f : .0035f, .002f}, .0015f);
     }
     for (auto &q : c.bar) {
       const vec2 d = q.b - q.a, e = vec2{-d.y, d.x} * (q.w / len(d));

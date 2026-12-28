@@ -43,7 +43,7 @@ static CarShape clioShape() {
 
   // ---- finishes ----
   const Finish paint = S(0xffffff, M_CARPAINT, .32f), rubber = S(0x1a1b1d, M_PLAIN, .55f), strip = S(0x33353a, M_PLAIN, .60f), black = S(0x0a0b0c, M_PLAIN, .9f), band = S(0x0b0c0e, M_PLAIN, .10f),
-               clear = S(0xc8d2d6, M_PANE, .05f, 0, .02f), red = S(0xb0141a, M_PANE, .08f, 0, .50f);
+               clear = S(0xc8d2d6, M_PANE, .05f, 0, .02f), red = S(0xd0202a, M_PANE, .08f, 0, .50f);
   typedef CarShape C;
   const int TUB = CarKit::TUB, UPPER = CarKit::UPPER;
   // ---- moving parts ----
@@ -82,13 +82,14 @@ static CarShape clioShape() {
   // ---- the nose ----
   c.cut.push_back({C::LAYER, C::CORNER_F, {{1.560f, .60f, .79f, 0}, {1.607f, .438f, .757f, -1}, {1.640f, .381f, .732f, -1}, {1.675f, .322f, .684f, -1}, {1.702f, .293f, .631f, -1}, {1.742f, .284f, .534f, -1}, {1.792f, .281f, .348f, -1}, {1.82f, .278f, .08f, -1}, {1.83f, .278f, -.1f, 0}, {1.90f, .55f, -.1f, 0}, {1.66f, .55f, .72f, 0}}, -.005f, paint, {}, {}, 0, 0, TUB});
   c.cut.push_back({C::LAYER, C::CORNER_F, {{1.548f, .553f, .781f, 0}, {1.616f, .549f, .749f, -1}, {1.691f, .548f, .683f, -1}, {1.748f, .551f, .589f, -1}, {1.795f, .553f, .467f, -1}, {1.838f, .556f, .267f, -1}, {1.866f, .557f, .05f, -1}, {1.87f, .557f, -.1f, 0}, {1.88f, .447f, -.1f, 0}, {1.875f, .447f, .05f, -1}, {1.855f, .449f, .208f, -1}, {1.813f, .441f, .416f, -1}, {1.753f, .434f, .578f, -1}, {1.696f, .434f, .673f, -1}, {1.651f, .435f, .725f, -1}, {1.607f, .440f, .757f, 0}}, .008f, strip, {}, {}, 2, 0, TUB});
+  c.cut.push_back({C::LAYER, C::FRONT, C::front({{-.05f, .532f, 0}, {.400f, .531f, .010f}, {.445f, .556f, 0}, {.20f, .5575f, 0}, {-.05f, .5575f, 0}}), -.038f, black, {}, {}, 1, 0, TUB});  // the third one, over the strip
   for (int i = 0; i < 4; i++) {  // the two slots under the plate, each parted by thin posts
-    static const float z[] = {-.05f, .09f, .245f, .395f, .530f}, t1[] = {.436f, .436f, .432f, .423f, .412f}, b1[] = {.415f, .415f, .414f, .405f, .383f}, t2[] = {.352f, .352f, .350f, .344f, .335f}, b2[] = {.311f, .312f, .320f, .319f, .315f};
-    const float g = i < 3 ? .006f : 0, h = i ? .006f : 0;
+    static const float z[] = {-.05f, .09f, .245f, .395f, .530f}, t1[] = {.436f, .436f, .432f, .423f, .412f}, b1[] = {.397f, .397f, .396f, .389f, .374f}, t2[] = {.352f, .352f, .350f, .344f, .335f}, b2[] = {.311f, .312f, .320f, .319f, .315f};
+    const float g = i < 3 ? .004f : 0, h = i ? .004f : 0;
     c.cut.push_back({C::LAYER, C::FRONT, C::front({{z[i] + h, b1[i], .002f}, {z[i + 1] - g, b1[i + 1], .008f}, {z[i + 1] - g, t1[i + 1], .008f}, {z[i] + h, t1[i], .002f}}), -.045f, black, {}, {}, 0, 0, TUB});
     c.cut.push_back({C::LAYER, C::FRONT, C::front({{z[i] + h, b2[i], .002f}, {z[i + 1] - g - (i == 3) * .012f, b2[i + 1], .008f}, {z[i + 1] - g, t2[i + 1], .008f}, {z[i] + h, t2[i], .002f}}), -.045f, black, {}, {}, 0, 0, TUB});
   }
-  c.cut.push_back({C::LAYER, C::FRONT, C::front({{-.05f, .415f, 0}, {.530f, .385f, 0}, {.530f, .410f, 0}, {-.05f, .436f, 0}}), 0, black, {}, {}, 1, 0, TUB, 1});  // the same from farther off
+  c.cut.push_back({C::LAYER, C::FRONT, C::front({{-.05f, .397f, 0}, {.530f, .374f, 0}, {.530f, .412f, 0}, {-.05f, .436f, 0}}), 0, black, {}, {}, 1, 0, TUB, 1});  // the same from farther off
   c.cut.push_back({C::LAYER, C::FRONT, C::front({{-.05f, .314f, 0}, {.518f, .315f, 0}, {.530f, .335f, 0}, {-.05f, .352f, 0}}), 0, black, {}, {}, 1, 0, TUB, 1});
   const vec3 cf{-.7071f, 0, .7071f}, cb{.7071f, 0, .7071f};
   c.cut.push_back({C::LAYER, C::CORNER_F, C::oval({1.728f, .355f, .607f}, .051f, .050f, 0, cf), -.010f, paint, {}, {}, 0, 0, TUB});
@@ -116,15 +117,15 @@ static CarShape clioShape() {
   // ---- the tail ----
   c.cut.push_back({C::LAYER, C::CORNER_B, {{-1.640f, .632f, .724f, 0}, {-1.651f, .600f, .723f, -1}, {-1.667f, .573f, .721f, -1}, {-1.691f, .538f, .711f, -1}, {-1.717f, .506f, .686f, -1}, {-1.745f, .488f, .649f, -1}, {-1.786f, .482f, .565f, -1}, {-1.811f, .483f, .489f, -1}, {-1.850f, .484f, .254f, -1}, {-1.87f, .487f, 0, -1}, {-1.88f, .487f, -.1f, 0}, {-1.80f, .602f, -.1f, 0}, {-1.79f, .602f, 0, -1}, {-1.778f, .602f, .161f, -1}, {-1.745f, .600f, .388f, 0}, {-1.720f, .614f, .440f, 0}, {-1.688f, .622f, .561f, -1}}, .006f, strip, {}, {}, 2, 0, TUB});
   c.cut.push_back({C::LAYER, C::CORNER_B, {{-1.50f, .10f, .79f, 0}, {-1.54f, .405f, .775f, 0}, {-1.667f, .410f, .720f, -1}, {-1.753f, .412f, .619f, -1}, {-1.807f, .415f, .475f, -1}, {-1.845f, .421f, .237f, -1}, {-1.862f, .422f, 0, -1}, {-1.87f, .422f, -.1f, 0}, {-1.95f, .10f, -.1f, 0}}, .004f, paint, {}, {}, 0, 0, TUB});
-  c.cut.push_back({C::LAMP, C::CORNER_B, {{-1.620f, .903f, .589f, 0}, {-1.592f, .896f, .631f, -1}, {-1.586f, .880f, .653f, -1}, {-1.596f, .844f, .681f, -1}, {-1.618f, .769f, .712f, -1}, {-1.627f, .704f, .722f, -1}, {-1.631f, .626f, .731f, 0}, {-1.688f, .613f, .561f, -1}, {-1.725f, .606f, .428f, 0}, {-1.692f, .710f, .498f, -1}, {-1.663f, .826f, .556f, -1}}, .045f, red, S(0xc8262a, M_METAL, .30f, 0, .45f), S(0x8e0d14, M_PLAIN, .12f), 2, 0, TUB});
+  c.cut.push_back({C::LAMP, C::CORNER_B, {{-1.620f, .903f, .589f, 0}, {-1.592f, .896f, .631f, -1}, {-1.586f, .880f, .653f, -1}, {-1.596f, .844f, .681f, -1}, {-1.618f, .769f, .712f, -1}, {-1.627f, .704f, .722f, -1}, {-1.631f, .626f, .731f, 0}, {-1.688f, .613f, .561f, -1}, {-1.725f, .606f, .428f, 0}, {-1.692f, .710f, .498f, -1}, {-1.663f, .826f, .556f, -1}}, .045f, red, S(0xe43c3c, M_METAL, .30f, 0, .30f), S(0x8e0d14, M_PLAIN, .12f), 2, 0, TUB});
   c.cut.push_back({C::LAMP, C::CORNER_B, C::oval({-1.670f, .734f, .598f}, .064f, .054f, 0, cb), .085f, clear, S(0xc9ced2, M_METAL, .22f, 0, .8f), S(0xb0b6ba, M_METAL, .12f, 0, .4f), 1, 0, TUB});
   c.bulb.push_back({{-1.670f, .734f, .598f}, {.062f, .053f}, .040f, 2});
   c.cut.push_back({C::LAYER, C::BACK, C::front({{-.05f, .789f, 0}, {.262f, .787f, .015f}, {.256f, .630f, .015f}, {-.05f, .626f, 0}}), -.020f, paint, {}, {}, 1, 0, TUB});
   c.cut.push_back({C::LAYER, C::BACK, C::front({{-.05f, .790f, 0}, {.060f, .790f, .01f}, {.048f, .860f, -1}, {.030f, .884f, .01f}, {-.05f, .884f, 0}}), .012f, paint, {}, {}, 0, 0, TUB});
   // ---- the sides ----
   c.cut.push_back({C::LAYER, C::SIDE, C::side({{-.893f, .530f, -1}, {-.880f, .552f, -1}, {-.840f, .558f, 0}, {-.277f, .552f, -1}, {.10f, .541f, -1}, {.451f, .524f, -1}, {.587f, .518f, 0}, {.637f, .507f, -1}, {.648f, .490f, -1}, {.632f, .470f, -1}, {.588f, .463f, 0}, {-.276f, .477f, -1}, {-.839f, .492f, 0}, {-.880f, .503f, -1}}), .012f, strip, {}, {}, 1, 0, TUB});
-  c.cut.push_back({C::LAYER, C::SIDE, C::side({{-.200f, .738f, .006f}, {-.184f, .770f, -1}, {-.119f, .781f, -1}, {-.068f, .770f, -1}, {-.030f, .736f, .006f}, {-.115f, .734f, -1}}), .010f, S(0x1c1d1f, M_PLAIN, .45f), {}, {}, 1, 0, TUB});
-  c.cut.push_back({C::LAYER, C::SIDE, C::side({{-1.114f, .770f, .006f}, {-1.088f, .800f, -1}, {-1.033f, .812f, -1}, {-.979f, .801f, -1}, {-.943f, .769f, .006f}, {-1.030f, .766f, -1}}), .010f, S(0x1c1d1f, M_PLAIN, .45f), {}, {}, 1, 0, TUB});
+  c.cut.push_back({C::LAYER, C::SIDE, C::oval({-.115f, .758f, 0}, .085f, .022f, .25f), .010f, S(0x1c1d1f, M_PLAIN, .45f), {}, {}, 1, 0, TUB});
+  c.cut.push_back({C::LAYER, C::SIDE, C::oval({-1.028f, .789f, 0}, .085f, .022f, .25f), .010f, S(0x1c1d1f, M_PLAIN, .45f), {}, {}, 1, 0, TUB});
   c.dish = {{{-.110f, .729f}, {.094f, .055f}, .022f}, {{-1.024f, .763f}, {.094f, .052f}, .022f}};
   c.cut.push_back({C::LAYER, C::SIDE, C::oval({-.181f, .649f, 0}, .015f, .015f), .002f, S(0xb8bcc0, M_METAL, .25f, 0, .85f), {}, {}, 0, 0, TUB});
   c.cut.push_back({C::LAYER, C::SIDE, C::oval({.839f, .690f, 0}, .033f, .017f, .5f), .006f, S(0xc05a10, M_PLAIN, .12f), {}, {}, 1, 0, TUB});
@@ -139,9 +140,9 @@ static CarShape clioShape() {
   c.glow.push_back({LT_IND_R, C::CORNER_B, C::oval({-1.655f, .734f, .625f}, .030f, .042f, .2f, cb), 0xff9a1e, .30f});
   c.glow.push_back({LT_REV, C::CORNER_B, C::oval({-1.690f, .734f, .555f}, .022f, .036f, .2f, cb), 0xf4f8ff, .25f});
   // ---- fitted to it ----
-  c.mirror = {.505f, .960f, .898f}, c.mirrorHalf = {.042f, .061f, .081f};
-  c.plateF = {.500f, .016f}, c.plateR = {.707f, -.013f}, c.plateOnR = VP_TRUNK;
-  c.badgeF = {.622f, .003f}, c.badgeR = {.840f, .015f};
+  c.mirror = {.505f, .956f, .882f}, c.mirrorHalf = {.050f, .063f, .092f};
+  c.plateF = {.470f, .016f}, c.plateR = {.707f, -.013f}, c.plateOnR = VP_TRUNK;
+  c.badgeF = {.630f, .004f}, c.badgeR = {.838f, .015f}, c.badge = {.034f, .045f};
   c.aerial = {-1.16f, .40f, 0};
   c.wiper = {{C::FRONT, {.38f, .965f}, {.05f, .990f}, {-.60f, 1.005f}}, {C::FRONT, {-.10f, .965f}, {.62f, 1.005f}, {.12f, .990f}}, {C::BACK, {.02f, .925f}, {.01f, .955f}, {.40f, .925f}}};
   c.stud = {{{1.10f, .004f, .229f}, {.012f, .006f, .009f}, S(0x101112, M_PLAIN, .5f), C::BONNET}};

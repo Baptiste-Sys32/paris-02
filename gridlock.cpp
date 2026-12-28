@@ -51254,17 +51254,17 @@ static void buildWheel(Mesh &o, float R_, float W, int st, int lod) {
                 : st == WS_SAIL                    ? S(0x4a4e53, M_METAL, .36f, 0, .55f)
                 : st == WS_DIAL                    ? S(0xc2a45c, M_METAL, .34f, 0, .72f)
                 : st == WS_TIN                     ? S(0xd9d2bf, M_PLAIN, .45f)
-                : st == WS_CAP                     ? S(0x9fa5aa, M_METAL, .40f, 0, .40f)
+                : st == WS_CAP                     ? S(0x858c91, M_METAL, .40f, 0, .40f)
                                                    : alloy;
   if (mid) {
-    bool sp = st == WS_FIVE || st == WS_EXOTIC || st == WS_SIX || st == WS_MUSCLE || st == WS_MULTI || st == WS_BLADE || st == WS_SAIL || st == WS_DIAL || st == WS_NINE;
+    bool sp = st == WS_FIVE || st == WS_EXOTIC || st == WS_SIX || st == WS_MUSCLE || st == WS_MULTI || st == WS_BLADE || st == WS_SAIL || st == WS_DIAL || st == WS_NINE || st == WS_CAP;
     m.st = face;
     turn({{rr, h * .86f}, {rr * .88f, h * .62f}, {rr * .30f, h * .62f}, {.0005f, h * .70f}}, 14);
     if (sp) {
       m.st = dk;
-      int c = st == WS_SIX ? 6 : st == WS_NINE ? 9 : 5;
+      int c = st == WS_SIX ? 6 : st == WS_NINE ? 9 : st == WS_CAP ? 7 : 5;
       for (int i = 0; i < c; i++) {
-        float a = TAU * i / c, w = st == WS_NINE ? .20f : .42f;
+        float a = TAU * i / c, w = st == WS_NINE || st == WS_CAP ? .20f : .42f;
         vec3 a0{cosf(a - w) * rr * .84f, sinf(a - w) * rr * .84f, h * .66f}, a1{cosf(a + w) * rr * .84f, sinf(a + w) * rr * .84f, h * .66f},
             b{cosf(a) * rr * .36f, sinf(a) * rr * .36f, h * .66f};
         vec3 nz{0, 0, 1};
@@ -51469,14 +51469,14 @@ static void buildWheel(Mesh &o, float R_, float W, int st, int lod) {
       lugs(4, rr * .235f, h * .69f, .010f);
       hub(rr * .13f, h * .74f, S(0x2a2c2f, M_PLAIN, .4f));
       break;
-    case WS_CAP: {  // a plastic cap over a steel wheel: a shallow dome with nine rounded windows
+    case WS_CAP: {  // a plastic cap over a steel wheel: a shallow dome with seven wide windows between broad arms
       m.st = face;
       turn({{rr - .006f, h * .86f}, {rr * .95f, h * .95f}, {rr * .86f, h * .97f}, {rr * .56f, h * 1.0f}, {rr * .40f, h * 1.08f}, {rr * .30f, h * 1.08f}, {rr * .26f, h * 1.03f}, {.001f, h * 1.05f}}, 36);
       m.st = S(0x101112, M_PLAIN, .8f);
-      for (int i = 0; i < 9; i++) {
+      for (int i = 0; i < 7; i++) {
         mat4 X = m.X;
-        m.X = mQuat(qaxis({0, 0, 1}, TAU * i / 9));
-        k.grid({.58f, .63f, .78f, .84f}, {-1, 1}, [&](float r, float w) { return vec3{rr * r, w * rr * (r < .6f || r > .8f ? .055f : .085f + (r - .63f) * .2f), h * (r < .6f ? 1.006f : .985f)}; });
+        m.X = mQuat(qaxis({0, 0, 1}, TAU * i / 7));
+        k.grid({.50f, .56f, .80f, .87f}, {-1, 1}, [&](float r, float w) { return vec3{rr * r, w * rr * (r < .55f ? .050f : r > .85f ? .150f : .085f + (r - .56f) * .42f), h * (r < .55f ? 1.045f : r < .6f ? 1.018f : r > .85f ? .985f : .992f)}; });
         m.X = X;
       }
       break;
