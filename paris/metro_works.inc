@@ -348,6 +348,18 @@ void HallDress::work(Dig &d, float u, char what, float g, float out, int nth) co
     case 'K': chest(d, 0, g, .98f, 2.42f, k.vault == 'L' ? .26f : .50f, LookArt::screen[nth & 1], night, .20f); break;
     case 'Q': slab(u, 0, g, 4.05f, .85f, .85f + 4.05f * 176 / 400, out, LookArt::blue[nth & 1], .12f, night); break;
     case 'V': wing(d, u, g, out); break;
+    case 'O': porthole(u, g, nth); break;
+    case 'R': {  // and a bright line of light at the foot of the wall shows between their feet
+      const float X = ((k.row - 1) * hallPitch(k) + 1.30f) * .5f - .24f, v = V(g, .4f) - g * .27f;
+      Unseen body(d.m);
+      d.m.st = S(0xb0683f, M_METAL, .35f, 0, .5f);
+      d.m.cyl({X, 0, v}, {X, .74f, v}, .15f, .15f, 10, false), d.m.cyl({X, .74f, v}, {X, .79f, v}, .175f, .175f, 10);
+      body.drop(d.m, {{X - 9, 1.6f, v - g * 3}, {X + 9, 1.6f, v - g * 3}, {X, 1.6f, v - g * 3}, {X - 9, .4f, v - g * 6}, {X + 9, .4f, v - g * 6}});
+      d.face({X - .05f, .42f, v - g * .154f}, {X + .05f, .42f, v - g * .154f}, {X + .05f, .66f, v - g * .154f}, {X - .05f, .66f, v - g * .154f}, {0, 0, -g}, S(0x0e0c0b, M_PLAIN, .8f));
+      d.hard({X - .16f, 0, v - .16f}, {X + .16f, .79f, v + .16f}, SF_METAL);
+      seats(d, -.30f, g);
+      break;
+    }
     case 'I': {
       const float v = V(g, 0) - g * .30f;
       d.block({-.13f, 0, v - .10f}, {.13f, 1.22f, v + .10f}, S(0x1d56a6, M_PLAIN, .3f), 4 | 8), d.block({-.14f, 1.22f, v - .11f}, {.14f, 1.62f, v + .11f}, S(0xc4242c, M_PLAIN, .3f), 4);

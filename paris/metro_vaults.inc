@@ -1,8 +1,8 @@
 // ============================================================================
 //  THE METRO OF PARIS: PLATFORM HALLS OF LINES 4 AND 11
 //     What their halls have that the others lack: coloured panels behind the
-//     seats, trays with bare tubes, ribs across the vault. Included by
-//     metro_looks.inc, whose codes and tools are used here.
+//     seats, trays with bare tubes, ribs across the vault, a hall all of
+//     copper. Included by metro_looks.inc, whose codes and tools are used here.
 // ============================================================================
 void LookArt::deep(const std::function<void(vec4 &, int, int, const std::function<void(Paint &)> &)> &add) {
   add(wing, 256, 184, [](Paint &p) {  // narrow behind the seats, wide above them, with round corners; it takes the colour of the row
@@ -43,6 +43,89 @@ void LookArt::deep(const std::function<void(vec4 &, int, int, const std::functio
       p.line(0x17171a, last.x, last.y, q.x, q.y, 6), last = q;
     }
     p.disc(0x17171a, 84, 156, 9, 4);
+  });
+  // ---- the hall of copper ----
+  add(studs, 1024, 20, [](Paint &p) {  // a strap with one row of rivets, in the colour of what it lies on
+    p.all(0xe6e6e6), p.fill(0x6a6a6a, 0, 0, 1024, 1.5f), p.fill(0x7a7a7a, 0, 18.5f, 1024, 1.5f), p.fill(0xffffff, 0, 16.5f, 1024, 2);
+    for (int i = 0; i < 64; i++) p.disc(0x707070, i * 16 + 8, 9, 5.2f), p.disc(0xf2f2f2, i * 16 + 8, 10, 4.4f), p.disc(0xffffff, i * 16 + 7, 11.4f, 2);
+  });
+  add(port, 200, 200, [](Paint &p) {  // the ring of a window: brass, a black seal with its screws, a hinge above; nothing in its middle
+    const struct { unsigned c; float r, w; } q[] = {{0x6e522a, 89, 21}, {0xb18f56, 90, 17}, {0xdcc083, 92, 9}, {0xf4e2b4, 94, 3}, {0x15120f, 74, 10}};
+    for (auto &a : q) p.ring(a.c, 100, 100, a.r, a.w);
+    for (int i = 0; i < 12; i++) p.disc(0x8a6c3a, 100 + 84 * cosf(TAU * (i + .5f) / 12), 100 + 84 * sinf(TAU * (i + .5f) / 12), 4.4f), p.disc(0xf0dcaa, 99 + 84 * cosf(TAU * (i + .5f) / 12), 101 + 84 * sinf(TAU * (i + .5f) / 12), 2);
+    p.fill(0xa98650, 80, 183, 40, 13), p.fill(0x5c4526, 80, 183, 40, 2), p.fill(0x5c4526, 93, 183, 1.5f, 13), p.fill(0x5c4526, 106, 183, 1.5f, 13);
+  });
+  for (int i = 0; i < 6; i++) {  // six little scenes of things people have built: what lies behind, and what stands before it
+    add(scene[i], 150, 150, [i](Paint &p) {
+      static const unsigned low[] = {0x2c2f36, 0xe0b060, 0x20382c, 0xe8c878, 0xf0c070, 0xd8d2c0}, high[] = {0x6a6f7c, 0x7fa6b8, 0x5f9a6a, 0x3f78c0, 0x8a5a34, 0xf2eee0};
+      for (int y = 0; y < 75; y++) {
+        const float v = (y + .5f) / 37.5f - 1, w = 74 * sqrtf(std::max(0.f, 1 - v * v));
+        p.fill(Kit::hex(lerp(rgb(low[i]), rgb(high[i]), y / 74.f)), 75 - w, y * 2.f, 2 * w, 2.2f);
+      }
+      if (i == 0) {  // a church window over an aisle
+        p.poly(0xf2c860, {{58, 74}, {92, 74}, {92, 108}, {75, 128}, {58, 108}});
+        for (int k = 0; k < 9; k++) p.disc(k & 1 ? 0xc8382c : k % 3 ? 0x2f62b8 : 0x3f9a58, 64 + k % 3 * 11.f, 82 + k / 3 * 13.f, 4.6f);
+        for (float x : {44.f, 106.f}) p.poly(0xd8b468, {{x - 5, 66}, {x + 5, 66}, {x + 5, 100}, {x, 108}, {x - 5, 100}});
+      }
+      if (i == 3) p.disc(0xfff2c4, 108, 58, 9), p.disc(0xf4f0e4, 42, 96, 20, 5, .7f), p.disc(0xf4f0e4, 58, 90, 16, 4, .7f);
+      if (i == 5) p.poly(0xb4ac98, {{10, 40}, {140, 66}, {140, 40}});
+    });
+    add(scene[6 + i], 150, 150, [i](Paint &p) {
+      auto wheel = [&](float x, float y, float r, unsigned c, float w) {
+        p.ring(c, x, y, r, w);
+        for (int k = 0; k < 6; k++) p.line(c, x, y, x + r * cosf(k * TAU / 6 + .3f), y + r * sinf(k * TAU / 6 + .3f), w * .6f);
+      };
+      switch (i) {
+        case 0:
+          p.poly(0x4c505a, {{8, 40}, {52, 40}, {52, 66}, {60, 80}, {75, 87}, {75, 146}, {30, 130}, {8, 90}}), p.poly(0x5c616c, {{142, 40}, {98, 40}, {98, 66}, {90, 80}, {75, 87}, {75, 100}, {112, 74}, {112, 120}, {142, 90}});
+          p.poly(0x8a8f9a, {{52, 6}, {98, 6}, {84, 40}, {66, 40}}), p.fill(0x3a3d46, 8, 28, 40, 12), p.fill(0x3a3d46, 102, 28, 40, 12);
+          break;
+        case 1:  // a bridge: red arches behind one white one that is still being built
+          for (int k = 0; k < 5; k++) p.fill(0x9c2f24, 12 + k * 28.f, 44, 7, 56);
+          p.fill(0x9c2f24, 4, 98, 142, 10), p.fill(0x7a2018, 4, 94, 142, 4);
+          for (int k = 0; k < 24; k++) {
+            const float a = PI * k / 24, b = PI * (k + 1) / 24;
+            p.line(0xf6f0e2, 75 - 62 * cosf(a), 30 + 52 * sinf(a), 75 - 62 * cosf(b), 30 + 52 * sinf(b), 6);
+          }
+          for (int k = 0; k < 8; k++) p.line(0xc88a34, 28 + k * 12.f, 26, 34 + k * 12.f, 30 + 44 * sinf(PI * (k + 1.8f) / 10.6f), 2), p.line(0xc88a34, 40 + k * 12.f, 26, 34 + k * 12.f, 30 + 44 * sinf(PI * (k + 1.8f) / 10.6f), 2);
+          p.poly(0x2c4038, {{10, 26}, {140, 26}, {120, 12}, {30, 12}});
+          break;
+        case 2:  // a vessel for steel, tipped over between two posts
+          p.fill(0x23262a, 26, 14, 9, 62), p.fill(0x23262a, 115, 14, 9, 62), p.poly(0x3c4046, {{46, 44}, {70, 26}, {104, 38}, {112, 72}, {92, 104}, {72, 122}, {52, 114}, {56, 90}, {40, 70}});
+          for (int k = 0; k < 9; k++) p.disc(0x8a9098, 56 + k * 5.6f, 46 + k * 6.2f, 1.7f), p.disc(0x8a9098, 74 + k * 4.f, 34 + k * 5.f, 1.7f);
+          p.disc(0xffc060, 62, 118, 11, 5), p.disc(0xfff0b0, 62, 118, 6, 3), p.line(0xffa040, 56, 116, 40, 60, 3);
+          break;
+        case 3:  // a balloon with a long red spar
+          p.disc(0xb9b2a2, 75, 100, 38, 17), p.disc(0xe6dfcc, 73, 104, 34, 11), p.line(0xc0342a, 24, 74, 126, 74, 3);
+          for (int k = 0; k < 9; k++) p.line(0x4a3a2a, 41 + k * 8.5f, 90, 66 + k * 2.3f, 52, .8f);
+          p.fill(0x5a3a22, 65, 44, 21, 9), p.disc(0x2a1c14, 71, 56, 3), p.disc(0x2a1c14, 80, 56, 3), p.poly(0xc0342a, {{122, 66}, {138, 62}, {138, 86}, {122, 82}});
+          break;
+        case 4:  // a dome and wings of glass round a yard, over dark roofs
+          p.fill(0xb98a4c, 14, 52, 122, 24), p.poly(0x7f96a0, {{14, 76}, {136, 76}, {126, 90}, {24, 90}}), p.fill(0xcfa060, 58, 52, 34, 40), p.disc(0x54707c, 75, 92, 17), p.fill(0xe8d090, 73, 106, 4, 16), p.fill(0x3a2a1c, 69, 52, 12, 24);
+          for (int k = 0; k < 13; k++) p.fill(0x50646c, 20 + k * 9.f, 77, 1.4f, 11), p.fill(0x6a4a28, 20 + k * 9.f, 56, 4, 12);
+          p.poly(0x2a2422, {{4, 8}, {146, 8}, {146, 34}, {120, 52}, {96, 36}, {70, 50}, {44, 34}, {22, 50}, {4, 38}});
+          break;
+        case 5:  // wheels in a tall frame
+          p.line(0x6a6e74, 40, 22, 75, 132, 7), p.line(0x6a6e74, 110, 22, 75, 132, 7), p.line(0x6a6e74, 52, 60, 98, 60, 5), p.line(0x6a6e74, 61, 92, 89, 92, 4);
+          wheel(56, 46, 24, 0x3c4046, 5), wheel(98, 44, 17, 0xa07838, 4), wheel(75, 94, 13, 0x54585e, 4), p.fill(0x2c2e32, 20, 14, 110, 9);
+          break;
+      }
+    });
+  }
+  add(gear[0], 256, 134, [](Paint &p) {  // the lower half of a wheel with teeth; its hub lies in the middle of the upper edge
+    for (int k = 0; k < 40; k++) {
+      const float a = TAU * k / 40, b = .055f;
+      auto P = [&](float t, float r) { return vec2{128 + r * cosf(t), 132 + r * sinf(t)}; };
+      p.poly(0x2a2018, {P(a - b, 112), P(a + b, 112), P(a + b * .62f, 127), P(a - b * .62f, 127)});
+    }
+    p.ring(0x7a4e28, 128, 132, 102, 26), p.ring(0xc08a4c, 128, 132, 104, 18), p.ring(0xe0b070, 128, 132, 110, 3);
+    for (int k = 0; k < 8; k++) p.line(0x6a4424, 128, 132, 128 + 92 * cosf(k * TAU / 8 + .39f), 132 + 92 * sinf(k * TAU / 8 + .39f), 15);
+    p.disc(0x8a5a2e, 128, 132, 34), p.disc(0x2a2018, 128, 132, 12);
+  });
+  add(gear[1], 256, 134, [](Paint &p) {  // a smooth one with wide openings and a fine edge of gold
+    p.ring(0x74777a, 128, 132, 106, 32), p.ring(0x9a9da0, 128, 132, 108, 22), p.ring(0xdcae5a, 128, 132, 124, 4);
+    for (int k = 0; k < 6; k++) p.line(0x85888b, 128, 132, 128 + 94 * cosf(k * TAU / 6 + .52f), 132 + 94 * sinf(k * TAU / 6 + .52f), 24);
+    p.disc(0x85888b, 128, 132, 44), p.disc(0xdcae5a, 128, 132, 16), p.disc(0x2a2018, 128, 132, 8);
   });
 }
 
@@ -92,9 +175,87 @@ static const HallRib HALL_RIB[] = {
     {"4", "Barbes - Rochechouart", -17, 1.60f, 0, 3.95f},
 };
 
+// ---- the hall that is a ship of copper: straps with rivets on its sheets, round windows with a small scene behind each, a light along the foot of the walls, and wheels that hang out of a slit in its crown ----
+void HallDress::porthole(float u, float g, int nth) const {
+  static constexpr float Y = 1.52f, R = .40f, OUT = .13f;  // its middle, its outer edge, how far its ring stands before the sheets
+  static constexpr int N = 14;
+  Dig d = here(u);
+  const float v = V(g, Y) - g * .02f, f = v - g * OUT;
+  const Finish brass = S(0xa07c44, M_METAL, .35f, 0, .5f), dark = S(0x1c140e, M_PLAIN, .6f);
+  for (int i = 0; i < N; i++) {
+    const float a = TAU * i / N, b = TAU * (i + 1) / N;
+    const vec3 A{cosf(a), sinf(a), 0}, B{cosf(b), sinf(b), 0}, m{0, Y, 0}, z0{0, 0, v + g * .03f}, z1{0, 0, f};
+    if (A.y + B.y < 1.2f) d.face(m + A * (R - .01f) + z0, m + B * (R - .01f) + z0, m + B * (R - .01f) + z1, m + A * (R - .01f) + z1, A + B, brass);  // nobody looks down on it
+    d.face(m + A * (R * .72f) + z0, m + B * (R * .72f) + z0, m + B * (R * .72f) + z1, m + A * (R * .72f) + z1, (A + B) * -1.f, dark);
+  }
+  const vec3 to{0, 0, -g};
+  auto disc = [&](float z, float r, vec4 uv, float em) { d.m.st = print(em), pane(d.m, {g * r, Y - r, z}, {-g * r, Y - r, z}, {-g * r, Y + r, z}, {g * r, Y + r, z}, to, uv); };
+  const int i = (nth * 5 + (g < 0)) % 6;
+  disc(v, .30f, LookArt::scene[i], .42f), disc(lerp(v, f, .55f), .29f, LookArt::scene[6 + i], .10f), disc(f, R, LookArt::port, .05f);
+  d.sign({0, Y - R - .10f, V(g, Y - R - .1f) - g * .025f}, .16f, .07f, to, LookArt::tray, .02f);
+}
+void HallDress::copper() const {
+  const Finish strap = S(0xcf8a60, M_SIGN, .5f, .02f), seam = S(0x4a2416, M_METAL, .5f, 0, .3f);
+  MB &m = w.m;
+  const vec4 st = LookArt::studs;
+  auto bit = [&](int n) { return vec4{st.x, st.y, lerp(st.x, st.z, std::min(1.f, n / 64.f)), st.w}; };  // so many rivets
+  for (float g : {1.f, -1.f}) {
+    const HallWall &f = w.face[g < 0];
+    std::vector<vec2> q = f.corner;
+    q.push_back({h.C, h.CROWN - .004f});
+    auto in = [&](size_t j, float o) { return norm(vec2{-(q[j].x - h.C) / (h.W * h.W), -(q[j].y - h.SP) / (h.RISE * h.RISE)}) * o + q[j]; };
+    const int n = (int)roundf(2 * half / 2.55f);
+    for (int i = 0; i <= n; i++) {  // round the vault
+      const float u = lerp(-half + .36f, half - .36f, (float)i / n);
+      bool shut = false;
+      for (auto &d : hallDoors(stn)) shut |= d.kind == (g > 0 ? HallDoor::RIGHT : HallDoor::LEFT) && u > d.u0 - .2f && u < d.u1 + .2f;
+      if (shut) continue;
+      const WayCut a = f.at(u - .075f), b = f.at(u + .075f);
+      m.st = strap;
+      for (size_t j = 0; j + 1 < q.size(); j++) {
+        const vec2 p0 = in(j, .014f), p1 = in(j + 1, .014f);
+        const vec2 d_ = p1 - p0;
+        pane(m, w.at(a, p0.x, UP + p0.y), w.at(a, p1.x, UP + p1.y), w.at(b, p1.x, UP + p1.y), w.at(b, p0.x, UP + p0.y), a.r * -d_.y * (float)(g > 0 ? 1 : -1) + vec3{0, -fabsf(d_.x), 0}, bit(std::max(1, (int)roundf(len(d_) / .115f))));
+      }
+    }
+    for (float y : {.52f, 2.55f, 4.15f}) {  // and along it: in the middle of a sheet, where that is flat
+      size_t j = 0;
+      while (j + 2 < q.size() && (q[j].y + q[j + 1].y) * .5f < y) j++;
+      const vec2 p = (in(j, .012f) + in(j + 1, .012f)) * .5f, t = norm(q[j + 1] - q[j]) * .075f;
+      for (size_t i = 0; i + 1 < f.cut.size(); i++) {
+        const float L = f.u[i + 1] - f.u[i];
+        const int k_ = std::max(1, (int)ceilf(L / 7.3f));
+        for (int e = 0; e < k_; e++) {
+          const WayCut a = f.at(lerp(f.u[i], f.u[i + 1], (float)e / k_) + .0001f), b = f.at(lerp(f.u[i], f.u[i + 1], (e + 1.f) / k_) - .0001f);
+          m.st = strap;
+          pane(m, w.at(a, p.x - t.x, UP + p.y - t.y), w.at(b, p.x - t.x, UP + p.y - t.y), w.at(b, p.x + t.x, UP + p.y + t.y), w.at(a, p.x + t.x, UP + p.y + t.y), a.r * (-g * t.y) + vec3{0, -fabsf(t.x), 0}, bit((int)roundf(L / k_ / .115f)));
+        }
+      }
+    }
+    const float v = V(g, .10f) - g * .07f;  // the light at its foot
+    w.sweep(along(-half + .4f, half - .4f), {{v, UP + .03f, 0}, {v, UP + .12f, 0}, {v + g * .07f, UP + .14f, 0}}, {v - g * 5, UP + 3, 0}, false, S(0xffa860, M_GLOW, .4f, .20f));
+  }
+  // the slit along the crown
+  const float y0 = h.CROWN - .34f;
+  for (float g : {1.f, -1.f}) w.bar(along(-half + .27f, half - .27f), g * .50f, 0, UP + y0, UP + h.CROWN + .02f, .09f, S(0x8a4a2e, M_METAL, .35f, 0, .5f), true);
+  w.sheet(along(-half + .27f, half - .27f), {-.42f, UP + h.CROWN - .12f, 0}, {.42f, UP + h.CROWN - .12f, 0}, false, S(0xffc88a, M_GLOW, .4f, .16f));
+  const int n = (int)roundf(2 * half / 4.4f);
+  for (int i = 0; i < n; i++) {  // two and two: one with teeth, and beside it a smooth one that reaches lower
+    Dig d = here(-half + (i + .5f) * 2 * half / n);
+    const bool even = i & 1;
+    const float R = even ? 1.30f : 1.02f, c = h.CROWN - .10f, z = even ? .13f : -.12f;
+    for (float e : {-1.f, 1.f}) d.m.st = print(.03f, .8f), pane(d.m, {-R, c - R, z + e * .05f}, {R, c - R, z + e * .05f}, {R, c, z + e * .05f}, {-R, c, z + e * .05f}, {0, 0, e}, LookArt::gear[even]);
+    for (int j = 0; j < 10; j++) {
+      const float a = PI + PI * j / 10, b = PI + PI * (j + 1) / 10, r = R * .985f;
+      d.face({r * cosf(a), c + r * sinf(a), z - .05f}, {r * cosf(b), c + r * sinf(b), z - .05f}, {r * cosf(b), c + r * sinf(b), z + .05f}, {r * cosf(a), c + r * sinf(a), z + .05f}, {cosf((a + b) * .5f), sinf((a + b) * .5f), 0}, even ? S(0xb08a48, M_METAL, .4f, 0, .5f) : S(0x3a2a1c, M_METAL, .5f, 0, .3f));
+    }
+  }
+}
+
 void HallDress::vaults() {
   const auto has = [&](char c) { return strchr(k.has, c) != nullptr; };
   const std::vector<float> sides = s.form >= 2 ? std::vector<float>{1} : std::vector<float>{1, -1};
+  if (k.vault == 'C') copper();
   if (k.floor == 'p') {  // before every door along the edge the flags are paler
     const HallSkin t = hallSkin('h', 0x7f7c75);
     laid(w.m, t.k, [&] {

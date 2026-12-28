@@ -961,7 +961,7 @@ void WayKit::hall() {
       }
     }
     if (mod) HallModern(HallDress(*this, *look, shape, stn), *mod).build(fine, roof);
-    if (fine && look && (look->lamp == 'o' || look->lamp == 'm'))
+    if (fine && look && (look->lamp == 'o' || look->lamp == 'm') && look->vault != 'C')
       for (float g : sides) HallDress(*this, *look, shape, stn).coloured(g, ang);
     for (auto &e : lintel) {  // what stays open in the vault above and beside the stairs, before it is their own that one sees
       const float hw = ROOM_WAY[e.d->way].hw, g = sgn(e.d->u1 - e.d->u0);
