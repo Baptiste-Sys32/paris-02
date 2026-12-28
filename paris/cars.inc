@@ -990,6 +990,11 @@ struct CarKit {
   }
   // Where a place in a view lies on the skin, and which way is out there. False if the car is not there.
   bool find(CarShape::From from, float across, float up, vec3 &p, vec3 &n) const {
+    if (across < 0 && (from == CarShape::FRONT || from == CarShape::BACK)) {  // on the left half, the mirror picture of the right one: the second wiper stands there
+      const bool ok = find(from, -across, up, p, n);
+      p.z = -p.z, n.z = -n.z;
+      return ok;
+    }
     const View v = view(from);
     float best = -1e9f;
     for (auto &q : whole) {
@@ -1752,7 +1757,7 @@ struct CarKit {
     }
     for (auto &w : c.wiper) {
       Pen k(w.from == CarShape::FRONT ? &o.body : &o.part[VP_TRUNK]);
-      const auto bl = run(w.from, w.a, w.b, 4, .014f), rb = run(w.from, w.a, w.b, 4, .004f);
+      const auto bl = run(w.from, w.a, w.b, 3, .014f), rb = run(w.from, w.a, w.b, 3, .004f);
       vec3 p, n;
       if (bl.size() < 3 || !mirrored(w.from, w.pivot.x, w.pivot.y, p, n)) continue;
       k.m.st = rubber;
@@ -1762,7 +1767,7 @@ struct CarKit {
       k.m.st = plastic;
       k.bar(p + n * .020f, lerp(p, m, .45f) + n * .030f, .014f, .008f, n);
       k.bar(lerp(p, m, .45f) + n * .030f, m, .009f, .006f, n);
-      k.m.cyl(p - n * .01f, p + n * .030f, .020f, .015f, 12);
+      k.m.cyl(p - n * .01f, p + n * .030f, .020f, .015f, 8);
     }
     if (c.aerial.z < 1) {
       Pen k(&o.body);
