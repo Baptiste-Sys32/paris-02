@@ -510,7 +510,7 @@ void HallDress::canopy() const {
   }
   for (float g : {-1.f, 1.f}) {
     w.bar(along(-half + .3f, half - .3f), g * (WIDE - .42f), 0, UP + LOW + .30f, UP + LOW + .36f, .05f, S(0xfffdf4, M_GLOW, .4f, .20f));  // the lamps behind the folds, to be seen from the far platform only
-    const float y = 3.16f, v = V(g, y);
+    const float y = 3.31f, v = V(g, y);  // over the posters, which reach up to 3.30
     w.bar(along(-half + .3f, half - .3f), v - g * .05f, 0, UP + y, UP + y + .06f, .045f, S(0x8d9092, M_METAL, .4f, 0, .6f), true);
     for (int i = 0, m = (int)roundf(2 * half / 3.6f); i < m; i++) {
       Dig d = here(-half + (i + .5f) * 2 * half / m);
