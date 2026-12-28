@@ -3234,7 +3234,11 @@ struct RoomPieces {
     const std::vector<int> on = linesOf();
     float s = q.side > 0 ? -1.f : 1.f;  // the side where nobody walks past, unless the sign would reach into a house there
     if (auto tight = [&](float s) { return housesBy(RoomGraph::world(q, A + .16f, s * (W + .30f)), .80f); }; tight(s) && !tight(-s)) s = -s;
-    const vec3 mast{A + .16f, 0, s * (W + .30f)}, other{mast.x, 0, -mast.z};
+    const vec3 mast{A + .16f, 0, s * (W + .30f)};
+    float in = 0;  // the second mast moves towards the steps as far as its sign needs to stay out of a house, at most to where it would stand in the way
+    while (l.more & MF_TWO && in < .3f && housesBy(RoomGraph::world(q, A + .16f, -s * (W + .30f - in)), .80f)) in += .05f;
+    const vec3 other{mast.x, 0, -s * (W + .30f - in)};
+    const bool two = l.more & MF_TWO && !housesBy(RoomGraph::world(q, other.x, other.z), .74f);
     const Finish pale = S(0xc2bcae, M_STONE, .8f, 0, .2f);
     const bool bare = l.more & MF_BARE;
     switch (l.style) {
@@ -3250,7 +3254,7 @@ struct RoomPieces {
         lyre(d, iron, .022f);
         if (!bare) mapCase(d, 0x23332b, {});
         if (l.more & MF_MAST) redMast(d, mast, on);
-        if (l.more & MF_MAST && l.more & MF_TWO) redMast(d, other, on);
+        if (l.more & MF_MAST && two) redMast(d, other, on);
         break;
       }
       case MS_CAST: {
@@ -3333,7 +3337,7 @@ struct RoomPieces {
     }
     if (l.more & (MF_M | MF_TEAL)) ringMast(d, mast, on, l.more & MF_TEAL);
     if (l.more & MF_RED) redMast(d, mast, on);
-    if (l.more & MF_RED && l.more & MF_TWO) redMast(d, other, on);
+    if (l.more & MF_RED && two) redMast(d, other, on);
     if (l.more & MF_TOTEM) totem(d, mast + vec3{0, 0, s * .10f}, on);
     if (l.more & MF_FLAG) flagMast(d, mast, on);
     if (l.more & MF_GLOBE) column(d, mast, 3.3f, S(0x25282b, M_METAL, .45f, 0, .25f)), globe(d, mast, 3.5f, .20f);
