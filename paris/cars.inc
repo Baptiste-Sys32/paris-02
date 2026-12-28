@@ -989,6 +989,23 @@ struct CarKit {
     const vec3 u = norm(projPlane({0, 1, 0}, n));
     return mTrans(p + n * off) * mQuat(qbasis(cross(u, n), u));
   }
+  // What swings has its hinge at its front edge (doors), at the windscreen (bonnet) or at the roof (tailgate).
+  void hinges(CarModel &o) const {
+    for (int e = 0; e < 2; e++) {
+      if (c.cut[e].what != (e ? CarShape::DOOR_R : CarShape::DOOR_F)) continue;
+      const auto &q = c.cut[e].p;
+      const float y = .6f;
+      float x = -9;
+      for (size_t i = 0; i < q.size(); i++)
+        if (const vec4 a = q[i], b = q[(i + 1) % q.size()]; (a.y > y) != (b.y > y)) x = std::max(x, a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y));
+      if (vec3 p, n; find(CarShape::SIDE, x, y, p, n)) {
+        o.pivot[e ? VP_DOOR_RL : VP_DOOR_FL] = {x, y, .03f - p.z};
+        o.pivot[e ? VP_DOOR_RR : VP_DOOR_FR] = {x, y, p.z - .03f};
+      }
+    }
+    o.pivot[VP_HOOD] = {c.bonnet.back().x, c.bonnet.back().y - .02f, 0};
+    o.pivot[VP_TRUNK] = {c.crest.back().x, c.crest.back().y - .02f, 0};
+  }
   void build(CarModel &o, int lod, Mesh *all = nullptr) {
     lay();
     std::vector<CarShape::Cut> rings;
@@ -1010,6 +1027,7 @@ struct CarKit {
     houses(all ? *all : o.body, lod);
     if (all) return wheels(*all);
     fittings(o, lod);
+    hinges(o);
     if (lod) return stage(o.body);
     for (auto &g : c.glow)
       for (int side = 1; side >= -1; side -= 2) {
