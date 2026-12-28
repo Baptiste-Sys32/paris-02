@@ -315,7 +315,7 @@ Plants::Plants() {
         vec2 d, p = q.at(s, &d);
         p = p + vec2{-d.y, d.x} * (g * (q.hw + 1.1f));
         float y, room;
-        if (!settle(p, .95f, 1.5f, y, &room)) continue;
+        if (!settle(p, .95f, 1.5f, y, &room) || openingBy(p, .8f) >= 0) continue;  // not before the stairs of a station either
         const float h = z.r(8, 12);
         put({{p.x, y, p.y}, std::min(h * wideOf(k), std::max(room + .45f, h * wideOf(k) * .5f)), h, z.r(0, 6), (uint8_t)k, true});
       }

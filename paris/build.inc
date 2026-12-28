@@ -2074,7 +2074,7 @@ struct CityKit {
         if (stand && x > l.lo.x - 2 && x < l.hi.x + 2 && z > l.lo.y - 2 && z < l.hi.y + 2) stand = !Paris::inside(l.p, {x, z}) && Paris::toEdge(l.p, {x, z}) > 2;
       for (auto &e : C.path[t])
         if (stand && fabsf(e.a.x - x) < 28 && fabsf(e.a.y - z) < 28) stand = Paris::toLine({e.a, e.b}, {x, z}) > 1.7f;
-      if (!stand || plants().treeBy({x, z}, 11)) continue;
+      if (!stand || plants().treeBy({x, z}, 11) || openingBy({x, z}, .8f) >= 0) continue;  // nor before the stairs of a station
       const vec3 p{x, P.land(x, z) + CURB, z};
       if (nr) k.treeAt(kind, p, turn, w, h); else tree(p, w, h, kind, turn);
     }
