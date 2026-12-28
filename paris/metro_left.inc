@@ -140,6 +140,15 @@ void LookArt::left(const std::function<void(vec4 &, int, int, const std::functio
     }
     p.fill(0x9da1a3, 0, 0, 3, 240), p.fill(0x54585a, 157, 0, 3, 240);
   });
+  add(patchwork, 512, 512, [](Paint &p) {  // tiles in orange and yellow as they came to hand
+    static const unsigned c[] = {0xe78419, 0xd9720f, 0xf0982c, 0xe9b51e, 0xf4c62c, 0xcf6410};
+    Rng r(815);
+    p.all(0x6a3208);
+    for (int y = 0; y < 16; y++)
+      for (int x = 0; x < 16; x++) p.fill(c[r.chance(.62f) ? r.i(2) : 3 + r.i(2)], x * 32.f + 1, y * 32.f + 1, 30, 30);
+    for (int y = 0; y < 16; y++)
+      for (int x = 0; x < 16; x++) p.fill(0xffffff, x * 32.f + 3, y * 32.f + 26, 26, 2.4f, .25f);
+  });
 }
 
 // ---- things along the walls ----
@@ -285,6 +294,53 @@ void HallDress::blind(Dig &d, float at, float hw, float sill, float top, float, 
   } else
     for (float g : {-1.f, 1.f}) d.sign({at, (sill + top) * .5f, g * .012f}, 2 * hw, top - sill, {0, 0, g}, LookArt::mesh, .02f);
   if (w.fine) d.hard({at - hw, sill, -.03f}, {at + hw, top, .03f}, SF_METAL);
+}
+// ---- two rooms of their own, each with one track: the wall that parts them, as one sees it from the side g ----
+void HallDress::partition(float g, bool fine) const {
+  static constexpr float T = .09f;
+  const float foot = RAIL_BED - RAIL_UP, roof = h.split ? 2 * h.SP : h.CROWN;
+  const bool patch = strchr(k.has, 'o') != nullptr;
+  const HallSkin t = hallSkin(k.tile, k.wall, k.worn);
+  const Cuts all = along(-half + .02f, half - .02f);
+  const float low = 3.80f;  // the ceiling over the platform on that side
+  auto strip = [&](float y0, float y1, const Finish &f, float out = 0) { w.sweep(all, {{g * (T + out), UP + y0, 0}, {g * (T + out), UP + y1, 0}}, {g * 9, UP + (y0 + y1) * .5f, 0}, false, f); };
+  if (patch) {
+    laid(w.m, t.k, [&] { strip(foot, -.02f, t.f), strip(.15f, .33f, t.f), strip(3.53f, low + .02f, t.f); });
+    strip(-.02f, .15f, S(0xb5281f, M_TILE, .12f, 0, TI_FLAT / 8.f));
+    const int n = (int)roundf(2 * half / 3.2f);
+    const vec4 uv = Dig::inner(LookArt::patchwork);
+    for (int i = 0; i < n; i++) {
+      Dig d = here(-half + (i + .5f) * 2 * half / n);
+      const float X = half / n;
+      d.m.st = S(0xffffff, M_SIGN, .14f, .02f);
+      for (int j = 0; j < 2; j++) pane(d.m, {-g * X, .33f + j * 1.6f, g * T}, {g * X, .33f + j * 1.6f, g * T}, {g * X, 1.93f + j * 1.6f, g * T}, {-g * X, 1.93f + j * 1.6f, g * T}, {0, 0, g}, uv);
+    }
+    w.sheet(along(-half + .24f, half - .24f), {T, UP + low, 0}, {V(1, low) + .02f, UP + low, 0}, false, S(0xe4e0d5, M_PLAIN, .6f));
+  } else
+    laid(w.m, t.k, [&] { strip(foot, roof, t.f); });
+  if (!fine) return;
+  const bool gold = k.frame == 'l';
+  const float step = gold ? 7.2f : 12.4f, r = .10f;
+  const int n = (int)((2 * half - 3) / step);
+  for (int i = 0; i < n; i++) {
+    Dig d = here((i - (n - 1) * .5f) * step);
+    d.sign({0, 1.48f + k.ph * .5f, g * (T + .012f)}, k.pw, k.ph, {0, 0, g}, name, .05f);
+    if (i == n - 1 || patch) continue;
+    const float x = step * .5f, y0 = -.10f, y1 = gold ? 2.35f : 2.30f, z = g * (T + .006f);
+    if (gold) {  // the same frames as over the platform
+      static constexpr float X = 1.92f;
+      std::vector<Knot> e;
+      for (vec2 c : {vec2{1, -1}, vec2{1, 1}, vec2{-1, 1}, vec2{-1, -1}}) e.push_back({{x + c.x * (X + r), c.y > 0 ? y1 + r : y0 - r, z}, {c.x, c.y, 0}, {0, 0, g}});
+      leafy(d.m, e, r), palm(d.m, {x, y1 + 2 * r, z}, {1, 0, 0}, {0, 1, 0}, {0, 0, g}, X + r, true);
+      d.sign({x, (y0 + y1) * .5f, z + g * .008f}, 2 * X, y1 - y0, {0, 0, g}, Posters::wideAt(stn, 40 + i), .12f);
+    } else  // two sheets side by side
+      for (int j = 0; j < 2; j++) d.sign({x + (j - .5f) * 3.5f, (y0 + y1) * .5f, z}, 3.40f, y1 - y0, {0, 0, g}, Posters::wideAt(stn, 40 + 2 * i + j), .12f);
+  }
+  if (g < 0) return;
+  if (h.split)  // what a driver would see over the two vaults out of the tunnel, as in divide()
+    for (float e : {-1.f, 1.f}) w.curtain(w.cut(part(e * (half - .02f))), 0, -2.6f, 2.6f, {0}, [&](float, float v) { return vec2{UP + h.top(v) - .02f, std::max(UP + h.top(v) - .02f, w.tube.crown + .1f)}; }, e, tiles(TI_BORE, BORE_COL, .92f));
+  const int q = (int)ceilf(2 * half / 12);
+  for (int i = 0; i < q; i++) here(-half + (i + .5f) * 2 * half / q).hard({-half / q, foot - .3f, -T}, {half / q, roof, T}, SF_BRICK);
 }
 
 // What a hall has besides, by the letters of HallLook::has that only this file knows.

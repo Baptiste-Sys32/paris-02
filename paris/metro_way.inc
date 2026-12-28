@@ -891,8 +891,11 @@ void WayKit::hall() {
           }
           for (int i = 0; i < 3; i++)
             if (part_[i].size() > 1) sweep(all, part_[i], {w * C, UP + SP, 0}, false, i == 1 ? hallSkin('p', look->arch ? look->arch : 0xf1eee6, look->worn).f : kit.wall, true);
+        } else if (const HallLook *o = w < 0 ? hallLook(stn, true) : nullptr) {  // the left half has tiles of its own
+          const HallSkin s_ = hallSkin(o->tile, o->wall, o->worn);
+          laid(m, s_.k, [&] { sweep(all, p, {w * C, UP + SP, 0}, false, s_.f, true); });
         } else
-          sweep(all, p, {w * C, UP + SP, 0}, false, kit.wall, true);
+          laid(m, laid_, [&] { sweep(all, p, {w * C, UP + SP, 0}, false, kit.wall, true); });
         wall(rough, {w * R_, 0}, w, .75f, (twin ? RAIL_BED : UP) - .4f, UP + 3.2f, SF_BRICK);
         if (split && look->skirt) sweep(all, {{w * R_ - w * .012f, UP, 0}, {face[w < 0].across(.15f) - w * .012f, UP + .15f, 0}}, {0, UP, 0}, false, S(look->skirt, M_PLAIN, .2f));
       }

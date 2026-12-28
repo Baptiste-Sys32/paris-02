@@ -399,6 +399,7 @@ void HallDress::divide(bool fine) {
   const HallMid *q = nullptr;
   for (auto &r : HALL_MID)
     if (!strcmp(r.line, k.line) && !strcmp(r.name, k.name)) q = &r;
+  if (const HallLook *o_ = hallLook(stn, true); !q && o_) partition(1, fine), HallDress(w, *o_, h, stn).partition(-1, fine);
   if (!q) return;
   const float roof = h.split ? 2 * h.SP : h.CROWN, foot = RAIL_BED - RAIL_UP, step = 2 * half / q->bays, a = -step * .5f, b = step * .5f;
   const bool oval = q->kind != 0, gates = gateRow(stn, 1) != nullptr;

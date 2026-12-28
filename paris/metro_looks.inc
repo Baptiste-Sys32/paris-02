@@ -64,6 +64,7 @@ struct HallLook {
                          // S no bench along the whole wall but a piece of it under every row of seats,
                          // V low slabs of concrete across the vault near its ends, q the floor is black and shines, < this row is for the left side alone, and another one for the right
                          // O stones that carry the beams of I, and under some of those trays of blue metal,
+                         // W where HALL_MID has no row: a wall without openings between two sides that differ, see partition(). o its right face is a patchwork of orange and yellow tiles, and over that platform the ceiling is low and level
                          // Y spare rails between the tracks
   unsigned shell2 = 0;   // of every other shell, or of one bowl in a row
   unsigned wing = 0;     // V: the colour of the panel behind the seats
@@ -270,6 +271,10 @@ static const HallLook HALL_LOOK[] = {
     {"8", "Republique", 'D', 'b', 0, 0, 0, 0, 0, '-', 'e', 1.95f, .40f, 1.97f, nullptr, 'm', 0xdad7cc, 'm', 0xf4c51e, 5, 't', 0xe09a2c, 'a', 0xd9a22a, {"n s n s n p n B n s n s n v v n s n p n s n", "n p n s n s n v n s n p n s n B n s n s n p n"}, 0, TILE_WHITE, "red"},
     {"8", "Lourmel", 'W', 'b', .1f, 0, 0x1a2870, 0, 0x343436, '-', 't', 2.40f, .66f, 1.95f, "LOURMEL", 'l', 0xb8862e, 'm', 0xe9e8e3, 4, 'b', 0x1b1b1d, 'r', 0xe8e8e2, {"n s n p n s n v n s n p n s n b n s n p n s n", "n p n p n p p n p n p p n p n p n p n"}, 0, TILE_WHITE, "r", 0, 0, nullptr, 8},
     {"8", "Balard", 'W', 'b', 0, 0, 0x1a2870, 0, 0x5a3a26, 'c', 't', 2.10f, .62f, 1.95f, "BALARD", 'l', 0x774b32, 'a', 0xfac721, 4, 'b', 0x8d9092, 'c', 0xb9bcbe, {"n p p p n s n Z n p p n s n v n p p n s n", "n n n n n n n"}, 0, TILE_WHITE, "rK", 0, 0, nullptr, 8},
+    {"8", "La Motte-Picquet - Grenelle", 'B', 's', 0, 0, 0, 0, 0x6b3a28, '-', 'e', 1.50f, .55f, 1.95f, "La Motte-Picquet|Grenelle", 'm', 0xa9acae, 'a', 0xeac61e, 4, 'w', 0x9a9da0, 't', 0xc9cbc6, {"n s n p n s n p n v K K n s n p n s n p n s n", ""}, 0, TILE_WHITE, "roW"},
+    {"8", "La Motte-Picquet - Grenelle", 'B', 's', 0, 0, 0, 0, 0x6d7072, '-', 'e', 1.50f, .55f, 1.95f, "La Motte-Picquet|Grenelle", 'm', 0x3a3c3f, 'a', 0xf47723, 3, 'w', 0x9a9da0, 'a', 0xc8622a, {"", "n s n p n s n v v n s n p n s n p n b n s n"}, 0, TILE_WHITE, "re<"},
+    {"10", "La Motte-Picquet - Grenelle", 'D', 's', 0, 0, 0, 0, 0x6d7072, '-', 'e', 1.50f, .55f, 1.95f, "La Motte-Picquet|Grenelle", 'm', 0x3a3c3f, 'a', 0xf47723, 3, 'w', 0x9a9da0, 'a', 0xc8622a, {"n s n p n s n v n s n p n s n", ""}, 0, TILE_WHITE, "re"},
+    {"10", "La Motte-Picquet - Grenelle", 'D', 'b', 0, 0, 0x1a2870, 0, 0x4a4c4e, '-', 't', 2.70f, .72f, 1.94f, "LA MOTTE-PICQUET|GRENELLE", 'l', 0xb48f3b, 'm', 0xf07a24, 3, 'b', 0xc8641a, 'a', 0xd96f3c, {"", "n s n p n s n p n v n s n p n s n"}, 0, TILE_WHITE, "re<", 0, 0, nullptr, 8},
 };
 static const HallLook *hallLook(int stn, bool left = false) {  // left: what its left side has of its own, mostly nothing
   static const std::vector<const HallLook *> all = [] {
@@ -572,7 +577,7 @@ struct LookArt {
   inline static std::vector<vec4> plate;  // by row of HALL_LOOK
   inline static vec4 map[2], ways, ren, wells, tube, gaps, channel, sickle, rivets, box, long_, letters[2], vend, door, red, papers, potato[2], plant, field, foil[2], fan, warn, alarm, spots, arch, stele, mural[3], garden[3], holes, light, scenes, blue[2], screen[2], memorial, disks, threes, sparks, rings, leaves[3];
   inline static vec4 wing, strips, tray, arm;  // see metro_vaults.inc
-  inline static vec4 oval, slatted, wheels[2], mesh;  // see metro_left.inc
+  inline static vec4 oval, slatted, wheels[2], mesh, patchwork;  // see metro_left.inc
   inline static vec4 studs, port, scene[12], gear[2], points, script[3], bust, cloth, plates;
   inline static std::vector<vec4> under;  // by row of HALL_LOOK: the strip under the name
   inline static vec4 clay, crest, cabin[2];  // see metro_nine.inc
@@ -1700,6 +1705,7 @@ struct HallDress {
   void slabs() const;
   void lampLeft(float g, float v, float y, vec2 row) const;
   void stones() const;
+  void partition(float g, bool fine) const;
   void blind(Dig &d, float at, float hw, float sill, float top, float round, char back) const;
   void netting() const;
   void sheets9() const;
