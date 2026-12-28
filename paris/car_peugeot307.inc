@@ -54,7 +54,8 @@ static CarShape peugeot307Shape() {
   c.paints = {0x8e9499, 0x8e9499, 0x641622, 0x1a2542, 0x1a2542, 0xe9eae8, 0x74866f, 0x17191c, 0x4c5a68};
 
   // ---- finishes ----
-  const Finish paint = S(0xffffff, M_CARPAINT, .32f), rubber = S(0x16171a, M_PLAIN, .55f), strip = S(0x25272a, M_PLAIN, .58f), black = S(0x0a0b0c, M_PLAIN, .9f), band = S(0x0b0c0e, M_PLAIN, .10f), bright = S(0xb4b9be, M_METAL, .22f, 0, .85f),
+  const Finish paint = S(0xffffff, M_CARPAINT, .32f), shade = S(0x888888, M_CARPAINT, .5f),  // shade: the paint in a hollow under a handle
+               rubber = S(0x16171a, M_PLAIN, .55f), strip = S(0x25272a, M_PLAIN, .58f), black = S(0x0a0b0c, M_PLAIN, .9f), band = S(0x0b0c0e, M_PLAIN, .10f), bright = S(0xb4b9be, M_METAL, .22f, 0, .85f),
                clear = S(0xc8d2d6, M_PANE, .05f, 0, .02f), red = S(0xb8141c, M_PANE, .08f, 0, .50f);
   const int TUB = CarKit::TUB, UPPER = CarKit::UPPER;
   const vec3 cf{-.7071f, 0, .7071f}, cb{.7071f, 0, .7071f}, ac{0, 0, 1};
@@ -93,14 +94,14 @@ static CarShape peugeot307Shape() {
   c.cut.push_back({C::LAYER, C::CORNER_F, q.corner({{17, 492, 325, -1}, {24, 543, 358, -1}, {34, 572, 412, -1}, {128, 594, 640, -1}, {250, 604, 754, -1}, {334, 604, 792, -1}, {430, 598, 816, -1}, {474, 580, 822, -1}, {482, 545, 822, -1}, {456, 508, 816, -1}, {250, 487, 750, -1}, {128, 475, 636, -1}, {42, 468, 447, -1}, {22, 471, 352, -1}}), .009f, strip, {}, {}, 2, 0, TUB});
   // the slit of the grille under the bonnet: a painted bar through it, in the middle a mesh for the sign
   c.cut.push_back({C::LAYER, C::FRONT, q.front({{-50, 713, 0}, {384, 711, 0}, {398, 705, 6}, {366, 673, -1}, {270, 647, -1}, {130, 636, -1}, {-50, 633, 0}}), -.030f, black, {}, {}, 1, 0, TUB});
-  for (int k = -1; k < 2; k += 2) c.bar.push_back({C::FRONT, {k * .062f, .682f}, {k * .368f, .688f}, .0165f, -.008f, paint});
+  for (int k = -1; k < 2; k += 2) c.bar.push_back({C::FRONT, {k * .062f, .682f}, {k * .368f, .688f}, .0125f, -.008f, paint});
   c.cut.push_back({C::LAYER, C::FRONT, q.front({{-50, 720, 0}, {47, 720, 6}, {38, 636, 8}, {-38, 636, 0}, {-50, 642, 0}}), .006f, black, {}, {}, 0, 0, TUB});
   // the half moon under the plate, with its slats, and the black lip
   c.cut.push_back({C::LAYER, C::FRONT, q.front({{-50, 452, 0}, {505, 452, 0}, {524, 444, 10}, {495, 412, -1}, {430, 380, -1}, {281, 335, -1}, {130, 324, -1}, {-50, 322, 0}}), -.045f, black, {}, {}, 2, 0, TUB});
   c.grille.push_back({C::FRONT, q.front({{0, 450, 0}, {512, 450, 0}, {490, 412, 0}, {426, 382, 0}, {280, 338, 0}, {130, 327, 0}, {0, 325, 0}}), C::Grille::SLATS, .0245f, .0060f, -.012f, S(0x1f2124, M_PLAIN, .45f)});
   c.cut.push_back({C::LAYER, C::CORNER_F, q.corner({{490, 236, 770, 0}, {330, 246, 738, -1}, {184, 252, 650, -1}, {110, 254, 540, -1}, {72, 255, 420, -1}, {58, 255, 300, -1}, {48, 255, 0, -1}, {48, 255, -100, 0}, {-60, 80, -100, 0}, {490, 80, 770, 0}}), .004f, S(0x1b1c1e, M_PLAIN, .7f), {}, {}, 1, 0, TUB});
   // the lamps: long triangles that climb far up the wings
-  c.cut.push_back({C::LAMP, C::CORNER_F, q.corner({{77, 598, 433, 5}, {110, 622, 445, -1}, {148, 646, 460, -1}, {222, 690, 508, -1}, {317, 741, 584, -1}, {416, 794, 665, -1}, {468, 818, 722, -1}, {490, 822, 752, -1}, {486, 812, 772, -1}, {451, 788, 779, -1}, {412, 758, 776, -1}, {372, 728, 768, -1}, {325, 696, 752, -1}, {278, 668, 732, -1}, {200, 632, 667, -1}, {126, 606, 550, -1}}), .070f, clear, S(0xb8c0c6, M_METAL, .30f, 0, .72f), S(0x7a858c, M_METAL, .22f, 0, .40f), 2, 0, TUB});
+  c.cut.push_back({C::LAMP, C::CORNER_F, q.corner({{77, 598, 433, 5}, {110, 616, 445, -1}, {148, 640, 460, -1}, {222, 683, 508, -1}, {317, 734, 584, -1}, {416, 787, 665, -1}, {468, 812, 722, -1}, {490, 822, 752, -1}, {486, 812, 772, -1}, {451, 788, 779, -1}, {412, 758, 776, -1}, {372, 728, 768, -1}, {325, 696, 752, -1}, {278, 668, 732, -1}, {200, 632, 667, -1}, {126, 606, 550, -1}}), .070f, clear, S(0xb8c0c6, M_METAL, .30f, 0, .72f), S(0x7a858c, M_METAL, .22f, 0, .40f), 2, 0, TUB});
   const vec3 b0{q.x(285), .698f, .660f}, b1{q.x(170), .642f, .545f};
   c.cut.push_back({C::LAMP, C::CORNER_F, C::oval(b0, .066f, .052f, .2f, cf), 0, clear, {}, S(0xe2e8ea, M_METAL, .16f, 0, .45f), 1, 0, TUB, 1});
   c.cut.push_back({C::LAMP, C::CORNER_F, C::oval(b1, .040f, .030f, .2f, cf), 0, clear, {}, S(0xe2e8ea, M_METAL, .16f, 0, .45f), 0, 0, TUB, 1});
@@ -111,19 +112,19 @@ static CarShape peugeot307Shape() {
   c.cut.push_back({C::LAMP, C::CORNER_B, q.corner({{3684, 906, 791, 6}, {3770, 920, 761, -1}, {3856, 926, 721, -1}, {3963, 917, 654, -1}, {3996, 888, 566, -1}, {4005, 838, 505, -1}, {4024, 773, 497, -1}, {4044, 712, 495, 6}, {4006, 712, 643, -1}, {3943, 717, 721, -1}, {3883, 735, 766, -1}, {3819, 786, 787, -1}, {3741, 850, 799, -1}}), .050f, red, S(0xd83a3a, M_METAL, .30f, 0, .35f), S(0x860e16, M_PLAIN, .12f), 2, 0, TUB});
   // fine ribs in its outer third, and the bright upright line beside them
   c.grille.push_back({C::CORNER_B, q.corner({{3696, 902, 786, 0}, {3770, 915, 758, 0}, {3888, 918, 700, 0}, {3962, 722, 702, 0}, {3940, 724, 719, 0}, {3880, 742, 762, 0}, {3818, 790, 783, 0}, {3742, 850, 795, 0}}), C::Grille::SLATS, .0175f, .0014f, -.004f, S(0xe07070, M_PLAIN, .3f)});
-  c.bulb.push_back({{q.x(3998), .768f, .645f}, {.038f, .038f}, .038f, 2});
+  c.bulb.push_back({{q.x(3998), .768f, .645f}, {.038f, .038f}, .038f, 3});
   c.tailAt = {q.x(3930), .81f, .66f};
   // the hollow of the plate in the bumper, the oval hollow of the handle in the hatch
   c.cut.push_back({C::LAYER, C::BACK, q.front({{-50, 574, 0}, {318, 574, 14}, {330, 450, 24}, {-50, 440, 0}}), -.012f, paint, {}, {}, 0, 0, TUB});
-  c.cut.push_back({C::LAYER, C::BACK, C::oval({0, .752f, 0}, .080f, .040f, .55f, ac), -.012f, paint, {}, {}, 0, 0, TUB});
+  c.cut.push_back({C::LAYER, C::BACK, C::oval({0, .752f, 0}, .080f, .040f, .55f, ac), -.018f, shade, {}, {}, 0, 0, TUB});
   // ---- the sides ----
   c.cut.push_back({C::LAYER, C::SIDE, q.side({{1302, 512, 14}, {1298, 558, 14}, {2291, 586, 0}, {2293, 536, 0}}), .012f, strip, {}, {}, 1, 0, TUB});
   c.cut.push_back({C::LAYER, C::SIDE, q.side({{2302, 536, 0}, {2300, 586, 0}, {3058, 606, 14}, {3096, 600, 12}, {3064, 556, 14}}), .012f, strip, {}, {}, 1, 0, TUB});
   for (vec2 h : {vec2{2139, 832}, vec2{3117, 866}}) {  // handles: painted bars over a round hollow
-    c.cut.push_back({C::LAYER, C::SIDE, C::oval({q.x(h.x), h.y * .001f, 0}, .060f, .046f, 0, {1, 0, 0}, 8), -.016f, paint, {}, {}, 0, 0, TUB});
-    c.cut.push_back({C::LAYER, C::SIDE, C::oval({q.x(h.x), h.y * .001f + .001f, 0}, .107f, .0175f, .7f, {1, 0, 0}, 10), .016f, paint, {}, {}, 0, 0, TUB});
+    c.cut.push_back({C::LAYER, C::SIDE, C::oval({q.x(h.x), h.y * .001f, 0}, .060f, .046f, 0, {1, 0, 0}, 8), -.020f, shade, {}, {}, 0, 0, TUB});
+    c.cut.push_back({C::LAYER, C::SIDE, C::oval({q.x(h.x), h.y * .001f + .001f, 0}, .107f, .0175f, .7f, {1, 0, 0}, 6), .022f, paint, {}, {}, 0, 0, TUB});
   }
-  c.cut.push_back({C::LAYER, C::SIDE, C::oval({q.x(1150), .717f, 0}, .032f, .020f, 0, {1, 0, 0}, 8), .006f, S(0xc8ccce, M_PLAIN, .8f), {}, {}, 1, 0, TUB});
+  c.cut.push_back({C::LAYER, C::SIDE, C::oval({q.x(1150), .717f, 0}, .032f, .020f, 0, {1, 0, 0}, 6), .006f, S(0xc8ccce, M_PLAIN, .8f), {}, {}, 1, 0, TUB});
   c.cut.push_back({C::SEAM, C::SIDE, C::oval({q.x(3570), .904f, 0}, .070f, .070f, 0, {1, 0, 0}, 10), 0, {}, {}, {}, 0, 1, TUB});
   // ---- lights ----
   c.glow.push_back({LT_HEAD_R, C::CORNER_F, C::oval(b0, .062f, .050f, .2f, cf), 0xfff3dc, .55f});
@@ -143,9 +144,9 @@ static CarShape peugeot307Shape() {
   c.wiper = {{C::FRONT, {.50f, 1.012f}, {.10f, 1.030f}, {-.62f, 1.036f}}, {C::FRONT, {-.02f, 1.008f}, {.62f, 1.022f}, {.08f, 1.026f}}, {C::BACK, {.100f, 1.066f}, {.13f, 1.088f}, {.50f, 1.100f}}};
   c.stud = {{{q.x(657), .004f, .287f}, {.012f, .006f, .009f}, S(0x101112, M_PLAIN, .5f), C::BONNET}};
   C::Rim cap;  // the silver cap: eight rounded openings, wider at the rim, and four dark nuts
-  cap.kind = C::Rim::HOLES, cap.n = 8, cap.in = .165f, cap.out = .150f, cap.at = .725f, cap.egg = .45f, cap.dome = .04f, cap.rim = .625f, cap.f = S(0xaab0b4, M_METAL, .36f, 0, .55f), cap.cap = S(0x8f959a, M_METAL, .3f, 0, .5f), cap.capR = .15f, cap.nuts = 4;
+  cap.kind = C::Rim::HOLES, cap.n = 8, cap.in = .205f, cap.out = .200f, cap.at = .725f, cap.egg = .30f, cap.dome = .04f, cap.rim = .625f, cap.f = S(0xaab0b4, M_METAL, .36f, 0, .55f), cap.cap = S(0x8f959a, M_METAL, .3f, 0, .5f), cap.capR = .15f, cap.nuts = 4;
   c.rims = {cap};
-  c.exhaust = {q.x(4040), .262f, -.440f}, c.pipe = .020f;
+  c.exhaust = {q.x(3980), .290f, -.440f}, c.pipe = .020f;
   // ---- inside ----
   auto &i = c.cabin;
   i.helm = {.450f, .950f, -.37f}, i.helmR = .190f, i.helmTilt = .44f;
