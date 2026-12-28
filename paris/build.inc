@@ -2185,15 +2185,20 @@ struct CityKit {
     for (int i : dug) {
       if (i >= PIT) continue;
       const StairMouth &q = gMetro.mouth[i];
-      const vec2 c{(q.x0 + q.x1) * .5f, (q.z0 + q.z1) * .5f}, u = vec2{q.cs, q.sn} * ((q.x1 - q.x0) * .5f + 2.2f), v = vec2{-q.sn, q.cs} * ((q.z1 - q.z0) * .5f + 1.2f);
-      bool lawn = mine(c);
-      for (vec2 p : {c, c + u + v, c + u - v, c - u + v, c - u - v}) {
-        const int g = C.soilAt(p.x, p.y);
-        lawn &= g == City::COVER + Paris::LAWN || g == City::COVER + Paris::WOOD;
+      const vec2 c{(q.x0 + q.x1) * .5f, (q.z0 + q.z1) * .5f};
+      if (!mine(c)) continue;
+      for (float more : {1.6f, 0.f}) {  // where there is grass enough as wide as people need who wait there and pass one another. A path may touch it, or the pavement at the edge of the lawn
+        const vec2 u = vec2{q.cs, q.sn} * ((q.x1 - q.x0) * .5f + 2.2f + more), v = vec2{-q.sn, q.cs} * ((q.z1 - q.z0) * .5f + 1.2f + more);
+        int grass = 0, other = 0;
+        for (vec2 p : {c, c + u + v, c + u - v, c - u + v, c - u - v}) {
+          const int g = C.soilAt(p.x, p.y);
+          grass += g == City::COVER + Paris::LAWN || g == City::COVER + Paris::WOOD, other += g == City::COVER + Paris::PARK || (g == City::PAVED && len(p - c) > 1);
+        }
+        if (!grass || grass + other < 5) continue;
+        m.st = flags();
+        quadOn(c - u + v, c + u + v, c + u - v, c - u - v, CURB + .06f);  // a finger's breadth over the grass
+        break;
       }
-      if (!lawn) continue;
-      m.st = flags();
-      quadOn(c - u + v, c + u + v, c + u - v, c - u - v, CURB + .06f);  // a finger's breadth over the grass
     }
   }
   void build(int a) {

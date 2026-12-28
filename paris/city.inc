@@ -552,6 +552,7 @@ struct City {
       std::vector<Gate> gate;
       auto turn = [](vec2 p, vec2 q, vec2 r) { return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); };
       for (auto &w : P.walk) {
+        if (w.own) continue;
         for (size_t k = 1; k < w.p.size(); k++) {
           const vec2 u = w.p[k - 1], v = w.p[k];
           if (std::max(u.x, v.x) < a.lo.x || std::min(u.x, v.x) > a.hi.x || std::max(u.y, v.y) < a.lo.y || std::min(u.y, v.y) > a.hi.y) continue;

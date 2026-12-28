@@ -40,6 +40,7 @@ struct Paris {
     bool steps, park;
     std::vector<vec2> p;
     float wide = 0;  // where a stair is broader than most
+    bool own = false;  // laid by lawns(), not from the plan: no reason for railings round the grass
     float half() const { return wide > 0 ? wide : park ? 1.1f : steps ? 1.6f : 2.2f; }  // of what is paved or stepped
   };
   struct Mouth {  // where a street for walkers begins: on the kerb of a road, d leads into it
@@ -295,6 +296,7 @@ struct Paris {
       p.p = {q(a), q(b)}, p.size = (float)r.num(1);
     }
     heights(r);
+    lawns();
     suburbs();
     bends();
     corners();
@@ -582,6 +584,20 @@ struct Paris {
       front.resize(w);
       front.insert(front.end(), fresh.begin(), fresh.end());
     }
+  }
+  // Some stairs of the metro come up on grass, for the plan knows no streets there: paths of gravel from them to the next pavement.
+  void lawns() {
+    static const std::vector<vec2> WAY[] = {
+        {{-1303.3f, 3934.4f}, {-1291, 3929}, {-1262, 3880}, {-1250, 3830}, {-1249, 3817.5f}, {-1247.6f, 3805}, {-1247, 3788}, {-1254, 3738}, {-1238, 3690}, {-1182, 3562}, {-1128, 3482}, {-1096, 3438}, {-1074, 3402}, {-1053, 3370}, {-1042, 3352}, {-1036, 3340}, {-1033, 3336.4f}},  // Mairie de Montrouge: from the last one past the others and the cemetery to the boulevards
+        {{-1312.6f, 3924.8f}, {-1315.5f, 3932}, {-1306, 3939}, {-1303.3f, 3934.4f}},
+        {{-1257.6f, 3814.2f}, {-1249, 3817.5f}},
+        {{-1251.3f, 3802.3f}, {-1247.6f, 3805}},
+        {{-1303.3f, 3759.3f}, {-1297, 3746}, {-1286, 3738}, {-1273, 3739.8f}, {-1254, 3738}},
+        {{4102.6f, -2703.5f}, {4105.6f, -2699.3f}, {4106.2f, -2693.7f}},  // Place des Fetes: both open to the lawn, and the way to the shops leads between them
+        {{4105.6f, -2699.3f}, {4099.7f, -2696}, {4096.6f, -2695}},
+        {{-1596.5f, -4190.3f}, {-1592.5f, -4181}, {-1597, -4165}, {-1630, -4100}, {-1635, -4089}, {-1638.5f, -4085.5f}},  // Pont Cardinet
+    };
+    for (auto &p : WAY) walk.push_back({0, false, true, p, 0, true});
   }
   // The streets end with the city, the plan of the parks and squares does not: those out there, in the middle of nowhere, are left out.
   void suburbs() {
