@@ -1393,6 +1393,7 @@ struct HallDress {
       for (size_t i = 0; i + 1 < side.size(); i++)
         if (strchr("bBLvtgSCMWQPe", side[i].what) || strchr("bBLvtgSCMWQPe", side[i + 1].what)) continue;  // nor inside a box
         else if (const float q = (side[i].u + side[i].len * .5f + side[i + 1].u - side[i + 1].len * .5f) * .5f; fabsf(q - x) < off) off = fabsf(q - x), to = q;
+      if (h.wide && g < 0) to = x < 0 ? -11.8f : 11.8f;  // between the seats and the names in the middle of the island
       Dig d = here(to);
       const float v = s.form == 1 ? (h.mod ? lampV(g) : g * 1.75f) : h.twin ? g * 5.6f : h.wide && g < 0 ? -ISLE_MID : V(g, 2.4f) - g * .32f;
       d.block({-.05f, 2.27f, v - .28f}, {.05f, 2.46f, v + .28f}, S(0xf2c21a, M_PLAIN, .4f));
