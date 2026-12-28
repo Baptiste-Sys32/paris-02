@@ -263,7 +263,11 @@ struct RoomGraph {
     float at, a, b, y0, y1, open;
   };
   static const Shaft *shaftOf(int i, int *mate = nullptr) {
-    static const Shaft ROOM_SHAFT[] = {{"Cite", 0, 23.4f, 9.4f, 8.4f, -13.4f, 4.35f, 5.1f}};
+    static const Shaft ROOM_SHAFT[] = {
+        {"Cite", 0, 23.4f, 9.4f, 8.4f, -13.4f, 4.35f, 5.1f},
+        {"Saint-Michel", 0, 18.2f, 7.7f, 8.8f, -9.5f, 3.6f, 4.4f},
+        {"Saint-Michel", 2, 15.9f, 5.3f, 8.8f, -9.5f, .75f, 3.1f},  // a passage goes over it
+    };
     const RoomGroupRow &g = ROOM_GROUP[ROOM_WAY[i].group];
     for (auto &q : ROOM_SHAFT)
       if (const int j = i - g.way0 - q.way; (j == 0 || j == 1) && !strcmp(q.name, g.name)) {

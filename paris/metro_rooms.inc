@@ -919,7 +919,7 @@ struct RoomBuild : RoomPieces {
     }
     d.lamp({0, q.y1 - 2.0f, 0}, NEON * 1.7f, 13);
     for (int l = 0; l < 4; l++) {
-      const float s = l & 1 ? 1.f : -1.f, y = l < 2 ? -3.0f : -8.4f, x = l < 2 ? 0 : s * 2.f;
+      const float s = l & 1 ? 1.f : -1.f, y = lerp(q.y0, q.y1, l < 2 ? .585f : .28f), x = l < 2 ? 0 : s * 2.f;
       const float v = s * q.b * sqrtf(1 - x * x / (q.a * q.a));
       d.block({x - .03f, y + .1f, v}, {x + .03f, y + .16f, v - s * .45f}, rib), d.m.st = S(0xfff3dc, M_GLOW, .4f, .15f), d.m.ball({x, y - .08f, v - s * .42f}, {.17f, .17f, .17f}, 10, 7);
       d.lamp({x, y - .3f, v - s * 1.3f}, NEON * 1.2f, 10);
