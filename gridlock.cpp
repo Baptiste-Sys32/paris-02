@@ -2899,11 +2899,16 @@ struct Renderer {
     mat4 x;
     vec4 tint;
     int def, thin;
+    bool rooted;
   };
   std::vector<Inst> insts;
+  // Trees stand still but for their leaves, which stir by less than a point of the two middle shadow maps: there they belong to what is kept. rooted: on while
+  // one is queued. plant: queues all that are about a place, wherever he looks.
+  bool rooted = false;
+  std::function<void(vec3)> plant;
   int thin = 0;  // thin: how many of a pixel's four samples to leave out, for things that stand in the way of the camera
   // Queue a mesh for this frame. tint.rgb multiplies car paint (tint.w > 0 turns it on); def is a row of the deformation texture, or -1.
-  void inst(const GpuMesh *m, const mat4 &x, vec4 tint = {1, 1, 1, 0}, int def = -1) { insts.push_back({m, x, tint, def, thin}); }
+  void inst(const GpuMesh *m, const mat4 &x, vec4 tint = {1, 1, 1, 0}, int def = -1) { insts.push_back({m, x, tint, def, thin, rooted}); }
   // Uploads one vehicle's lattice for this frame (displacement of each node in the body frame, metres; node (i, j, k) is at index (i * LY + j) * LZ + k) and
   // returns the row to pass to inst(), or -1 when the frame is full.
   std::vector<vec4> defs;
@@ -3720,13 +3725,24 @@ struct Renderer {
   // Sorts the queue by mesh so that every pass can draw each mesh once.
   void sortInsts() {
     std::stable_sort(insts.begin(), insts.end(), [](const Inst &a, const Inst &b) { return a.m < b.m; });
-    iv.clear();
     sph.clear();
     for (auto &i : insts) {
       vec3 c = xform(i.x, i.m->c);
       float s = len(vec3{i.x.m[0], i.x.m[1], i.x.m[2]});
       sph.push_back({c.x, c.y, c.z, (len(i.m->h) + (i.def >= 0 ? .4f : 0)) * std::max(s, .01f)});
     }
+  }
+  std::vector<Batch> trees(const Cull &cu, vec3 eye, float fine) {  // those a kept map needs: the near or the far shape, as he sees them
+    std::vector<Inst> now;
+    std::vector<vec4> ball;
+    now.swap(insts);
+    ball.swap(sph);
+    plant(eye);
+    sortInsts();
+    auto o = pick(cu, eye, .004f, fine);
+    insts.swap(now);
+    sph.swap(ball);
+    return o;
   }
   Veil veil;
   std::vector<vec4> air_;                                // what FS_AIR needs: the lights in view that show in the air
@@ -3757,14 +3773,14 @@ struct Renderer {
     for (auto &q : w) veil.wall(q.p);
     veil.finish();
   }
-  // Instances inside a view, grouped by mesh and detail. small and fine as in see(); whole things below these sizes go as well.
-  std::vector<Batch> pick(const Cull &cu, vec3 eye, float small, float fine = 0, float maxD = 1e9f, const Veil *veil = nullptr, int only = -1, const Fall *fall = nullptr) {
+  // Instances inside a view, grouped by mesh and detail. small and fine as in see(); whole things below these sizes go as well. all: with the rooted ones.
+  std::vector<Batch> pick(const Cull &cu, vec3 eye, float small, float fine = 0, float maxD = 1e9f, const Veil *veil = nullptr, int only = -1, const Fall *fall = nullptr, bool all = true) {
     std::vector<Batch> o;
     static std::vector<InstV> by[LODS];
     for (size_t i = 0; i < insts.size();) {
       const GpuMesh *m = insts[i].m;
       for (; i < insts.size() && insts[i].m == m; i++) {
-        if (only >= 0 && insts[i].thin != only) continue;
+        if ((only >= 0 && insts[i].thin != only) || (!all && insts[i].rooted)) continue;
         const vec4 &s = sph[i];
         vec3 c{s.x, s.y, s.z};
         float d = std::max(0.f, len(c - eye) - s.w), sz = std::max(fine, small * d);
@@ -3837,7 +3853,7 @@ struct Renderer {
   }
   // at: the middle of the map. Detail finer than a 400th of the distance from there is left out: the sun is no point, and the shadow of something that far off
   // is softer than that.
-  void cast(const mat4 &vp, bool still_, const std::vector<Batch> *moving, float fine, const vec3 *at, const Fall *fall) {
+  void cast(const mat4 &vp, bool still_, const std::vector<Batch> *moving, float fine, const vec3 *at, const Fall *fall, const std::vector<Batch> *kept = nullptr) {
     Cull cu(vp, false);
     static std::vector<const GpuMesh *> dy;
     dy = {&dyn};
@@ -3854,7 +3870,7 @@ struct Renderer {
           if ((f == FM_CUT) == (cut == 1)) {
             solidSides(f, false);
             play(f);
-            if (k) play(*moving, f);
+            if (k ? moving : kept) play(k ? *moving : *kept, f);
           }
       }
     }
@@ -3944,6 +3960,7 @@ struct Renderer {
     airLights(v.eye, fwd);
     gridLights(v.eye);
     lights.clear();
+    iv.clear();
     sortInsts();
     // which shadow maps need work: the sun moves in steps of a thirtieth of a degree, the big maps take turns
     static const float R[CASC] = {12, 48, 175, 760}, SNAP[CASC] = {0, 8, 24, 110};
@@ -3990,7 +4007,7 @@ struct Renderer {
     auto TX = [crude, this](int c) { return R[c] / SM * crude; };
     const Cull view(VP, true);
     hang(view, VP, v.eye);
-    std::vector<Batch> inMain = pick(view, v.eye, px, 0, 1e9f, &veil, 0), inMirror, inSh[3], inThin[3];
+    std::vector<Batch> inMain = pick(view, v.eye, px, 0, 1e9f, &veil, 0), inMirror, inSh[3], inThin[3], inKeep[3];
     bool any = false;
     for (auto &q : insts) any |= q.thin > 0;
     if (any)
@@ -4004,7 +4021,9 @@ struct Renderer {
     }
     auto falls = [&](int c) { return mirror || c > 2 ? nullptr : &fall[c]; };  // a puddle shows things that the view itself does not
     if (lit)
-      for (int c = 0; c < 3; c++) inSh[c] = pick(Cull(fr.sh[c], false), v.eye, c ? .004f : FAINT, TX(c), 1e9f, nullptr, -1, falls(c));
+      for (int c = 0; c < 3; c++) inSh[c] = pick(Cull(fr.sh[c], false), v.eye, c ? .004f : FAINT, TX(c), 1e9f, nullptr, -1, falls(c), !c || !plant);
+    for (int c = 1; c < 3; c++)
+      if (redo[c] && plant) inKeep[c] = trees(Cull(fr.sh[c], false), v.eye, TX(c));
     glBindBuffer(GL_ARRAY_BUFFER, ivb);
     if (!iv.empty()) glBufferData(GL_ARRAY_BUFFER, iv.size() * sizeof(InstV), iv.data(), GL_STREAM_DRAW);
     tex(TU_DEF, GL_TEXTURE_2D, defTex);
@@ -4049,7 +4068,7 @@ struct Renderer {
         if (redo[c]) {
           glBindFramebuffer(GL_FRAMEBUFFER, keepFb[c - 1]);
           glClear(GL_DEPTH_BUFFER_BIT);
-          cast(M_, true, nullptr, TX(c), &cs[c].at, nullptr);
+          cast(M_, true, nullptr, TX(c), &cs[c].at, nullptr, &inKeep[c]);
         }
         if (c == 2 && !redo[2] && (farTurn = !farTurn)) continue;  // what moves more than fifty metres away may do so every other picture
         glBindFramebuffer(GL_READ_FRAMEBUFFER, keepFb[c - 1]);
@@ -42102,7 +42121,9 @@ struct World {
         if ((q.kind < PR_TREES && (L > far_p || (PROPS[q.kind].h < 1.6f && L > far_p * .524f))) || dot(d, fwd) < -30) continue;  // trees stand as far as the tile does
         mat4 X = mAt(q.p, q.yaw);
         if (q.kind >= PR_TREES) {
+          R.rooted = true;
           R.inst(L > 58 ? &treeFar[q.kind - PR_TREES] : &propMesh[q.kind], X * mStretch({q.wide, q.tall, q.wide}));
+          R.rooted = false;
           continue;
         }
         if (propMesh[q.kind].n) R.inst(&propMesh[q.kind], X);
@@ -42110,6 +42131,14 @@ struct World {
         if ((q.kind == PR_LAMP || q.kind == PR_OLDLAMP) && gEnv.lamps()) R.lamp(xform(X, q.kind == PR_OLDLAMP ? vec3{0, Kit::OLD_BULB, 0} : NEW_YORK ? vec3{2.32f, 7.7f, 0} : vec3{Kit::ARM, Kit::BULB, 0}));
       }
     }
+    if (!NEW_YORK && !R.plant)
+      R.plant = [this](vec3 eye) {
+        for (auto &t : tile)
+          if (t->state == Tile::LIVE)
+            for (int i = t->prop0; i < t->prop0 + t->nprop; i++)
+              if (const Prop &q = props[i]; q.kind >= PR_TREES && !q.broken)
+                R.inst(len(q.p - eye) > 58 ? &treeFar[q.kind - PR_TREES] : &propMesh[q.kind], mAt(q.p, q.yaw) * mStretch({q.wide, q.tall, q.wide}));
+      };
     if (gEnv.lamps() && !R.deep)
       for (auto &e : emit)
         if (e.kind == 6) R.lamp(e.p);
