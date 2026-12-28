@@ -145,13 +145,13 @@ static CarShape model3Shape() {
   c.glow.push_back({LT_IND_R, C::CORNER_B, q.corner({{4262, 902, 805, 0}, {4372, 903, 758, 0}, {4376, 872, 768, 0}, {4306, 868, 806, 0}}), 0xff9a1e, .22f});
   c.glow.push_back({LT_REV, C::CORNER_B, q.corner({{4448, 888, 706, 0}, {4446, 828, 725, 0}, {4466, 827, 712, 0}, {4469, 872, 700, 0}}), 0xf4f8ff, .26f});
   // ---- fitted to it ----
-  c.mirror = {q.x(1712), .983f, .950f}, c.mirrorHalf = {.072f, .051f, .098f};
+  c.mirror = {q.x(1712), .983f, .950f}, c.mirrorHalf = {.080f, .058f, .102f}, c.mirrorFlat = true;
   c.mirrorF = paint;
   c.plateF = {.416f, .012f}, c.plateR = {.735f, .014f}, c.plateOnR = VP_TRUNK;
   c.badgeF = {.655f, .003f}, c.badgeR = {.900f, .003f}, c.badge = {.030f, .012f};
   c.aerial = {0, 0, 2};
   C::Rim nova, photon;  // nineteen inch in silver, five pairs of leaning blades; eighteen inch with dark covers, seven wide sectors
-  nova.n = 5, nova.pair = .62f, nova.in = .085f, nova.out = .150f, nova.twist = -.30f, nova.rim = .735f, nova.dome = -.12f, nova.nuts = 5, nova.capR = .13f, nova.f = S(0xaeb3b8, M_METAL, .24f, 0, .85f);
+  nova.n = 5, nova.pair = .62f, nova.in = .085f, nova.out = .150f, nova.twist = -.30f, nova.rim = .735f, nova.dome = -.12f, nova.nuts = 5, nova.capR = .13f, nova.f = S(0xced2d6, M_METAL, .28f, 0, .55f), nova.disc = photon.disc = S(0x2b2d30, M_METAL, .55f, 0, .4f);
   photon.n = 7, photon.in = .11f, photon.out = .33f, photon.twist = -.16f, photon.rim = .690f, photon.dome = .05f, photon.nuts = 0, photon.capR = .13f, photon.f = S(0x34383c, M_METAL, .42f, 0, .45f), photon.cap = S(0x1a1c1e, M_PLAIN, .35f);
   c.rims = {nova, photon, nova};
   c.engine = C::NO_ENGINE;
@@ -162,7 +162,7 @@ static CarShape model3Shape() {
   i.floor = .205f, i.firewall = 1.03f;
   i.dash = {{.98f, .895f}, {.86f, .902f}, {.735f, .892f}, {.700f, .870f}, {.700f, .815f}, {.712f, .745f}, {.735f, .675f}, {.800f, .610f}, {.95f, .540f}};
   i.brow = 2;
-  i.plain = true;
+  i.plain = i.whole = true;
   i.rear = {-.80f, .55f, 0}, i.bench = .64f;
   i.shelf = 1.045f, i.shelfX0 = -1.18f, i.shelfX1 = -1.97f;
   i.screen = {.640f, .925f, .186f, .122f}, i.screenZ = 0;
