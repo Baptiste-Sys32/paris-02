@@ -1874,7 +1874,7 @@ struct CarKit {
       auto M = [&](vec3 p) { return vec3{p.x, p.y, p.z * side}; };
       for (auto &q : t) {
         if (q.part == GONE || q.top >= 0) continue;
-        const Finish f = q.sheet == ROOF ? C.roof : q.sheet == UPPER ? C.pillar : q.part == FDOOR || q.part == RDOOR ? C.door : C.dashLow;
+        const Finish f = q.sheet == ROOF ? C.roof : q.sheet == UPPER ? C.pillar : q.part == FDOOR || q.part == RDOOR ? C.door : q.part == BODY && q.p[0].x < s.axR ? S(0x1a1b1d, M_PLAIN, .85f) : C.dashLow;  // the boot is dark: when a rear bumper is lost one sees its lining from outside
         Weld &w = on(partOf(o, q.part == NOSE || q.part == TAIL_ ? (int)BODY : q.part, side));
         vec3 p[MAX];
         uint32_t v[MAX];
