@@ -86084,7 +86084,9 @@ inline void Traffic::ponder(int i, float dt) {
           a.haltLane = a.plan[0];
           a.haltS = std::min(s + VEH[a.kind].axF * .6f, l.len - 7);
           a.haltT = r.r(7, 13);
-          a.haltLat = std::max(0.f, gMap.road[l.road].hw - gMap.road[l.road].fwd[l.idx] - 1.27f - .45f);
+          const Road &rd = gMap.road[l.road];
+          const auto &of = rd.fwd.size() == (size_t)l.idx + 1 ? rd.fwd : rd.back;  // a stop is at the outermost lane, so its side is the one with that many
+          a.haltLat = std::max(0.f, rd.hw - ((size_t)l.idx < of.size() ? of[l.idx] : 0.f) - 1.27f - .45f);
           break;
         }
     } else if (taxiCab(a.kind) && l.right < 0 && a.s > 8 && end > 34 && a.age > 6 &&
