@@ -649,7 +649,7 @@ void WayKit::skyHall(const HallLook &look, const HallShape &h, int stn) {
           d.hard({std::min(0.f, -g * TH), HallDoor::H, q_.x}, {std::max(0.f, -g * TH), lower(R) + .3f, q_.y}, SF_BRICK), x = q_.y;
         }
         if (x < b - .02f) d.hard({std::min(0.f, -g * TH), RAIL_BED - UP - .3f, x}, {std::max(0.f, -g * TH), lower(R), b}, SF_BRICK);
-        for (auto *q_ : dd) d.sign({-g * (TH + .03f), 3.22f, (q_->v0 + q_->v1) * .5f}, 1.3f, .30f, {-g, 0, 0}, MetroSigns::out, .05f);
+        for (auto *q_ : dd) waysSign(d, {-g * (TH + .03f), 3.22f, (q_->v0 + q_->v1) * .5f}, 1.3f, .30f, -g, hallWays(stn, [&](const HallDoor &o) { return o.way == q_->way; }), .05f, 1.9f);
         for (int i = 0; i < 2; i++) d.block({-g * .06f - .03f, .38f + i * .5f, std::min(w * (E - .02f), w * (E - .55f))}, {-g * .06f + .03f, .44f + i * .5f, std::max(w * (E - .02f), w * (E - .55f))}, S(0xd8b020, M_METAL, .5f));
       }
       // a pier of stone at the corner, under a rounded cap

@@ -651,10 +651,9 @@ struct LookArt {
         p.fill(0xf2f2ee, 0, 0, w, foot), p.fill(0x101d55, 0, foot - 1.5f, w, 1.5f);
         const bool star = k.text != nullptr;
         const unsigned c[] = {0x0064b0, 0x83c491, 0xe2231a};
-        const char *s_[] = {"2", "6", "A"};
+        const char *s_[] = {"2", "6", "A"};  // no arrows: the same plate hangs all along the platform, and the way lies now left, now right
         for (int i = 0; i < 3; i++) {
           const float x = w * (.05f + i * .32f), y = foot * .46f, r = foot * .33f;
-          p.poly(0x101d55, {{x, y}, {x + r * 1.2f, y + r}, {x + r * 1.2f, y - r}}), p.fill(0x101d55, x + r, y - r * .25f, r * 1.2f, r * .5f);
           if (star) p.disc(c[i], x + r * 4, y, r * 1.1f), p.text(s_[i], font, r * 1.6f, x + r * 4, y, i == 1 ? 0x101010 : 0xffffff);
           else p.text(i == 0 ? "Exit" : i == 1 ? "Tickets" : "Services", font, foot * .58f, x + r * 3, y, 0x101d55, w * .2f, -1);
           if (i) p.fill(0x9fa3a6, w * (.02f + i * .32f), 0, 2, foot - 2);
@@ -835,10 +834,9 @@ struct LookArt {
     A.add(warn, 150, 38, [](Paint &p) { p.all(0xf2c21a), p.frame(0x17171a, 1.5f, 2), p.text("KEEP OFF THE TRACK", F_HELV, 13, 75, 25, 0x17171a, 138), p.text("Danger of death", F_HELV, 10, 75, 11, 0xb01818, 130); });
     A.add(ways, 560, 34, [](Paint &p) {  // small signs in a row between the name and the maps
       p.all(0xf2f2ee), p.fill(0x141f66, 0, 0, 168, 34), p.fill(0x9fa3a6, 168, 0, 6, 34), p.fill(0x9fa3a6, 380, 0, 6, 34);
-      auto arrow = [&](float x, unsigned c) { p.fill(c, x + 6, 15, 14, 4), p.poly(c, {{x, 17}, {x + 9, 25}, {x + 9, 9}}); };
-      arrow(8, 0xffffff), p.text("Exit", F_HELV, 22, 40, 17, 0xffffff, 110, -1);
-      arrow(184, 0x141f66), p.disc(0x35c5d2, 222, 17, 11), p.text("T", F_HELV, 16, 222, 17, 0xffffff), p.text("Tickets", F_HELV, 20, 242, 17, 0x141f66, 120, -1);
-      arrow(396, 0x141f66), p.disc(0x35c5d2, 434, 17, 11), p.text("i", F_HELV, 17, 434, 17, 0xffffff), p.text("Services", F_HELV, 20, 454, 17, 0x141f66, 100, -1);
+      p.text("Exit", F_HELV, 22, 40, 17, 0xffffff, 110, -1);  // no arrows: it hangs on both sides of the way out
+      p.disc(0x35c5d2, 222, 17, 11), p.text("T", F_HELV, 16, 222, 17, 0xffffff), p.text("Tickets", F_HELV, 20, 242, 17, 0x141f66, 120, -1);
+      p.disc(0x35c5d2, 434, 17, 11), p.text("i", F_HELV, 17, 434, 17, 0xffffff), p.text("Services", F_HELV, 20, 454, 17, 0x141f66, 100, -1);
     });
     A.add(alarm, 144, 46, [](Paint &p) { p.all(0xf2c21a), p.text("ALARM", F_HELV, 30, 72, 23, 0x17171a, 130); });
     // maps: the network, and the streets around
@@ -1612,20 +1610,21 @@ struct HallDress {
     }
   }
   // What hangs over the platform: where the trains go, and the way out.
-  void boards(float g, const vec4 &to, const bool *ways) const {
+  void boards(float g, const vec4 &to, const HallWays *ways) const {
     const float v = s.form == 1 && !h.mod ? g * 1.75f : lampV(g), H = std::min(2.47f, lampY() - .30f), roof = k.lamp == 'a' ? 2.96f : k.lamp == 'c' ? lampY() + .01f : h.top(v);
     for (float x0 : {-half * .52f, half * .52f}) {
       for (int e = 0; e < 2; e++) {
-        const float x = x0 - (e ? sgn(x0) * 5.5f : 0), wide = e ? 1.3f : 1.7f, high = e ? .34f : .40f;
-        if (e && !ways[0] && !ways[1]) continue;
+        const float x = x0 - (e ? sgn(x0) * 5.5f : 0), high = e ? .34f : .40f, wide = e ? std::max({waysWide(ways[0], 1.3f, .34f), waysWide(ways[1], 1.3f, .34f), 1.3f}) : 1.7f;
+        if (e && !ways[0].any() && !ways[1].any()) continue;
         bool told = false;  // stairs through the platform have a board of their own that says so
         for (auto &q : hallDoors(stn)) told |= (q.kind == HallDoor::DOWN || q.kind == HallDoor::UP) && (q.v0 + q.v1) * g > 0 && fabsf(q.u0 - x) < 4;
         if (e && told) continue;
         Dig d = here(x);
         d.block({-.05f, H - high * .5f - .02f, v - wide * .5f - .03f}, {.05f, H + high * .5f + .02f, v + wide * .5f + .03f}, S(0xe2e4e6, M_METAL, .4f));
         for (float f : {-1.f, 1.f}) {
-          const bool out = ways[f < 0];  // read on the way to that end
-          if (!e || out) d.sign({f * .056f, H, v}, wide, high, {f, 0, 0}, e ? MetroSigns::out : to, .06f);
+          const HallWays &on = ways[f < 0];  // read on the way to that end
+          if (e && on.any()) waysSign(d, {f * .056f, H, v}, 1.3f, high, f, on, .06f);
+          else if (!e) d.sign({f * .056f, H, v}, wide, high, {f, 0, 0}, to, .06f);
           else d.sign({f * .056f, H, v}, high * .9f * k.pw / k.ph > wide ? wide : high * .9f * k.pw / k.ph, std::min(high * .9f, wide * k.ph / k.pw), {f, 0, 0}, name, .06f);
         }
         for (float z : {-.4f, .4f}) rod(d, 0, v + z * wide, H + high * .5f, k.lamp == 'a' || k.lamp == 'c' ? roof : h.hang(x, v + z * wide, half), .014f, black);

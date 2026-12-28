@@ -842,6 +842,15 @@ struct RoomGraph {
     }
     put(r), put(doorAt(q, B, 0));
   }
+  // Does the way from a spot to a goal go over a platform he does not stand on yet? Nobody is sent to the street like that: the exits that lie behind trains are told where one can walk to them.
+  bool overPlatform(int gi, int from, int goal) const {
+    const Net &g = net[gi];
+    for (int i = from, n = 0; n < 300 && g.next[goal][i] >= 0; n++) {
+      i = g.out[i][g.next[goal][i]].to;
+      if (g.spot[i].stn >= 0) return true;
+    }
+    return false;
+  }
   // The way on foot from a spot to one of the goals of its net: points and how one gets to each, 0 walking, 1 on stairs, 2 on an escalator, 3 through a gate. right_: people keep so far to the right.
   void walk(int gi, int from, int goal, std::vector<vec3> &o, std::vector<int> &kind, float right_ = 0) const {
     const Net &g = net[gi];

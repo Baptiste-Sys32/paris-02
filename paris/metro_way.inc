@@ -74,6 +74,44 @@ static const std::vector<HallDoor> &hallDoors(int stn) {
   return all[stn];
 }
 
+// Where the ways behind the doors of a platform lead: to the street or not, and to which other lines.
+struct HallWays {
+  bool out = false;
+  std::vector<int> line;
+  bool any() const { return out || !line.empty(); }
+};
+static HallWays hallWays(int stn, const std::function<bool(const HallDoor &)> &by) {
+  HallWays o;
+  const RoomGraph &G = roomGraph();
+  const int g = metroRooms().group[stn];
+  if (g < 0) return o;
+  const RoomGraph::Net &n = G.net[g];
+  for (auto &d : hallDoors(stn)) {
+    if (!by(d)) continue;
+    const int e = RoomNode::of(ROOM_WAY[d.way].a).kind == RoomNode::PLATFORM && RoomNode::of(ROOM_WAY[d.way].a).i == stn ? 0 : 1;
+    const float s = e ? G.run[d.way].back() : 0;
+    int at = -1;
+    for (int i = 0; i < (int)n.spot.size(); i++)
+      if (n.spot[i].way == d.way && n.spot[i].stn < 0 && (at < 0 || fabsf(n.spot[i].s - s) < fabsf(n.spot[at].s - s))) at = i;
+    for (size_t k = 0; at >= 0 && k < n.goal.size(); k++) {
+      if (n.next[k][at] < 0 || n.out[at][n.next[k][at]].way < 0) continue;
+      const RoomGraph::Spot &t = n.spot[n.goal[k]];
+      if (t.mouth >= 0) o.out |= !G.overPlatform(g, at, (int)k);
+      else if (const int l = RAIL_STN[t.stn].line; l != RAIL_STN[stn].line && std::find(o.line.begin(), o.line.end(), l) == o.line.end()) o.line.push_back(l);
+    }
+  }
+  std::sort(o.line.begin(), o.line.end());
+  return o;
+}
+static float waysWide(const HallWays &w, float wide, float high) { return (w.out ? wide : 0) + w.line.size() * (high + .03f); }
+// The sign for it: EXIT, and beside it the numbers of the lines. c: its middle, f: it faces along the platform, 1 or -1.
+static void waysSign(Dig &d, vec3 c, float wide, float high, float f, const HallWays &w, float emis, float most = 9) {
+  const float W = waysWide(w, wide, high), k = std::min(1.f, most / std::max(W, .01f));
+  float x = -W * .5f;
+  if (w.out) d.sign(c + vec3{0, 0, -f * (x + wide * .5f) * k}, wide * k, high * k, {f, 0, 0}, MetroSigns::out, emis), x += wide;
+  for (int l : w.line) d.sign(c + vec3{0, 0, -f * (x + high * .5f + .03f) * k}, high * k, high * k, {f, 0, 0}, MetroSigns::disc[l], emis), x += high + .03f;
+}
+
 // ---- the pieces ----
 // The board over a platform: where its trains go, or that they end there.
 static vec4 whither(int stn, int dir) { return MetroSigns::bound(stn, dir); }
@@ -1134,8 +1172,8 @@ void WayKit::hall() {
           bool rail = false;  // a line of lamps ends right before it: then it is lower, in the recess over the way
           if (look && HallDress::lampY(*look) < 3.5f)
             for (float w : sides) rail |= fabsf(HallDress::lampV(*look, shape, w) - v) < 1.1f;
-          if (rail) f.sign({g * (END - .02f), 2.85f, v}, 1.08f, .28f, {-g, 0, 0}, MetroSigns::out, .05f);
-          else f.sign({-g * .02f, mod && mod->end[e] != '-' ? HallModern::under(*mod) - .24f : std::min(3.32f, top(v) - .35f), v}, 1.5f, .39f, {-g, 0, 0}, MetroSigns::out, .05f);
+          if (rail) waysSign(f, {g * (END - .02f), 2.85f, v}, 1.08f, .28f, -g, hallWays(stn, [&](const HallDoor &o) { return o.way == q_->way; }), .05f, 1.9f);
+          else waysSign(f, {-g * .02f, mod && mod->end[e] != '-' ? HallModern::under(*mod) - .24f : std::min(3.32f, top(v) - .35f), v}, 1.5f, .39f, -g, hallWays(stn, [&](const HallDoor &o) { return o.way == q_->way; }), .05f, 2.2f);
         }
       for (float w : sides) {
         const float v = isle ? w * (E - .5f) : w * (G + tube.side + .24f);
@@ -1147,8 +1185,7 @@ void WayKit::hall() {
   if (!fine) return;
   if (look) {  // a hall with a face of its own
     HallDress d(*this, *look, shape, stn);
-    bool ways[2] = {false, false};  // can one get out at that end?
-    for (auto &q : doors) ways[(q.u0 + q.u1) > 0] = true;
+    const HallWays ways[2] = {hallWays(stn, [](const HallDoor &d) { return d.u0 + d.u1 <= 0; }), hallWays(stn, [](const HallDoor &d) { return d.u0 + d.u1 > 0; })};  // what one gets to at that end
     const HallLook *other = hallLook(stn, true);  // two platforms that differ
     HallDress dl(*this, other ? *other : *look, shape, stn);
     for (int i = 0; i < 2; i++) d.lip[i] = dl.lip[i] = lips[i];
@@ -1200,8 +1237,7 @@ void WayKit::hall() {
       d.both({-1.2f, 0, -.04f}, {1.2f, .42f, .04f}, S(0x9a9da0, M_METAL, .4f, 0, .7f), SF_METAL, true);
     }
   // ---- light: lines of tubes the whole length, few lamps with a long reach; signs hanging between them ----
-  bool ways[2] = {false, false};  // can one get out at that end?
-  for (auto &d : doors) ways[(d.u0 + d.u1) > 0] = true;
+  const HallWays ways[2] = {hallWays(stn, [](const HallDoor &d) { return d.u0 + d.u1 <= 0; }), hallWays(stn, [](const HallDoor &d) { return d.u0 + d.u1 > 0; })};  // what one gets to at that end
   for (float w : sides) {
     const float v = isle ? w * 1.35f : rer ? w * 5.6f : w * (E + 1.75f), roofY = s.air ? 3.62f : top(v), y = s.air ? 3.42f : std::min(rer ? 4.6f : 4.12f, roofY - .22f);
     float s0 = -half + .6f, s1 = half - .6f;
@@ -1218,18 +1254,27 @@ void WayKit::hall() {
       if (shut(x - 1, x + 1, w)) x -= sgn(x) * 5;
       Dig d = here(x);
       const float h = 2.95f;
-      auto hang = [&](float o, float wide, float high, vec4 a, vec4 b) {  // a: read on the way to where u grows
+      auto hang = [&](float o, float wide, float high, vec4 a, vec4 b, bool named = true) {  // a: read on the way to where u grows
         d.block({o - .05f, h - high * .5f - .02f, v - wide * .5f - .03f}, {o + .05f, h + high * .5f + .02f, v + wide * .5f + .03f}, S(0xd8dade, M_METAL, .4f));
         if (a.z > a.x) d.sign({o - .056f, h, v}, wide, high, {-1, 0, 0}, a, .05f);
         if (b.z > b.x) d.sign({o + .056f, h, v}, wide, high, {1, 0, 0}, b, .05f);
-        for (float g : {-1.f, 1.f})  // no way out over there: then it says where he is
-          if (const vec4 &e = g < 0 ? a : b; e.z <= e.x) d.sign({o + g * .056f, h, v}, wide, wide * .2f, {g, 0, 0}, name, .05f);
+        for (float g : {-1.f, 1.f})  // nothing to say: then it says where he is
+          if (!named) break;
+          else if (const vec4 &e = g < 0 ? a : b; e.z <= e.x) d.sign({o + g * .056f, h, v}, wide, wide * .2f, {g, 0, 0}, name, .05f);
         d.m.st = S(0x8a8d90, M_METAL, .4f, 0, .6f);
         for (float z : {-.38f, .38f}) d.m.cyl({o, h + high * .5f, v + z * wide}, {o, s.air ? y + .05f : top(v + z * wide), v + z * wide}, .014f, .014f, 5, false);
       };
       const vec4 to = whither(stn, dir);
       hang(0, 1.8f, .43f, to, to);
-      if (ways[0] || ways[1]) hang(-sgn(x) * 5.5f, 1.3f, .36f, ways[1] ? MetroSigns::out : vec4{}, ways[0] ? MetroSigns::out : vec4{});
+      if (ways[0].any() || ways[1].any()) {
+        const float o = -sgn(x) * 5.5f, wide = std::max({waysWide(ways[0], 1.3f, .36f), waysWide(ways[1], 1.3f, .36f), 1.3f});
+        hang(o, wide, .36f, {}, {}, false);
+        for (int e : {0, 1}) {
+          const float f = e ? -1.f : 1.f;  // read on the way to that end
+          if (ways[e].any()) waysSign(d, {o + f * .056f, h, v}, 1.3f, .36f, f, ways[e], .05f);
+          else d.sign({o + f * .056f, h, v}, 1.3f, .26f, {f, 0, 0}, name, .05f);
+        }
+      }
     }
   }
 }
