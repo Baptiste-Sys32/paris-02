@@ -75,6 +75,17 @@ bool LookArt::named(Paint &p, const HallLook &k, const char *say) {
     }
     return true;
   }
+  if (k.plate == 'p') {  // three words on a strip of white enamel, the small one raised
+    p.all(0xf1f0ea), p.frame(0xb9b9b2, .8f, 1.6f);
+    const char *const say_[] = {"Cluny", "LA", "Sorbonne"};
+    const float s[] = {h * .74f, h * .34f, h * .74f}, y[] = {.50f, .70f, .50f};
+    float all = 0, x;
+    for (int i = 0; i < 3; i++) all += printed(say_[i], F_MARK, s[i]);
+    const float f = std::min(1.f, w * .84f / all), gap = w * .035f;
+    x = (w - all * f - 2 * gap) * .5f;
+    for (int i = 0; i < 3; i++) p.text(say_[i], F_MARK, s[i] * f, x, h * y[i], 0x7a2a30, 1e9f, -1), x += printed(say_[i], F_MARK, s[i] * f) + gap;
+    return true;
+  }
   if (k.plate != 'e' || (b.empty() && !k.wing)) return false;
   p.all(k.wing && k.vault == 'I' ? k.wing : 0x141f66);
   if (b.empty()) return p.text(a.c_str(), F_HELV, h * .66f, w * .5f, h * .5f, 0xefece4, w * .92f), true;
@@ -149,6 +160,68 @@ void LookArt::left(const std::function<void(vec4 &, int, int, const std::functio
     for (int y = 0; y < 16; y++)
       for (int x = 0; x < 16; x++) p.fill(0xffffff, x * 32.f + 3, y * 32.f + 26, 26, 2.4f, .25f);
   });
+  // birds laid of finger long pieces of glass, feather by feather, and no two of a colour side by side
+  auto plume = [](Paint &p, Rng &r, vec2 o, float a, float L, float wide, unsigned c0, unsigned c1) {  // from o on, bent a little, as pieces in two rows, widest before its middle and pointed
+    const int n = std::max(3, (int)(L / 15));
+    auto half = [&](float t) { return wide * (1 - t * t * t) * (.55f + 1.8f * t * (1 - t) + .25f * t); };
+    vec2 q = o;
+    for (int i = 0; i < n; i++) {
+      const float t = (i + .5f) / n, b = a + .16f * t, h0 = half((float)i / n), h1 = half((i + 1.f) / n);
+      const vec2 d{cosf(b), sinf(b)}, e{-d.y, d.x}, to = q + d * (L / n);
+      for (float s : {-.7f, .7f}) p.poly(Kit::hex(lerp(rgb(c0), rgb(c1), t) * r.r(.78f, 1.22f)), {q + d + e * s, to - d * .6f + e * s, to - d * .6f + e * (s / .7f * h1), q + d + e * (s / .7f * h0)});
+      q = to;
+    }
+  };
+  static const struct {
+    unsigned rim, body, dark, wing, tip;
+  } COAT[] = {{0xa59a4c, 0x3c4a8c, 0x2c3560, 0x4f56a8, 0x5c3548}, {0xa59a4c, 0x6a3f58, 0x4a2c40, 0x8a5a72, 0xc05a2c}, {0xb0a660, 0x8a3a4a, 0x55283a, 0xa0566a, 0x9a6a78}};
+  for (int i = 0; i < 3; i++)
+    add(bird[i], 640, 360, [=](Paint &p) {  // it flies to the right, its feathers all swept the other way
+      Rng r(1987 + i);
+      const auto &c = COAT[i];
+      for (int pass = 0; pass < 2; pass++)  // a rim of yellow pieces behind the wings, and then their feathers
+        for (float s : {-1.f, 1.f})
+          for (int k = 11; k >= 0; k--) {
+            const float t = k / 11.f, a = PI - s * (.06f + .42f * t) - .08f, L = (150 + 95 * sinf(PI * (.12f + .70f * t))) * (s > 0 ? 1 : .92f);
+            const vec2 o{372 + 66 * t, 180 + s * (14 + 88 * powf(t, .9f))};
+            pass ? plume(p, r, o, a, L, 15, k & 1 ? c.wing : c.dark, k % 3 ? c.body : c.tip) : plume(p, r, o, a, L + 12, 21, c.rim, c.rim);
+          }
+      for (int k = 0; k < 5; k++) plume(p, r, {250, 180 + (k - 2) * 7.f}, PI + (k - 2) * .10f - .05f, 215 - 22 * abs(k - 2), 13, c.dark, c.tip);  // its tail, its body and its neck
+      for (int k = 0; k < 4; k++) plume(p, r, {462 - k * 42.f, 180}, PI - .06f, 120, 21 - 2 * abs(k - 1), c.body, c.dark);
+      for (int k = 0; k < 3; k++) plume(p, r, {440, 180 + (k - 1) * 9.f}, (k - 1) * -.09f, 112 - 16 * abs(k - 1), 12, c.body, c.dark);
+    });
+  for (int i = 0; i < 4; i++)
+    add(signed_[i], 330, 120, [i](Paint &p) {  // a hand of nobody: loops in a double line of small pieces
+      static const unsigned c[] = {0x54402c, 0x6f7274, 0x3f4448, 0x8a7a5c};
+      Rng r(41 + i * 7);
+      const float slant = .25f + .1f * i, step = 23.f + 3 * i;
+      for (float side : {-2.1f, 2.1f}) {
+        Rng q(41 + i * 7);
+        vec2 last;
+        for (int k = 0; k <= 150; k++) {
+          const float t = k / 150.f, a = t * TAU * (240 / step), high = 15 + 13 * sinf(t * 9 + i * 2) + (k < 26 || (i == 2 && k > 116) ? 26 : 0);
+          const float x = 26 + 262 * t - 11 * cosf(a), y = 46 + high * sinf(a);
+          const vec2 e{x + slant * y - 14 + side * .7f, y + side};
+          if (k && (k * 7 + i) % 9) p.line(Kit::hex(rgb(c[(i + (k > 90)) % 4]) * q.r(.8f, 1.2f)), last.x, last.y, e.x, e.y, 2.8f);
+          last = e;
+        }
+        for (int k = 0; k <= 40; k++) {  // a flourish under it, or a ring round it
+          const float t = k / 40.f;
+          const vec2 e = i & 1 ? vec2{165 + 152 * cosf(TAU * t), 60 + (52 + side) * sinf(TAU * t)} : vec2{40 + 250 * t, 17 + side + 9 * sinf(t * 7)};
+          if (k && k % 6) p.line(c[i], last.x, last.y, e.x, e.y, 2.2f);
+          last = e;
+        }
+      }
+    });
+  add(teal, 230, 170, [](Paint &p) {  // two framed bills in one case
+    p.all(0x1f9a94), p.frame(0x0f5e5a, 1, 3), p.fill(0xe8e6da, 10, 10, 210, 150);
+    for (int i = 0; i < 2; i++) {
+      const float x = 20 + i * 102.f;
+      p.fill(0x2a2c2e, x, 20, 88, 130), p.fill(i ? 0xd8c9a0 : 0xf4f1e6, x + 5, 25, 78, 120), p.fill(i ? 0x7a2a30 : 0x2f5f8a, x + 13, 74, 62, 60);
+      p.disc(i ? 0xe0b050 : 0xc8d8e4, x + 44, 104, 18), p.text(i ? "THE OLD SCHOOLS" : "HILL OF BOOKS", F_HELV, 9, x + 44, 60, 0x2a2420, 70);
+      for (int j = 0; j < 4; j++) p.fill(0x8f8a7c, x + 15, 32 + j * 5.5f, 58, 2);
+    }
+  });
 }
 
 // ---- things along the walls ----
@@ -215,6 +288,7 @@ void HallDress::itemLeft(Dig &d, float u, char what, float g, float out, int &ad
       d.hard({-X, 0, v}, {X, 2.62f, V(g, 0)}, SF_METAL);
       break;
     }
+    case '5': slab(u, 0, g, 2.3f, .92f, 2.62f, .06f, LookArt::teal, .10f, S(0x1f9a94, M_PLAIN, .3f)); break;
   }
 }
 
@@ -271,6 +345,17 @@ void HallDress::lampLeft(float g, float v, float y, vec2 r) const {
     for (int i = 0; i < 2; i++) {
       const float c = (g > 0 ? h.R : h.L) - g * bay * (i + .5f);
       glow(7.2f, {{c - .07f, 4.06f}, {c, 4.0f}, {c + .07f, 4.06f}}, LookArt::gaps, .34f);
+    }
+  }
+  if (k.lamp == 'k') {
+    const float v0 = V(g, 2.7f);
+    w.bar(along(r.x, r.y), v0 - g * .19f, 0, UP + 2.86f, UP + 2.97f, .19f, iron, true);
+    glow(7.2f, {{v0 - g * .30f, 2.845f}, {v0 - g * .16f, 2.845f}}, LookArt::gaps, .32f);
+    w.bar(along(r.x, r.y), v0 - g * .31f, 0, UP + 2.97f, UP + 2.995f, .014f, S(0xd8611a, M_PLAIN, .5f));  // the cable of the small lamps on top
+    for (int i = 0, n = (int)roundf((r.y - r.x) / 2.6f); i < n; i++) {
+      Dig d = here(lerp(r.x, r.y, (i + .5f) / n));
+      d.block({-.07f, 2.97f, v0 - g * .26f}, {.07f, 3.12f, v0 - g * .12f}, white, 4 | 8);
+      d.deck(-.06f, .06f, std::min(v0 - g * .25f, v0 - g * .13f), std::max(v0 - g * .25f, v0 - g * .13f), 3.122f, S(0xfffaf0, M_GLOW, .4f, .4f));
     }
   }
 }
@@ -342,6 +427,49 @@ void HallDress::partition(float g, bool fine) const {
   const int q = (int)ceilf(2 * half / 12);
   for (int i = 0; i < q; i++) here(-half + (i + .5f) * 2 * half / q).hard({-half / q, foot - .3f, -T}, {half / q, roof, T}, SF_BRICK);
 }
+// ---- g: a long slab of speckled stone on a hidden foot, and a narrower one behind it as a back ----
+void HallDress::granite(Dig &d, float x, float g) const {
+  static constexpr float X = 1.85f;
+  const float v = V(g, .5f);
+  const Finish stone = S(k.shell, M_STONE, .28f);
+  d.block({x - X, .37f, v - g * .50f}, {x + X, .46f, v - g * .03f}, stone, g > 0 ? 32 : 16);
+  d.block({x - X, .60f, v - g * .09f}, {x + X, .86f, v}, stone, g > 0 ? 32 : 16);
+  d.block({x - X + .30f, 0, v - g * .34f}, {x + X - .30f, .37f, v - g * .02f}, black, 4 | 8 | (g > 0 ? 32 : 16));
+  d.hard({x - X, 0, v - g * .50f}, {x + X, .46f, v}, SF_CONCRETE);
+}
+// ---- M: birds of glass on the vault, between them the names of people who wrote, as scribbles nobody can read ----
+void HallDress::mosaics() const {
+  auto lay = [&](float u, float a, float L, float H, vec4 uv, bool turn = false) {  // its middle: along, and as an angle round the vault; how long and how high. Its foot points to the nearer wall
+    Dig d = here(u);
+    const float g = (a < PI * .5f) != turn ? 1.f : -1.f, da = H * .5f / lerp(h.RISE, h.W, fabsf(sinf(a))), X = L * .5f;
+    auto P = [&](float x, float t) { return vec3{x, h.SP + (h.RISE - .035f) * sinf(a + g * t * da), h.C + (h.W - .035f) * cosf(a + g * t * da)}; };
+    d.m.st = print(.035f, .5f);
+    uv = Dig::inner(uv);
+    for (int i = 0, n = std::max(2, (int)ceilf(2 * da / .13f)); i < n; i++) {
+      const float t0 = -1 + 2.f * i / n, t1 = -1 + 2.f * (i + 1) / n;
+      pane(d.m, P(g * X, t0), P(-g * X, t0), P(-g * X, t1), P(g * X, t1), {0, -1, 0}, {uv.x, lerp(uv.y, uv.w, (t0 + 1) * .5f), uv.z, lerp(uv.y, uv.w, (t1 + 1) * .5f)});
+    }
+  };
+  static const vec4 BIRD[] = {{-19, 1.25f, 9.4f, 0}, {4, 1.66f, 11.0f, 1}, {28.5f, .92f, 5.6f, 2}, {28.5f, 2.22f, 5.6f, 0}};  // along, round the vault, how long, which
+  for (vec4 b : BIRD) lay(b.x, b.y, b.z, b.z * .5625f, LookArt::bird[(int)b.w], b.w == 1);
+  Rng r(1986);
+  for (int i = 0; i < 38; i++) {  // the signatures, where no bird is
+    const float u = lerp(-half + 2, half - 2, (i + r.r(.2f, .8f)) / 38), L = r.r(1.9f, 3.6f), a = (i % 3 == 0 ? r.r(.35f, .62f) : i % 3 == 1 ? PI - r.r(.35f, .62f) : r.r(.8f, PI - .8f));
+    bool free = fabsf(u - 21) > 1.6f + L * .5f;
+    for (vec4 b : BIRD) free &= fabsf(u - b.x) > b.z * .5f + L * .4f || fabsf(a - b.y) > b.z * .045f + .12f;
+    if (free) lay(u, a, L, L * .36f, LookArt::signed_[i % 4]);
+  }
+  Dig d = here(21);  // a flat rib where the vault comes lower
+  const Finish f = S(0xe9e6dd, M_PLAIN, .7f);
+  static constexpr int N = 16;
+  auto X = [&](int i) { return h.C - h.W * .985f * cosf(PI * i / N); };
+  auto low = [&](float v) { return h.top(v) - .26f; };
+  for (int i = 0; i < N; i++) {
+    const float a = X(i), b = X(i + 1), A = std::max(3.0f, low(a)), B = std::max(3.0f, low(b));
+    for (float e : {-.75f, .75f}) d.face({e, A, a}, {e, B, b}, {e, h.top(b) + .02f, b}, {e, h.top(a) + .02f, a}, {e, 0, 0}, f);
+    d.face({-.75f, A, a}, {-.75f, B, b}, {.75f, B, b}, {.75f, A, a}, {0, -1, 0}, f);
+  }
+}
 
 // What a hall has besides, by the letters of HallLook::has that only this file knows.
 void HallDress::extrasLeft() {
@@ -373,4 +501,5 @@ void HallDress::extrasLeft() {
   if (has('B')) spots();
   if (has('V')) slabs();
   if (has('O')) stones();
+  if (has('M')) mosaics();
 }

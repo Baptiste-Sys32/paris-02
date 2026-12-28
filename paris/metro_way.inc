@@ -803,7 +803,7 @@ void WayKit::hall() {
     const ModernHall *mod = shape.mod;
     const float a0 = upright ? 0 : kit.flat ? -atanf(SP / RISE) : -asinf(SP / RISE), aDoor = kit.flat ? atanf((HallDoor::H - SP) / RISE) : asinf(clampf((HallDoor::H - SP) / RISE, -1, 1));
     auto over = [&](float v) { return kit.flat ? atan2f(1, (v - C) / W) : acosf(clampf((v - C) / W, -1, 1)); };  // the angle of what is above a place on the floor
-    const float paint = look && look->vault == 'P' ? look->paint : 0;
+    const float paint = look && strchr("PU", look->vault) ? look->paint : 0;
     std::vector<float> ang;  // where the vault is cut lengthwise: the same along the whole hall, so that no cracks open beside doors
     auto vault = [&](const Cuts &c, float from, float to, bool footR, bool footL) {  // between two angles, 0 is the right side
       if (mod) return;  // HallModern puts it up, all of it at once
