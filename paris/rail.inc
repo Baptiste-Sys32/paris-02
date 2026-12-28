@@ -46,7 +46,7 @@ static bool gRailAll = true;
 static bool gRailAll = false;
 #endif
 // The lines that have their stations. The others are only drawn on the transport map: no train runs there, and nothing of them is built.
-static const char *const RAIL_OPEN[] = {"1", "3", "3bis", "4", "6", "8", "9", "11", "14"};
+static const char *const RAIL_OPEN[] = {"1", "3", "3bis", "4", "6", "8", "9", "10", "11", "14"};
 static bool railOpen(const char *name) {
   for (const char *n : RAIL_OPEN)
     if (!strcmp(n, name)) return true;
