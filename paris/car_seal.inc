@@ -1,6 +1,6 @@
 // BYD Seal of 2023, the electric saloon, beside the older shape of the game (VK_SEAL), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_SEALN, "BYD Seal (new)", VK_SEAL, "A SEAL", 5, false, 0, .5f, sealShape,
+KIT_CAR(VK_SEALN, "BYD Seal", VK_SEAL, "A SEAL", 5, false, 0, 1, sealShape,
         {2.40f, .60f, .9375f}, .80f, .347f, .235f, 1.515f, -1.405f, .8113f, 2080, 230, 50, 1.10f, 1.05f, .60f, .42f, 0, 5, {-.02f, .50f, -.39f}, {.15f, 0, -1.6f}, 45000)
 #else
 // Length, width, height, axles and tyres from the maker's list; the rest off four photos whose cameras were solved together. Mm: from the nose, as measured.

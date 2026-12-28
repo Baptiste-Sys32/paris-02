@@ -1,6 +1,6 @@
 // Toyota Prius of the fifth series (2023), plug-in, beside the older shape of the game (VK_PRIUS), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_PRIUSN, "Toyota Prius (new)", VK_PRIUS, "A PRIUS", 5, true, 0, .5f, priusShape,
+KIT_CAR(VK_PRIUSN, "Toyota Prius", VK_PRIUS, "A PRIUS", 5, true, 0, 1, priusShape,
         {2.2995f, .62f, .891f}, .80f, .339f, .195f, 1.3255f, -1.4245f, .780f, 1310, 82, 47, .96f, .92f, .62f, .50f, 1, 5, {.04f, .53f, -.37f}, {.25f, 0, -1.5f}, 9000)
 #else
 // Length, width, height, axles and tyres from the maker's list; everything else off seven photos all round one car, whose cameras were solved together. Mm: from the nose, as measured.

@@ -1,6 +1,6 @@
 // Aston Martin DB5 of 1963 to 1965, the saloon: the grille with its wide foot, chrome, wire wheels, small fins with three round lamps each. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_DB5N, "Aston Martin DB5 (new)", VK_DB5, "A DB5", 2, false, 0, .5f, db5Shape,
+KIT_CAR(VK_DB5N, "Aston Martin DB5", VK_DB5, "A DB5", 2, false, 0, 1, db5Shape,
         {2.285f, .60f, .85f}, .745f, .335f, .175f, 1.425f, -1.065f, .69f, 1468, 210, 65, 1.02f, .92f, .60f, .46f, 0, 4, {-.24f, .50f, -.35f}, {.0f, 0, -1.45f}, 98000)
 #else
 // Every measure is from seven photos of five cars, whose cameras were found together (they agree to about 10 mm); wheelbase and tyres from the lists. The row is that of the

@@ -1,6 +1,6 @@
 // The electric parcel van of Rivian, short body, dark blue-grey fleet dress with the sign of the made-up firm of the older one. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_EDV2, "Rivian Delivery Van (new)", VK_EDV, "A PARCEL VAN", 2, false, 0, .5f, rivianvanShape,
+KIT_CAR(VK_EDV2, "Rivian Delivery Van", VK_EDV, "A PARCEL VAN", 2, false, 0, 1, rivianvanShape,
         {3.15f, 1.205f, 1.15f}, 1.545f, .38f, .24f, 2.20f, -1.79f, .985f, 3300, 130, 34, .88f, .84f, .54f, .85f, 0, 3, {1.52f, 1.16f, -.53f}, {1.45f, 0, -1.83f}, 52000)
 #else
 // Wheelbase, length and height from the maker's list; the rest from five photos whose cameras were found together (they agree to about 15 mm). The row is that of the

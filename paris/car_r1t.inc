@@ -1,6 +1,6 @@
 // The electric pick-up of Rivian from 2022, four doors, on twenty inch wheels with coarse tyres. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_R1T2, "Rivian R1T (new)", VK_R1T, "A RIVIAN", 5, false, 0, .5f, r1tShape,
+KIT_CAR(VK_R1T2, "Rivian R1T", VK_R1T, "A RIVIAN", 5, false, 0, 1, r1tShape,
         {2.755f, .77f, 1.03f}, 1.13f, .42f, .28f, 1.90f, -1.55f, .87f, 3130, 520, 51, 1.02f, .98f, .58f, .58f, .5f, 5, {.56f, .86f, -.43f}, {.67f, 0, -1.65f}, 71000)
 #else
 // Length, width and wheelbase from the maker's list; the rest from five photos whose cameras were found together (they agree to about 15 mm). In them it stands with its

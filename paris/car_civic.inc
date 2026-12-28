@@ -1,6 +1,6 @@
 // Honda Civic of the eleventh series (2022), five doors, hybrid, beside the older shape of the game (VK_CIVIC), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_CIVICN, "Honda Civic (new)", VK_CIVIC, "A CIVIC", 5, true, 0, .5f, civicShape,
+KIT_CAR(VK_CIVICN, "Honda Civic", VK_CIVIC, "A CIVIC", 5, true, 0, 1, civicShape,
         {2.2755f, .625f, .901f}, .80f, .320f, .235f, 1.2685f, -1.4655f, .775f, 1250, 103, 57, 1.04f, .98f, .64f, .48f, 1, 5, {.06f, .54f, -.37f}, {.28f, 0, -1.5f}, 11000)
 #else
 // Length, width, height, axles and tyres from the maker's list; everything else off five photos (side, front, rear and two from the corners) whose cameras were solved together. Mm: from the nose, as measured.

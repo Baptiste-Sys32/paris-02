@@ -1,6 +1,6 @@
 // BYD Dolphin of 2023, the small electric car, beside the older shape of the game (VK_DOLPHIN), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_DOLPHINN, "BYD Dolphin (new)", VK_DOLPHIN, "A DOLPHIN", 5, true, 0, .5f, dolphinShape,
+KIT_CAR(VK_DOLPHINN, "BYD Dolphin", VK_DOLPHIN, "A DOLPHIN", 5, true, 0, 1, dolphinShape,
         {2.145f, .67f, .885f}, .87f, .318f, .205f, 1.315f, -1.385f, .765f, 1660, 150, 44.5f, 1.00f, .98f, .62f, .48f, 1, 5, {.10f, .60f, -.37f}, {.20f, 0, -1.55f}, 29000)
 #else
 // Length, width, height, axles and tyres from the maker's list; the rest off four photos whose cameras were solved together. Mm: from the nose, as measured.

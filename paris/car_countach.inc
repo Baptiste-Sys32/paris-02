@@ -1,6 +1,6 @@
 // The first Lamborghini Countach, LP400 of 1974 to 1978 with the trough in its roof: narrow, no wing and no flares. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_COUNTACH2, "Lamborghini Countach (new)", VK_COUNTACH, "A COUNTACH", 2, false, 0, .5f, countachShape,
+KIT_CAR(VK_COUNTACH2, "Lamborghini Countach", VK_COUNTACH, "A COUNTACH", 2, false, 0, 1, countachShape,
         {2.07f, .465f, 1.0f}, .60f, .325f, .255f, 1.12f, -1.33f, .77f, 1490, 280, 83, 1.29f, 1.18f, .62f, .39f, 0, 2, {.0f, .40f, -.38f}, {.10f, 0, -1.6f}, 115000)
 #else
 // Every measure is from seven photos of one car, whose cameras were found together (they agree to about 8 mm); wheelbase and tyres from the lists. The row is that of the

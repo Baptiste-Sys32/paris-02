@@ -1,6 +1,6 @@
 // Citroen 2CV 6 Charleston of 1980, beside the older shape of the game (VK_2CV), whose driving, sound and places it has. How such a file is made up: see cars_table.inc.
 #ifdef KIT_CAR
-KIT_CAR(VK_2CVN, "Citroen 2CV (new)", VK_2CV, "A 2CV", 4, false, 0, .5f, duckShape,
+KIT_CAR(VK_2CVN, "Citroen 2CV", VK_2CV, "A 2CV", 4, false, 0, 1, duckShape,
         {1.915f, .72f, .74f}, .88f, .299f, .125f, 1.245f, -1.155f, .63f, 585, 24, 32, .94f, .84f, .64f, .50f, 1, 4, {.0f, .62f, -.29f}, {.15f, 0, -1.35f}, 5500)
 #else
 // Length, axles and tyres from the maker's list; the rest off seven photos whose cameras were found. Mm: from the front of the bumper, as measured.
