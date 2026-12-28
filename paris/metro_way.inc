@@ -619,13 +619,14 @@ void WayKit::hall() {
       if (d.kind == kind && (isle || (d.v0 + d.v1) * w >= 0)) o.push_back(&d);
     return o;
   };
+  Cuts lips[2];  // the edges as they are laid
   for (float w : sides) {
     const float in = isle ? -w : w, F = isle ? 0 : twin || (wide && w < 0) ? w * shape.E2 : w > 0 ? R_ : L_;
     const auto down = holes(HallDoor::DOWN, w);
     std::vector<float> cutU{-half, half};
     for (auto *d : down) cutU.push_back(d->u0), cutU.push_back(d->u1);
     std::sort(cutU.begin(), cutU.end());
-    const Cuts rim = edgeCuts(-half, half, w, .02f), rimRough = edgeCuts(-half, half, w, .06f);
+    const Cuts rim = lips[w < 0] = edgeCuts(-half, half, w, .02f), rimRough = edgeCuts(-half, half, w, .06f);
     sheet(rim, {0, UP, w}, {in * .42f, UP, w}, true, kit.edge);
     if (look) {
       laid(m, hallSkin('s', 0).k, [&] { sheet(rim, {in * .46f, UP + .004f, w}, {in * .88f, UP + .004f, w}, true, kit.band); });
@@ -1144,6 +1145,7 @@ void WayKit::hall() {
     for (auto &q : doors) ways[(q.u0 + q.u1) > 0] = true;
     const HallLook *other = hallLook(stn, true);  // two platforms that differ
     HallDress dl(*this, other ? *other : *look, shape, stn);
+    for (int i = 0; i < 2; i++) d.lip[i] = dl.lip[i] = lips[i];
     for (float g : sides) {
       HallDress &x = g < 0 ? dl : d;
       x.wallThings(g), x.lamps(g), x.boards(g, whither(stn, g > 0 ? 0 : 1), ways), x.change(g), x.alarms(g);

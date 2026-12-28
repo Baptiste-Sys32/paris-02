@@ -1108,6 +1108,7 @@ struct HallDress {
   const HallSet &set;
   const vec4 name;  // the picture of its plate
   const float half, E;
+  Cuts lip[2];  // the edges of the platforms as they are laid, that on the left second
   const bool spare = strcmp(k.line, "3") && strcmp(k.line, "3bis");  // seats in fewer pieces; the lines that opened before keep theirs
   static constexpr float UP = RAIL_UP;
   const Finish steel = S(0x9a9da0, M_METAL, .35f, 0, .7f), black = S(0x1a1a1c, M_PLAIN, .5f), white = S(0xf1f0ea, M_PLAIN, .2f);
@@ -1118,6 +1119,16 @@ struct HallDress {
   Dig here(float u) const {  // along, up from the platforms, across
     const WayCut c = w.cut(part(u));
     return Dig(w.k, c.p + vec3{0, UP, 0}, atan2f(-c.r.x, c.r.z));
+  }
+  float edge(float g, float x, float by) const {  // how far across the edge lies `by` metres from x, in the frame of here(x): in a bend it is laid in short straight pieces, and near the ends it gives way
+    const Cuts &c = lip[g < 0];
+    const WayCut o = w.cut(part(x)), e = w.cut(part(x + by));
+    size_t i = 1;
+    while (i + 1 < c.size() && c[i].s < e.s) i++;
+    if (i >= c.size()) return g * E;
+    const vec3 a = WayKit::at(c[i - 1], g * c[i - 1].g * .5f, 0), b = WayKit::at(c[i], g * c[i].g * .5f, 0);
+    const float v = dot(a + (b - a) * ((e.s - c[i - 1].s) / (c[i].s - c[i - 1].s)) - o.p, o.r);
+    return fabsf(v - g * E) < .002f ? g * E : v;
   }
   float V(float g, float y) const { return h.wall(g, y); }
   static Finish print(float em, float rough = .45f) { return S(0xffffff, M_SIGN, rough, em); }  // rough over .68: seen from behind as well
@@ -1938,8 +1949,8 @@ void HallDress::wallThings(float g) {
   for (float x = -half + 9; x < half - 5; x += 15) {
     Dig d = here(x);
     d.m.st = print(.03f);
-    const float v = g * E - g * .012f;
-    pane(d.m, {g * .36f, -.30f, v}, {-g * .36f, -.30f, v}, {-g * .36f, -.12f, v}, {g * .36f, -.12f, v}, {0, 0, -g}, LookArt::warn);
+    const float v = edge(g, x, g * .36f) - g * .012f, v1 = edge(g, x, -g * .36f) - g * .012f;
+    pane(d.m, {g * .36f, -.30f, v}, {-g * .36f, -.30f, v1}, {-g * .36f, -.12f, v1}, {g * .36f, -.12f, v}, {0, 0, -g}, LookArt::warn);
   }
 }
 
