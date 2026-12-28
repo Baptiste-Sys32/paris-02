@@ -157,6 +157,7 @@ enum MouthStyle : uint8_t {
   MS_GUIMARD,   // cast iron of 1900 with shields; MF_ARCH: with the two lamps on stalks and the sign between them
   MS_DERVAUX,   // upright bars, two rails on top, ends that curl like a lyre; MF_MAST: with its post, globe and red sign
   MS_CAST,      // the same of the 1920s with knobs and scrolls between the bars
+  MS_NORDSUD,   // iron lattice between posts of glazed tiles, a red sign with the whole word over the map: the entrances of the old north-south company
   MS_MODERN,    // thin bars on a pale kerb; MF_MAST: with the steel mast and its M in two rings; MF_GREY: in grey steel, MF_BAND: with braces from post to post
   MS_STEEL,     // a closed parapet of brushed sheets
   MS_STONE,     // a balustrade; MF_ROUND: round posts, MF_BAND: a white band over the stairs, MF_LAMP: a cast lamp post
@@ -343,8 +344,8 @@ static const MouthLook MOUTH_LOOK[] = {
     {"La Motte-Picquet - Grenelle", 2, -1, MS_MODERN, MF_MAST},
     {"La Motte-Picquet - Grenelle", 3, -1, MS_MODERN, 0},
     {"La Motte-Picquet - Grenelle", -1, -1, MS_DERVAUX, 0},
-    {"Pasteur", 1, -1, MS_CAST, MF_RED},
-    {"Pasteur", -1, -1, MS_GUIMARD, MF_ARCH},
+    {"Pasteur", 2, -1, MS_GUIMARD, MF_ARCH},
+    {"Pasteur", -1, -1, MS_NORDSUD, 0},
     {"Montparnasse - Bienvenue", 2, -1, MS_MODERN, MF_MAST | MF_GREY},
     {"Montparnasse - Bienvenue", 6, -1, MS_MODERN, MF_MAST},
     {"Montparnasse - Bienvenue", 7, -1, MS_STEEL, 0},
@@ -376,7 +377,7 @@ static const MouthLook MOUTH_LOOK[] = {
     // line 4
     {"Marcadet - Poissonniers", 1, -1, MS_MODERN, MF_MAST},
     {"Marcadet - Poissonniers", 3, -1, MS_FLANKS, 0},
-    {"Marcadet - Poissonniers", -1, -1, MS_CAST, 0},
+    {"Marcadet - Poissonniers", -1, -1, MS_NORDSUD, 0},
     {"Chateau Rouge", 2, -1, MS_DERVAUX, MF_MAST},
     {"Chateau Rouge", 3, -1, MS_FLANKS, 0},
     {"Chateau Rouge", -1, -1, MS_DERVAUX, 0},
@@ -635,7 +636,7 @@ struct RoomLook {  // the finishes of a station away from its platforms
 // Ironwork is drawn, cut out and hung between posts that are really round: a whole panel for the price of two triangles.
 static bool housesBy(vec2 p, float r);  // see Plants
 struct RoomArt {
-  inline static vec4 rivets, holes, splinters, tickets, services, dashes, sale[3], screen, menu, guimard, metropolitain, metroArch, cast, scrolls, frieze, diamonds, tileSign, flag, studs, reeds, lattice, grille, noway, blackSign, help, wet, rings, silverSign, carved, brownBand, diamondBand, cross_, go_, money, shut[2], soon, drop, punch;
+  inline static vec4 rivets, holes, splinters, tickets, services, dashes, sale[3], screen, menu, guimard, metropolitain, metroArch, cast, scrolls, frieze, diamonds, tileSign, northSouth, redSign, flag, studs, reeds, lattice, grille, noway, blackSign, help, wet, rings, silverSign, carved, brownBand, diamondBand, cross_, go_, money, shut[2], soon, drop, punch;
   inline static std::vector<vec4> paper, magazine, quarter, yellow;  // papers and magazines of the stall; per group: the plan of its quarter, its name on a yellow plate
   static constexpr unsigned TURQUOISE = 0x35c5d2;
   // One bar of cast iron: dark below, light along its upper side.
@@ -1132,6 +1133,25 @@ struct RoomArt {
           const float r = R[y & 3][(x + y) % 6];
           p.disc(0xa4aaa9, 16 + x * 32.f, 16 + y * 32.f, r + 1.5f), p.disc(0xfffdf4, 16 + x * 32.f, 15 + y * 32.f, r);
         }
+    });
+    // The railing of the north-south company, one panel of 1.2 by .84 m: a frame, crossing bars, a ring where they meet and scrolls in the corners.
+    northSouth = add(240, 168, [&](Bill &p) {
+      const unsigned c = 0x37574a;
+      for (int y : {7, 34, 134, 161}) bar(p, c, {{0, (float)y}, {240, (float)y}}, 9, 9);
+      for (int i = 0; i < 13; i++) bar(p, c, {{i * 20.f, 134}, {i * 20.f, 161}}, 5, 5), bar(p, c, {{i * 20.f, 7}, {i * 20.f, 34}}, 5, 5);
+      for (int i = 0; i < 3; i++) {
+        const float x = i * 80.f;
+        bar(p, c, {{x, 34}, {x + 80, 134}}, 6, 6), bar(p, c, {{x + 80, 34}, {x, 134}}, 6, 6);
+        bar(p, c, {{x, 34}, {x, 134}}, 7, 7);
+        p.ring(c, x + 40, 84, 15, 5), p.disc(c, x + 40, 84, 6);
+        for (float y : {48.f, 120.f}) p.ring(c, x + 40, y, 8, 4);
+        for (float t : {13.f, 67.f}) p.ring(c, x + t, 84, 8, 4);
+      }
+      bar(p, c, {{237, 34}, {237, 134}}, 7, 7);
+    });
+    redSign = add(560, 96, [&](Bill &p) {
+      p.all(0x26433a), p.fill(0xb01c22, 8, 8, 544, 80), p.frame(0xfff4e4, 13, 3);
+      p.text("METROPOLITAIN", F_HELV, 50, 280, 48, 0xfff4e4, 500);
     });
     for (int m = 0; m < RoomGraph::NM; m++)
       if (const int g = ROOM_MOUTH[m].group; roomLooks().mouth[m].style == MS_GUIMARD && G.mouth[m] && yellow[g].z == 0)
@@ -2531,6 +2551,27 @@ struct RoomPieces {
     d.block({u - .025f, .92f, -W}, {u + .025f, 1.06f, W}, grey), d.block({u - .02f, .26f, -W}, {u + .02f, .30f, W}, grey, 4);
     for (int j = 1; j < 20; j++) d.block({u - .018f, .16f, lerp(-W, W, j / 20.f) - .005f}, {u + .018f, .93f, lerp(-W, W, j / 20.f) + .005f}, grey, 12);
   }
+  void northSouth(Dig &d, float low) {
+    const Finish iron = S(0x37574a, M_METAL, .5f, 0, .2f), glaze = tiles(TI_FLAT, 0x8a6a45, .10f), cap = S(0x6e5133, M_PLAIN, .25f);
+    kerb(d, low, .16f, S(0xb3aca0, M_STONE, .8f, 0, .3f)), keep(d, low);
+    runs([&](vec3 a, vec3 b, vec3 out) {
+      const vec3 e = norm(b - a);
+      const float L = len(b - a), r = .085f;
+      const int c = std::max(2, (int)roundf(L / 1.45f));
+      for (int j = 0; j <= c; j++) {
+        const vec3 q = a + e * (L * j / c);
+        if (!(out.x < 0 && (!j || j == c)))  // the corners belong to the long sides
+          d.block(q + vec3{-r, .1f, -r}, q + vec3{r, 1.10f, r}, glaze, 4 | 8), d.block(q + vec3{-r - .025f, 1.10f, -r - .025f}, q + vec3{r + .025f, 1.17f, r + .025f}, cap), d.block(q + vec3{-r - .015f, .15f, -r - .015f}, q + vec3{r + .015f, .27f, r + .015f}, cap, 4);
+        if (j < c) sheetOf(d, q + e * r, q + e * (L / c - r), out, .19f, 1.03f, .010f, RoomArt::northSouth);
+      }
+      d.m.st = iron, rod(d.m, {a + vec3{0, 1.04f, 0}, b + vec3{0, 1.04f, 0}}, .022f, .022f, 6);
+    });
+    mapCase(d, 0x2c4a3a, {});
+    const float x = -A - T * .5f;  // the red sign on two rods over the map
+    for (float s : {-1.f, 1.f}) d.block({x - .02f, 2.55f, s * .62f - .02f}, {x + .02f, 2.72f, s * .62f + .02f}, iron, 12);
+    d.block({x - .045f, 2.70f, -1.18f}, {x + .045f, 3.11f, 1.18f}, S(0x26433a, M_METAL, .45f, 0, .2f));
+    for (float s : {-1.f, 1.f}) d.sign({x + s * .049f, 2.905f, 0}, 2.32f, .398f, {s, 0, 0}, RoomArt::redSign, .05f);
+  }
   void totem(Dig &d, vec3 p, const std::vector<int> &l) {  // it glows from top to bottom
     const Finish steel = S(0x8e9497, M_METAL, .35f, 0, .6f);
     d.both(p + vec3{-.12f, -.1f, -.30f}, p + vec3{.12f, .16f, .30f}, steel, SF_METAL);
@@ -2898,6 +2939,7 @@ struct RoomPieces {
         lyre(d, iron, .024f), mapCase(d, 0x2c4a3a, {});
         break;
       }
+      case MS_NORDSUD: northSouth(d, low); break;
       case MS_MODERN: {
         const Finish iron = l.more & MF_GREY ? S(0xa4aaad, M_METAL, .4f, 0, .5f) : S(0x46573f, M_METAL, .5f, 0, .15f);
         kerb(d, low, .18f, pale), keep(d, low);
@@ -2977,7 +3019,7 @@ struct RoomPieces {
     if (l.style == MS_PLAIN) return false;
     const float s = q.side > 0 ? -1.f : 1.f;
     const Finish dark = S(0x26282a, M_PLAIN, .9f);
-    const unsigned c = l.style == MS_GUIMARD ? 0x55806c : l.style == MS_DERVAUX || l.style == MS_CAST ? 0x5a7364 : l.style == MS_MODERN ? (l.more & MF_GREY ? 0x9aa0a2 : 0x6a7362) : l.style == MS_STEEL || (l.style == MS_FLANKS && l.more & MF_GREY) ? 0xa8aeb0 : l.style == MS_GLASS ? 0xb9c6c5 : l.style == MS_BEADS ? 0xb0b5b8 : l.style == MS_SHELTER ? 0x55806c : l.style == MS_SPEARS ? 0x3a3c40 : l.style == MS_BOW ? 0xc2cfcd : l.style == MS_BLOCKS ? 0xc6cccb : 0xc4bba6;
+    const unsigned c = l.style == MS_GUIMARD ? 0x55806c : l.style == MS_DERVAUX || l.style == MS_CAST || l.style == MS_NORDSUD ? 0x5a7364 : l.style == MS_MODERN ? (l.more & MF_GREY ? 0x9aa0a2 : 0x6a7362) : l.style == MS_STEEL || (l.style == MS_FLANKS && l.more & MF_GREY) ? 0xa8aeb0 : l.style == MS_GLASS ? 0xb9c6c5 : l.style == MS_BEADS ? 0xb0b5b8 : l.style == MS_SHELTER ? 0x55806c : l.style == MS_SPEARS ? 0x3a3c40 : l.style == MS_BOW ? 0xc2cfcd : l.style == MS_BLOCKS ? 0xc6cccb : 0xc4bba6;
     const bool roofed = l.style >= MS_HOUSE;
     const float h = l.style == MS_HOUSE ? 2.9f : l.style == MS_PORTAL ? 3.5f : l.style == MS_PILLARS ? 3.05f : l.style == MS_BAY ? 3.9f : l.style == MS_BLOCKS ? 2.85f : l.style == MS_BOW ? 1.30f : l.style == MS_STONE || l.style == MS_FLANKS ? .95f : .72f, v = W + (roofed ? .4f : T);
     const Finish f = S(c, l.style == MS_STONE || roofed ? M_STONE : M_METAL, .7f, 0, .2f);
@@ -2994,6 +3036,7 @@ struct RoomPieces {
       d.block({A - .04f, 2.66f, -1.1f}, {A + .04f, 3.06f, 1.1f}, S(0xd9c46c, M_PLAIN, .5f));
     }
     if (l.style == MS_BOW && l.more & MF_HOLES) d.block({-A - .2f, 3.0f, -W - .4f}, {A + .8f, 3.2f, W + .4f}, S(0x2fa9ae, M_METAL, .5f));
+    if (l.style == MS_NORDSUD) d.block({-A - .14f, 2.70f, -1.18f}, {-A - .04f, 3.11f, 1.18f}, S(0x9c1a20, M_METAL, .4f));
     if (l.style == MS_BEADS)  // the two crowns
       for (int j = 0; j < 2; j++) {
         const float u = j ? -A * .5f : A * .5f, h_ = j ? 1.1f : 1.35f;
