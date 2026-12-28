@@ -2101,8 +2101,10 @@ struct CarKit {
     if (C.shelf > 0) {
       m.st = S(0x25272a, M_CLOTH, .95f);
       k.grid(lin(-1, 1, 6), {C.shelfX0, C.shelfX1}, [&](float a, float x) { return vec3{x, C.shelf, a * (room(x, C.shelf) + .01f)}; });
-      const float wb = std::min(room(C.shelfX0, .7f), C.bench > 0 ? room(C.shelfX0, C.shelf) + .02f : 9.f);
-      if (deck()) m.bbox({C.shelfX0 - .02f, C.floor, -wb}, {C.shelfX0, C.shelf, wb});  // the wall to the boot
+      if (deck()) {  // the wall to the boot, no wider than the shelf on top of it: sides that lean in would let its corners through
+        const float w = std::min(room(C.shelfX0, .7f), room(C.shelfX0, C.shelf) + .01f);
+        m.bbox({C.shelfX0 - .02f, C.floor, -w}, {C.shelfX0, C.shelf, w});
+      }
       else m.bbox({C.shelfX0 + .04f, C.floor + .12f, -.60f}, {C.shelfX1, C.floor + .14f, .60f});
     }
     if (C.wall != 0) {  // vans: a wall behind the seats, with a door in it
