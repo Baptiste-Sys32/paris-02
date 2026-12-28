@@ -3,7 +3,7 @@
 //
 //  Paris in the autumn of 2002, at true scale, from the real street plan (see
 //  paris/). Steal any car, ride motorcycles and BMX bikes, skate the squares,
-//  wreck soft-body cars, run from the police. NEW_YORK turns the old map on.
+//  wreck soft-body cars, run from the police.
 //
 //  Build & run (macOS, nothing to install beyond Apple's compiler):
 //
@@ -35,7 +35,7 @@
 //
 //  SECTIONS, in this order
 //    core math - renderer and shaders - lettering - the map - the world (streets,
-//    landmarks, bridge, New Jersey) and its streaming - people - vehicles - sound -
+//    landmarks, bridges) and its streaming - people - vehicles - sound -
 //    crash physics - two-wheelers - crowd - traffic - police - skating - the player -
 //    replays - pickups - jobs - screens and saved progress - game loop and window
 // ============================================================================
@@ -2630,7 +2630,7 @@ struct Env {
     return h > 12 ? smooth(18.6f, 20.4f, h) : 1 - smooth(5.2f, 6.8f, h);
   }
   bool lamps() const { return night() > .25f; }
-  // Towards the sun (or, half a day behind it, the moon) as seen from the turned Manhattan grid in late summer: it sets over New Jersey. In the afternoon it
+  // Towards the sun (or, half a day behind it, the moon) as seen in late summer. In the afternoon it
   // lags a little to the south, so that it still reaches into the cross streets.
   static vec3 orb(float hour, float dec) {
     float ha = (hour - 12.9f) * PI / 12, la = 48.85f * PI / 180;
@@ -4750,15 +4750,10 @@ static UI ui;
 
 // ============================================================================
 //  4. THE MAP
-//     Paris comes first, from its own files. What follows it is the old map of
-//     New York: kept for now because much of the code still names it, but it
-//     is no longer built (NEW_YORK), and goes when Paris is complete.
-//
-//     Midtown on its real grid: 34th to 60th Street, 12th Avenue to 1st, with
-//     Broadway cutting across it, the Hudson, the bridge and the Palisades.
-//     x runs east, z runs south, y up, metres. 47th Street is z = 0. This file
-//     holds the numbers everything else agrees on: where roads, lanes, signals,
-//     blocks, land and water are. No geometry is made here.
+//     Paris, from its own files. What follows it are the numbers of the trams,
+//     the cable car C1, the airport and the car parks of an earlier map, with
+//     the ground they stand on: they wait here for their places in Paris.
+//     x runs east, z runs south, y up, metres. No geometry is made here.
 // ============================================================================
 
 static const int AV_N = 14, ST_LO = 33, ST_HI = 60;  // avenues 12..1 (index 0..13), streets by their number
@@ -4793,8 +4788,8 @@ inline void Renderer::city_() {
     }
   land = makeTex(Paris::GX, Paris::GZ, GL_RG32F, GL_RG, GL_FLOAT, lv.data());
 }
-static constexpr float AV_P = 176, ST_P = 76, AV_X0 = -440, WALK_AV = 5, WALK_ST = 5.5f;
-static const float WATER_Y = -2.2f, SHORE_W = -478, SHORE_E = 1908, NJ_SHORE = -1270, NJ_TOP = -1375, NJ_Y = 40, NJ_LOW = 2, RIVERBED = -9;
+static constexpr float AV_P = 176, ST_P = 76, AV_X0 = -440;
+static const float WATER_Y = -2.2f, SHORE_W = -478, NJ_SHORE = -1270, NJ_TOP = -1375, NJ_Y = 40, NJ_LOW = 2, RIVERBED = -9;
 static constexpr float MAP_X0 = Paris::X0 + 24, MAP_X1 = Paris::X1 - 24, MAP_Z0 = Paris::Z0 + 24, MAP_Z1 = Paris::Z1 - 24;  // the player is turned back here
 enum Av { A12, A11, A10, A9, A8, A7, A6, A5, AMAD, APARK, ALEX, A3, A2, A1 };
 
@@ -4803,15 +4798,12 @@ static inline float stZ(int n) { return (47 - n) * ST_P; }                      
 static inline float avHW(int i) { return i == A12 ? 13.f : i == APARK ? 11.f : 8.f; }  // half width of the roadway, kerb to centre
 static inline float stHW(int n) { return n == 34 || n == 42 || n == 57 || n == 59 ? 9.f : 6.f; }
 
-
-// Central Park (its southern end) and its pond.
-static const float PARK_X0 = 277, PARK_X1 = 779, PARK_Z0 = -1420, PARK_Z1 = -926;
+static const float PARK_X0 = 277, PARK_Z0 = -1420;
 static inline bool inPark(float x, float z) { return city().green(x, z); }
 static inline bool overWater(float x, float z) { return paris().zone(x, z) == Paris::WATER; }
 
-// The bridge: up the 57th Street corridor from 10th Avenue, over 11th and 12th, across the Hudson onto the cliff top.
-static const float BR_Z = -760, BR_HW = 10, BR_OUT = 12.8f, BR_X0 = -98, BR_X1 = -470, BR_X2 = NJ_TOP, BR_Y1 = 28, BR_YM = 43, BR_TOWER_E = -590,
-                   BR_TOWER_W = -1150, BR_TOWER_H = 118;
+// The bridge: up the 57th Street corridor from 10th Avenue, over 11th and 12th, across the river onto the cliff top.
+static const float BR_Z = -760, BR_HW = 10, BR_X0 = -98, BR_X1 = -470, BR_X2 = NJ_TOP, BR_Y1 = 28, BR_YM = 43;
 static inline float bridgeY(float x) {  // deck height along the crossing
   if (x > BR_X0) return 0;
   if (x < BR_X2) return NJ_Y;
@@ -4880,9 +4872,8 @@ static const std::vector<vec3> &cliffRoad() {
 }
 static const float NJ_AV[3] = {-1420, -1560, -1740};
 static const float NJ_ST[10] = {-1060, -900, BR_Z, -600, -440, -280, -120, 40, 200, 400};
-static const float NJ_HW = 6.5f, RIVER_RD = -1300;
-static const float YARD_X = -1150, YARD_Z0 = 470, YARD_Z1 = 700, PIT_X0 = -1812, PIT_X1 = -1580, PIT_Z0 = 452, PIT_Z1 = 760, PIT_Y = 26, EDR_X = 1895,
-                   EDR_HW = 7.4f;               // the export terminal's landfill; the quarry; the drive along the East River
+static const float NJ_HW = 6.5f;
+static const float PIT_X0 = -1812, PIT_X1 = -1580, PIT_Z0 = 452, PIT_Z1 = 760, PIT_Y = 26;               // the export terminal's landfill; the quarry; the drive along the East River
 
 static float landNoise(float x, float z) {  // smooth value noise, one bump per unit, 0..1
   int i = (int)floorf(x), j = (int)floorf(z);
@@ -4974,7 +4965,7 @@ static const std::vector<vec3> NJ_TRACK = [] {
   }
   return o;
 }();  // gates of the motocross course, in order, start line first; it is a closed lap
-// Jersey land that is not simply flat, on two grids: the cliff strip every 2 m and the quarry every metre. Meshes use the same points and diagonals, so wheels
+// Land that is not simply flat, on two grids: the cliff strip every 2 m and the quarry every metre. Meshes use the same points and diagonals, so wheels
 // meet what the eye sees.
 struct NjLand {
   static constexpr float CX0 = -1386, CZ0 = -1500;
@@ -6095,14 +6086,14 @@ static inline float waterY(float x, float z) {
 }  // surface height, or far below when there is none
 
 // ---- blocks ----------------------------------------------------------------
-enum District { DS_HELLS, DS_THEATER, DS_GARMENT, DS_MIDTOWN, DS_EAST, DS_TURTLE, DS_UPPER, DS_PIERS, DS_PARK, DS_JERSEY, DS_BRIDGE, DS_RIVER };
+enum District { DS_HELLS, DS_THEATER, DS_GARMENT, DS_MIDTOWN, DS_EAST, DS_TURTLE, DS_UPPER, DS_PIERS, DS_PARK, DS_SUBURB, DS_BRIDGE, DS_RIVER };
 typedef std::vector<vec2> Poly;  // convex, counter-clockwise seen from above with x right and z down the page (interior on the left of each edge in x,-z)
 struct Block {
   int id, i, n;
   float x0, x1, z0, z1;
   std::vector<Poly> pad;
   int special;
-};  // x0..z1: kerb rectangle. pad: its kerb outline, split in two where Broadway passes
+};  // x0..z1: kerb rectangle. pad: its kerb outline, split in two where a slanting street passes
 
 static float polyArea(const Poly &p) {
   float a = 0;
@@ -6129,7 +6120,7 @@ static int districtAt(vec3 p) {
 }
 
 // ---- roads, lanes and signals ----------------------------------------------
-enum RoadKind { RK_AVENUE, RK_STREET, RK_BROADWAY, RK_BRIDGE, RK_JERSEY };
+enum RoadKind { RK_AVENUE, RK_STREET, RK_SLANT, RK_BRIDGE, RK_SUBURB };
 struct Road {
   const char *name;
   RoadKind kind;
@@ -7210,7 +7201,7 @@ struct TramMap {
 };
 static TramMap gTram;
 // ---- the cable line ----
-// C1 crosses the Hudson in the air: cabins for ten on one long loop of rope that never stops. In a station a cabin lets go of it, rolls on a rail of its own, and a row of
+// C1 crosses the river in the air: cabins for ten on one long loop of rope that never stops. In a station a cabin lets go of it, rolls on a rail of its own, and a row of
 // tyres above it slows it down, pushes it along the platform with open doors and brings it back to the speed of the rope. Where each of them is depends on nothing but
 // the clock.
 // ---- the jets ----
@@ -7368,9 +7359,9 @@ struct AirHall {
   static const Name &name(int i) {
     static const Name n[NAMES] = {{"TAX FREE PERFUMES", 0x1b1b1f, SCENT}, {"THE WINE CELLAR", 0x4a1420, BOTTLES}, {"MERIDIAN WATCHES", 0x14261e, CASES}, {"ROSE & THORN", 0xb8848c, CLOTHES}, {"CHOCOLATE WORKS", 0x4a2c1a, GOODS},
                                   {"CLAUDINE'S BOOKS", 0x6a2433, GOODS}, {"TOY HANGAR", 0xd8402a, GOODS}, {"GOURMET MARKET", 0x2f5a3a, GOODS}, {"SKY OPTICS", 0x1d5a78, CASES}, {"LAYOVER CAFE", 0x3a2b24, CAFE},
-                                  {"NEWS & GIFTS", 0x1d4e89, GOODS}, {"HUDSON LEATHER", 0x6b4526, CLOTHES}, {"SOUND & VISION", 0x23262c, GOODS}, {"OYSTER BAR", 0x20506a, CAFE}, {"CANDY RUNWAY", 0xd0508a, GOODS},
+                                  {"NEWS & GIFTS", 0x1d4e89, GOODS}, {"RIVERSIDE LEATHER", 0x6b4526, CLOTHES}, {"SOUND & VISION", 0x23262c, GOODS}, {"OYSTER BAR", 0x20506a, CAFE}, {"CANDY RUNWAY", 0xd0508a, GOODS},
                                   {"SILK & CO", 0x54407a, CLOTHES}, {"THE BAGEL GATE", 0xc07a20, CAFE}, {"PALISADE SOUVENIRS", 0x2a6b8a, GOODS}, {"TIMEPIECE", 0x2c2a26, CASES}, {"SPORTS LOCKER", 0x1f7a4a, CLOTHES},
-                                  {"LAST CALL COFFEE", 0x5a3a22, CAFE}, {"CURRENCY EXCHANGE", 0xc8a020, DESK}, {"BAG WRAP", 0x3a7a50, DESK}, {"HUDSON CAR HIRE", 0x1e7a3c, DESK}, {"BLUE ARROW CARS", 0x1f4f9a, DESK},
+                                  {"LAST CALL COFFEE", 0x5a3a22, CAFE}, {"CURRENCY EXCHANGE", 0xc8a020, DESK}, {"BAG WRAP", 0x3a7a50, DESK}, {"CENTRAL CAR HIRE", 0x1e7a3c, DESK}, {"BLUE ARROW CARS", 0x1f4f9a, DESK},
                                   {"SUNLINE RENTALS", 0xd9781e, DESK}, {"PHARMACY", 0x1f8a50, SCENT}, {"POST OFFICE", 0x2a3f78, DESK}, {"MINI MARKET", 0xc03028, GOODS}, {"ARRIVALS CAFE", 0x7a4a24, CAFE},
                                   {"FLOWERS", 0x4a7a3a, GOODS}, {"BARBER", 0x8a2a2a, DESK}, {"LEFT LUGGAGE", 0x4a4f58, DESK}, {"FIRST AID", 0xb82a2a, DESK}, {"TRAVEL AGENT", 0x2a7a9a, DESK}, {"HOTEL DESK", 0x5a2f5a, DESK},
                                   {"RER TICKETS", 0xc8102e, DESK}, {"BAKERY", 0xb87830, CAFE}, {"PHONES & FAX", 0x40566a, DESK}, {"RESTROOMS", 0x2b3138, WC},
@@ -8140,7 +8131,7 @@ struct LiftSigns {
       bullet(p, 60, 440, 32);
       p.text("CABLE LINE", F_HELV, 44, 112, 440, 0xffffff, 460, -1);
       p.fill(0xc4e2ee, 170, 150, 90, 250);
-      p.text("HUDSON", F_HELV, 20, 215, 172, 0x6fa9c0, 90);
+      p.text("RIVER", F_HELV, 20, 215, 172, 0x6fa9c0, 90);
       p.line(LiftMap::COL, 80, 270, 640, 270, 14);
       const float x[4] = {80, 340, 490, 640};
       for (int i = 0; i < 4; i++) {
@@ -8158,7 +8149,7 @@ struct LiftSigns {
 // Plates, liveries, badges, dials and cracked glass, painted once into the shared atlas before the meshes are built.
 struct CarSigns {
   static const int NUMBERS = 20, MOVIE = NUMBERS * 2, PLATES = MOVIE + 1;  // in Paris so many different numbers, each in white and in yellow; the last one is the number everybody knows
-  inline static vec4 plate[PLATES], cabDoor, cabRoof[2], cabMedal, cabAd[3], copDoor, copRear, copRoof, truck[4], truckRear, van[4], ambulance, post, police, medics, doctor, slanted[2], parcel, busAd[4], busDest[3],
+  inline static vec4 plate[PLATES], cabRoof[2], cabMedal, cabAd[3], copDoor, copRear, copRoof, truck[4], truckRear, van[4], ambulance, post, police, medics, doctor, slanted[2], parcel, busAd[4], busDest[3],
       busFront[4], busPlate[4], busTail[4], fire, fireLong, fireCall, busNum, dials, radio, crack, shard, badge[8];
   static std::string serial(Rng &r, const char *f) {
     std::string s;
@@ -8292,7 +8283,7 @@ struct CarSigns {
         }
       });
     for (int i = 0; i < PLATES; i++)
-      plate[i] = A.add(i == MOVIE ? 192 : 368, i == MOVIE ? 96 : 78, [&](Paint &p) {  // New York 1986 white and 2001 blue bands, New Jersey fade, taxi and commercial
+      plate[i] = A.add(i == MOVIE ? 192 : 368, i == MOVIE ? 96 : 78, [&](Paint &p) {  // taxi and commercial
         if (i == MOVIE) {
           p.all(0xf2ead2);
           p.fill(0x2a56a8, 0, 78, 192, 18);
@@ -8388,13 +8379,6 @@ struct CarSigns {
         p.disc(0x34373a, 34 + i * 46, 20, 11);
         p.line(0xd0d4d8, 34 + i * 46, 20, 34 + i * 46 + (i - 1) * 6, 29, 2);
       }
-    });
-    cabDoor = A.add(420, 200, [&](Paint &p) {
-      p.text("NYC TAXI", F_COND, 74, 210, 158, 0x141414, 400);
-      p.fill(0x141414, 30, 118, 360, 4);
-      p.text("$2.00 INITIAL CHARGE", F_HELV, 25, 210, 98, 0x141414, 380);
-      p.text("30c PER 1/5 MILE", F_HELV, 25, 210, 68, 0x141414, 380);
-      p.text("20c PER 90 SEC STOPPED", F_HELV, 25, 210, 38, 0x141414, 380);
     });
     cabMedal = A.add(150, 70, [&](Paint &p) {
       p.all(0x17181b), p.ring(0xc9ccd0, 22, 35, 14, 3);  // the number on the wing of a taxi
@@ -8840,7 +8824,7 @@ struct AirSigns {
     info = plain("INFORMATION", 260, 80, 0xffd257, 0x20242a, 34);
     arrivals = plain("ARRIVALS", 480, 52, 0x20242a, 0xffd257, 40);
     departures = plain("DEPARTURES", 480, 52, 0x20242a, 0xffd257, 40);
-    static const char *line[4] = {"TRANSHUDSON", "AERO GOTHAM", "KEYSTONE AIR", "SUNLINE"};
+    static const char *line[4] = {"TRANSLUTECE", "AERO LUTECE", "KEYSTONE AIR", "SUNLINE"};
     static const unsigned col[4] = {0x1f3f7a, 0xb3282d, 0x2a6b45, 0xd9781e};
     for (int i = 0; i < 4; i++) airline[i] = plain(line[i], 960, 60, col[i], 0xffffff, 50);
     for (int i = 0; i < 4; i++) livery[i] = plain(line[i], 900, 70, i == 3 ? 0xd9781e : 0xf1f2f0, i == 3 ? 0xffffff : col[i], 64);
@@ -8878,7 +8862,7 @@ struct AirSigns {
     static const char *bl[4] = {"1   CHICAGO", "2   PARIS", "3   MIAMI", "4   LONDON"};
     for (int i = 0; i < 4; i++) belts[i] = plain(bl[i], 290, 80, 0x20242a, 0xffd257, 38);
     brasserie = plain("SKYLINE  BRASSERIE", 840, 70, 0x2a1c18, 0xf0d0a0, 50, F_COPPER);
-    lounge = plain("TRANSHUDSON CLUB LOUNGE", 800, 60, 0x1d2f45, 0xf0d8a0, 38);
+    lounge = plain("TRANSLUTECE CLUB LOUNGE", 800, 60, 0x1d2f45, 0xf0d8a0, 38);
     play = plain("LITTLE PILOTS", 700, 60, 0x2a7ab0, 0xffe070, 44);
     menu = A.add(640, 100, [&](Paint &p) {
       p.all(0x1c1e20);
@@ -8886,8 +8870,8 @@ struct AirSigns {
       for (int c = 0; c < 2; c++)
         for (int k = 0; k < 4; k++) p.text(it[c][k], F_HELV, 17, 120 + c * 320, 84 - k * 23, 0xf6ead2, 180), p.text(pr[c][k], F_HELV, 17, 270 + c * 320, 84 - k * 23, 0xffc860, 70);
     });
-    static const char *big[6] = {"PARIS  FROM  $299", "SEE YOU IN MIAMI", "MANHATTAN IN 20 MINUTES", "BANK OF THE PALISADES", "SLEEP ABOVE THE CLOUDS", "THE CITY NEVER SLEEPS"},
-                      *sub[6] = {"AERO GOTHAM", "KEYSTONE AIR   DAILY", "TAKE THE CABLE LINE C1", "MONEY THAT TRAVELS WITH YOU", "TRANSHUDSON FIRST CLASS", "BUT YOU CAN: HOTEL DESK, LEVEL 0"};
+    static const char *big[6] = {"PARIS  FROM  $299", "SEE YOU IN MIAMI", "THE CENTRE IN 20 MINUTES", "BANK OF THE PALISADES", "SLEEP ABOVE THE CLOUDS", "THE CITY NEVER SLEEPS"},
+                      *sub[6] = {"AERO LUTECE", "KEYSTONE AIR   DAILY", "TAKE THE CABLE LINE C1", "MONEY THAT TRAVELS WITH YOU", "TRANSLUTECE FIRST CLASS", "BUT YOU CAN: HOTEL DESK, LEVEL 0"};
     static const unsigned sky[6] = {0xe8a070, 0x3ab0c0, 0x6a4aa0, 0x1f4a3a, 0x24406a, 0x2a2034}, land[6] = {0x7a4a50, 0xf0d890, 0x2c2450, 0x2f6a50, 0xe8ecf0, 0x14101c};
     for (int i = 0; i < 6; i++)
       ad[i] = A.add(480, 200, [&](Paint &p) {
@@ -8918,7 +8902,7 @@ struct AirSigns {
     }
     exit_ = plain("EXIT TO THE CITY", 480, 64, 0x20242a, 0xffd257, 44);
     baggage = plain("BAGGAGE CLAIM", 560, 64, 0x20242a, 0xf6f2e6, 46);
-    static const char *hn[3] = {"TRANSHUDSON", "AIRPORT WORKS", "SUNLINE"};
+    static const char *hn[3] = {"TRANSLUTECE", "AIRPORT WORKS", "SUNLINE"};
     for (int i = 0; i < 3; i++) hangar[i] = plain(hn[i], 700, 64, 0xe8e4d8, 0x24303a, 52);
     cargo = plain("PALISADE CARGO", 800, 64, 0xe8e4d8, 0x24303a, 52);
     fire = plain("AIRPORT FIRE RESCUE", 900, 64, 0xf4efe2, 0xb3221c, 52);
@@ -8965,7 +8949,7 @@ enum PropKind {
   PR_TREE_C,
   PR_SHELTER,
   PR_DUMPSTER,
-  PR_JERSEY,
+  PR_BARRIER,
   PR_BIKERACK,
   PR_HOTDOG,
   PR_AFRAME,
@@ -9450,39 +9434,6 @@ struct Kit {
       p.text("NOW WITH 32 RINGTONES", F_HELV, 24, 150, 60, 0xffffff, 270);
       p.text("borough wireless", F_HELV, 24, 150, 26, 0x22222c, 270);
     });
-    struct Bl {
-      const char *s;
-      unsigned bg, fg, ed;
-      const char *f;
-    } bl[] = {{"RECORDS", 0x16161c, 0xf5a21c, 0xd8301f, F_FUTURA}, {"PIZZA", 0xc21d1d, 0xffffff, 0x1a7a3c, F_IMPACT},
-              {"LIQUORS", 0x40101c, 0xffe27a, 0xff4060, F_ROCK},   {"HOTEL", 0x14305c, 0xffffff, 0x60c0ff, F_COPPER},
-              {"TATTOO", 0x101010, 0xff3a30, 0xd8d8d8, F_COPPER},  {"DONUTS", 0xf4f0e4, 0xd8306a, 0xf28a30, F_ROCK},
-              {"PARKING", 0x1a7a3c, 0xffffff, 0xf5c518, F_COND},   {"COMICS", 0x1f3f9a, 0xffe04a, 0xd8301f, F_IMPACT}};
-    struct Ad {
-      const char *a, *b, *c;
-      unsigned bg, f1, f2;
-      const char *fn;
-    } ads[] = {{"1000 HOURS FREE", "GET ONLINE!", "blazing 56K dial-up", 0x1846a0, 0xffe04a, 0xffffff, F_FUTURA},
-               {"MP3 PLAYER", "64 MEGABYTES", "holds almost 20 songs", 0xf2f2ee, 0xd8301f, 0x222222, F_HELV},
-               {"BLOCK PARTY", "SAT OCT 12 2002", "DJs - skate jam - open hydrant", 0xe85d22, 0xfff3d0, 0x181818, F_IMPACT},
-               {"FRESH KICKS", "NINTH AVE.", "fat laces included", 0x1b1b1b, 0xf5c518, 0xffffff, F_IMPACT},
-               {"DVD IS HERE", "BE KIND, REWIND", "(still renting VHS)", 0x6a1b7a, 0x7df0d0, 0xffffff, F_ROCK},
-               {"MANGO SODA", "ICE COLD", "50c", 0xf4a51c, 0xb3141b, 0xffffff, F_BRUSH},
-               {"DOG DAYS", "SUMMER MIXTAPE", "vol. 6 out now", 0xb3141b, 0xffffff, 0xf5c518, F_FUTURA},
-               {"LUCKY LOTTO", "$14 MILLION", "hey, you never know", 0x0d6b3a, 0xffe04a, 0xffffff, F_COPPER}};
-    const char *po[][3] = {{"LOST CAT", "answers to 'Switch'", "555-0142"},
-                           {"DRUM & BASS", "FRIDAYS @ THE LOFT", "$5 b4 11"},
-                           {"GUITAR", "LESSONS", "555-0117"},
-                           {"MOVING?", "MAN w/ VAN", "555-0199"},
-                           {"OPEN MIC", "TUES 9PM", "BASEMENT"},
-                           {"SKATE JAM", "SAT NOON", "THE BLOCK"},
-                           {"ROOM 4 RENT", "NO PETS NO DRUMS", "555-0171"},
-                           {"PUNK MATINEE", "4 BANDS  ALL AGES", "SUN 3PM $6"},
-                           {"DJ KROM", "ALL VINYL SET", "BLOCK PARTY '02"},
-                           {"BREAK BATTLE", "2 V 2  CASH PRIZE", "ST. ANN'S GYM"},
-                           {"MIXTAPE 6", "DOG DAYS", "OUT NOW"},
-                           {"PSYCHIC", "$5 SPECIAL", "WALK IN"}};
-    unsigned pc[] = {0xf4f0e2, 0x20d08a, 0xf0e060, 0xf08a5a, 0x9ac0f0, 0xf05a78, 0xe8e0d0, 0xf0f0f0, 0xf7b32b, 0x7ee0d0, 0xd8301f, 0xc8a0f0};
     for (int i = 0; i < 12; i++)
       tPosters[i] = A.add(180, 250, [&](Paint &p) {
           Bill b(p);
@@ -9794,7 +9745,7 @@ struct Kit {
     vec3 f = yawDir(yaw), c{x, .93f, z};
     rail({c - f * 1.3f, c + f * 1.3f}, SF_WOOD, "Police Barricade");
   }
-  void jersey(float x, float z, float yaw, float L, unsigned col, int tag) {
+  void roadBarrier(float x, float z, float yaw, float L, unsigned col, int tag) {
     MB m = mb();
     m.X = mAt({x, 0, z}, yaw);
     m.st = S(col, M_STONE, .85f, 0, 1);
@@ -10535,7 +10486,6 @@ struct Kit {
     }
   }
 
-
   // ---- corner posts and signals ----
   // Every signalled junction gets a mast arm on the far right corner for its avenue and street traffic, and one on the opposite corner when either road is
   // two-way. Otherwise two short poles repeat the signal.
@@ -10674,7 +10624,6 @@ struct Kit {
   };
   // ---- the plan: which building stands on which lot. Pure data from the block number, shared by the near and far versions ----
 
-
   // ---- the ground floor, cut into modules along each street front ----
   // ---- building it: walls, ground floors, roofs. farView keeps the outline, colours and signs and drops the rest ----
 
@@ -10802,8 +10751,8 @@ struct Kit {
       case PR_DUMPSTER:
         dumpster(0, 0, 0, 0x24553a, 1);
         break;
-      case PR_JERSEY:
-        jersey(0, 0, 0, 4, 0xb8b2a6, 0);
+      case PR_BARRIER:
+        roadBarrier(0, 0, 0, 4, 0xb8b2a6, 0);
         break;
       case PR_GARBAGE:
         garbage(0, 0, 8, 4);
@@ -10834,7 +10783,6 @@ struct Kit {
   // ---- where the map ends: one more row of blocks beyond 33rd and 60th Street, then the skyline ----
   // ---- landmarks and the park ----------------------------------------------
   // Return true when a block is one of ours, false to leave it to the ordinary city builder.
-  // ---- the west side: Times Square and its theatres, Herald Square, the arena, the post office, the bus terminal, the Empire State, Bryant Park and the
   enum { WM_NOSOLID = 1, WM_PLAINTOP = 2, WM_PIERS = 4, WM_CORNICE = 8 };
 
   // ---- signs ----
@@ -10843,8 +10791,6 @@ struct Kit {
 
   // ---- streets around our blocks ----
 
-  // ---- printed art of the west side: billboards, theatre boards, names in stone and neon. Every brand and show is made up ----
-  // ---- Times Square: ten blocks around the crossing of Broadway and 7th Avenue ----
   // ---- 34th Street: the store on Herald Square, the arena, the post office, the Empire State; and the bus terminal ----
 
   // ---- the department store that fills a whole block, and the little square in front of it ----
@@ -10857,7 +10803,6 @@ struct Kit {
   // ---- the park behind the library: one double block from 42nd to 40th. Tile 41 owns the library and the north half of the park, tile 40 the south half ----
 
   // ---- the glass hall along the river: one building over four blocks, with 35th, 36th and 37th Street running underneath it ----
-  // ---- the East Side landmarks and Central Park ----------------------------
   // Every landmark is one function that draws both versions. `nr` (near) adds relief, street-level detail, props and solids; outline, heights and colours are
   // shared, so the swap is hard to see.
   struct East {
@@ -10904,7 +10849,6 @@ struct Kit {
     // ---- the concert hall, the needle beside it, the tea room and the black wedge ----
 
     // ---- the circle: a column in the middle of the traffic, a curved white museum piece, the big hotel sign over the park ----
-    // ======== Central Park =================================================
     // The plan. Every path is a smoothed centre line with a width. A one-metre map made from them tells the ground what it is paved with and the trees where
     // not to stand.
     static vec2 mid(vec2 a, vec2 b, float t) { return a + (b - a) * t; }
@@ -11004,7 +10948,6 @@ struct Kit {
 
     vec4 cell{0, 0, 0, 0};  // the park tile being built: x0 x1 z0 z1
 
-
     // ---- trees ----
 
     // ---- schist ----
@@ -11020,7 +10963,6 @@ struct Kit {
     // ---- the edge: roads, sidewalk, boundary wall, and what faces the park across the avenues ----
 
   };
-  // ---- the river, the bridge and New Jersey --------------------------------
   // A line through the world with distances and sideways vectors; roads, railings and cables are swept along it.
   struct Way {
     std::vector<vec3> p, s;
@@ -11110,9 +11052,7 @@ struct Kit {
       m.quad({a * L, y + sheer * a * a, W_(a)}, {b * L, y + sheer * b * b, W_(b)}, {b * L, y + sheer * b * b, -W_(b)}, {a * L, y + sheer * a * a, -W_(a)});
     }
   }
-  // ---- the Hudson Bridge ----  steel towers, two pairs of cables, a stiffening truss, and the approach viaduct over W 57th Street
   // ---- the interchange beside the eastern tower ----
-  // ---- the Manhattan side of the river: 12th Avenue, the promenade, the piers and what is tied up at them ----
   // Leafy crown for planting in numbers: a few hundred vertices near, one blob far away.
   void grove(float x, float y, float z, float h, unsigned leaf, int seed, bool fine) {
     if (gLift.blocks(x, z, y + h, h * .2f)) return;
@@ -12249,7 +12189,6 @@ struct Kit {
     for (float w : {-1.f, 1.f}) m.ball({0, fork + 7.1f, w * TIP}, {.10f, .10f, .10f}, 8, 5);
     m.X = mat4();
   }
-  // ---- New Jersey: the land ----  grid terrain, basalt columns, roads and pavements. Each call draws what lies inside one tile.
   struct Rect {
     float x0, x1, z0, z1;
     bool has(float x, float z) const { return x >= x0 && x < x1 && z >= z0 && z < z1; }
@@ -12369,7 +12308,6 @@ struct Kit {
     solid(SOL_BOX, {0, 0, 0}, {.16f, 0, .16f}, 0, 0, 1.1f, 1.1f, SF_METAL, true);
     solid(SOL_BOX, {0, 0, -ARM_L * .5f}, {.05f, 0, ARM_L * .5f}, 0, .85f, 1.05f, 1.05f, SF_WOOD, true);
   }
-
 
   // ---- Union Hill ----
   // ---- car parks under the city, see ParkMap. What the street sees of one is a tile of its own, and so is every floor ----
@@ -14455,13 +14393,11 @@ struct Kit {
       for (float x : {A::LE + A::HW + 1.2f, A::LW - A::HW - 1.2f})
         if (t.has(x, z)) prop(PR_LAMP, {x, Y, z}, x > -2500 ? 0 : PI);
   }
-  // ---- everything on one tile of the Jersey side ----
-  // ---- the low bank of the Jersey side: piers, marina, works, export terminal; and what can be seen beyond ----
 
   // ---- the East River front ----
   // ---- printed matter: two atlas pages ----
   inline static vec4 tSay[64];
-  void paintJersey() {
+  void paintPlanes() {
     Atlas &A = gAtlas;
     // plain lettering: text, face, ground, letters, and a second line
     struct T {
@@ -14549,7 +14485,7 @@ struct MetroSigns {
         p.text(name, F_HELV, 21, clampf(x, 190, 890), 70, end ? 0x16357f : 0x202024, 190);
     }
   }
-  // Only of lines that run: the others have no stations to hang them in. Paris has many more lines and names than New York, and paints them smaller.
+  // Only of lines that run: the others have no stations to hang them in. Paris has many lines and names, so they are painted small.
   static void paint() {
     auto &B_ = gAtlas;
     struct Small {
@@ -14952,13 +14888,12 @@ struct Dig {  // a corner of the metro in its own frame: x is u, z is v
 };
 static const vec3 NEON{1, .97f, .90f};
 
-
 static const unsigned BORE_COL = 0x5a5348;
 
 // ---- stations ----
 
 // The barrier with doors along the platforms of Line 1. w: which side; doors stand every 5 m.
-static const float SILL_V = 2.93f, GATE = .97f, GATE_H = 1.78f;  // middle of the barrier, half an opening, height
+static const float SILL_V = 2.93f, GATE_H = 1.78f;  // middle of the barrier, half an opening, height
 static const Finish HALL_FLOOR = tiles(TI_FLOOR, 0xa9a59b, .30f), HALL_CEIL = tiles(TI_PLASTER, 0xe9e7e0, .85f), HALL_STEP = tiles(TI_BITUME, 0x8d8a84, .6f), HALL_NOSE = tiles(TI_BITUME, 0xd8d4c8, .6f),
                     HALL_PIPE = S(0xb9bdc0, M_METAL, .3f, 0, .9f);
 // Two escalators side by side between the walls of a shaft, from a up to b (u, height). The steps themselves move, see MetroArt.
@@ -18049,7 +17984,7 @@ struct World {
       k.paintProps();
       k.paintShops();
       k.paintCity();
-      k.paintJersey();
+      k.paintPlanes();
     }
     CarSigns::paint();
     LawSigns::paint();
@@ -20929,7 +20864,7 @@ static int newer(int k, uint32_t n) {
       if ((f -= (q.like == k && q.ofOld < 1 ? q.ofOld : 0) + (k == VK_COMPACT || k == VK_CIVIC || k == VK_PRIUS ? q.street * .01f : 0)) < 0) return q.kind;
   return heir(k);  // last, so that a new Civic leaves the cars of the street their share
 }
-// A certain one of the kit by its title, for places where chance must not choose; in New York, or where its file is not there, the older one
+// A certain one of the kit by its title, for places where chance must not choose; where its file is not there, the older one
 static int kitWith(const char *title, int old) {
   for (auto &q : KIT_CARS)
       if (!strcmp(q.title, title)) return q.kind;
@@ -37594,15 +37529,15 @@ struct Ears {
             cold;
     o.crowd = (o.crowd + FOLK[ds] * (1 - .30f * night) * (1 - .8f * late) * (1 - .8f * gEnv.rain)) * cold;
     const Town::Nature land = Town::nature(p);
-    const float north = land.park, jersey = land.hills, dw = land.bank, over = land.over, shore = std::max(over, smooth(170, 15, dw));
+    const float north = land.park, hills_ = land.hills, dw = land.bank, over = land.over, shore = std::max(over, smooth(170, 15, dw));
     const bool bridge = Town::onBridge(p);
     const float dry = 1 - gEnv.rain, dawn = 1 + .8f * smooth(4.5f, 5.8f, h) * smooth(9.5f, 7, h);
-    o.birds = std::min(2.2f, 1.6f * (north * 1.0f + jersey * .7f + .07f) * std::max(day, smooth(4.3f, 5.2f, h) * smooth(12, 11, h)) * dawn * dry);
-    o.leaves = (.10f + north * 1.05f + jersey * .75f) * (.6f + .4f * day) * (1 + .8f * gEnv.rain);
+    o.birds = std::min(2.2f, 1.6f * (north * 1.0f + hills_ * .7f + .07f) * std::max(day, smooth(4.3f, 5.2f, h) * smooth(12, 11, h)) * dawn * dry);
+    o.leaves = (.10f + north * 1.05f + hills_ * .75f) * (.6f + .4f * day) * (1 + .8f * gEnv.rain);
     o.gulls = shore * day * dry;
     o.water =
         std::max(1.4f * shore * smooth(75, 8, over > 0 ? 0 : dw) * smooth(26, 4, p.y), north * land.pond * .5f);
-    o.crickets = (north + jersey * .9f) * smooth(.6f, 1, night) * dry;
+    o.crickets = (north + hills_ * .9f) * smooth(.6f, 1, night) * dry;
     o.wind = .05f + .30f * over + (bridge ? .35f * smooth(5, 40, p.y) : 0) + .35f * smooth(12, 60, p.y) + .22f * gEnv.rain;
     o.rain = gEnv.rain;
     o.wet = gEnv.wet;
@@ -42996,7 +42931,7 @@ SAY(L_PARK, "You forget you're in the city.", "Smell that? Trees!", "Keep off th
     "Did that squirrel just wink at me?")
 SAY(L_BRIDGE, "Don't look down.", "What a view, huh?", "Halfway! I think.", "Look, a boat! Wave!", "It's windy up here!",
     "Get the towers behind us!")
-SAY(L_JERSEY, "We got parking here, y'know.", "That's the best view of the city. From HERE.", "City people...", "Right on red, buddy!",
+SAY(L_SUBURB, "We got parking here, y'know.", "That's the best view of the city. From HERE.", "City people...", "Right on red, buddy!",
     "Tomatoes are comin' in nice.", "Nobody pumps their own gas.", "Turnpike's a mess.")
 SAY(L_DANCE, "Drop it!", "That's my JOINT!", "Turn it up!", "Ayyyy!", "Uh! Uh!", "Rock with it!", "Who brought the tape? RESPECT.")
 SAY(L_STARE, "Can I help you?", "You want somethin'?", "Do I know you?", "What are you lookin' at?", "Personal space, pal.", "Nice shoes.",
@@ -43869,7 +43804,7 @@ struct Life {
         case DS_BRIDGE:
           a = hourly(h, .20f, .16f, .04f);
           break;
-        case DS_JERSEY:
+        case DS_SUBURB:
           a = hourly(h, .16f, .14f, .04f);
           break;
         default:
@@ -45388,7 +45323,7 @@ struct Life {
       else if (kind == WalkNet::DECK)
         l = &L_BRIDGE;
       else if (kind == WalkNet::TOWN)
-        l = &L_JERSEY;
+        l = &L_SUBURB;
       else if (kind == WalkNet::PATH || kind == WalkNet::DRIVE)
         l = &L_PARK;
       else if (gEnv.night() > .6f && r.chance(.4f))
@@ -45462,7 +45397,7 @@ struct Life {
       go(n.p + l.d * .8f, toYaw(me - n.p), AC_WATCH, r.r(5, 14));
       return;
     }
-    if (street && alone && hands && u < .10f && districtAt(n.p) != DS_JERSEY) {
+    if (street && alone && hands && u < .10f && districtAt(n.p) != DS_SUBURB) {
       vec3 g = l.p + l.d * (s + 2) + rt * (ks * 1.75f);
       if (!blocked(g, .3f) && !crowded(g, 1, i)) {
         go(g, toYaw(rt * ks), AC_HAIL, r.r(7, 18));
@@ -56593,7 +56528,7 @@ static void hallGuide(float dt) {
 }
 // What the voice says at the gate and in the cabin, in the box at the top left.
 static const char *JET_TO[JetMap::N] = {"Chicago", "Paris", "Miami", "Los Angeles", "Boston", "London"};
-static const char *JET_NO[JetMap::N] = {"TransHudson 114", "Aero Gotham 27", "Keystone Air 306", "Sunline 81", "TransHudson 220", "Aero Gotham 9"};
+static const char *JET_NO[JetMap::N] = {"TransLutece 114", "Aero Lutece 27", "Keystone Air 306", "Sunline 81", "TransLutece 220", "Aero Lutece 9"};
 static void jetGuide() {
   static int was = -1, said = 0;
   if (gJets.opens || gJets.shuts) noiseAt(SX_SLIDE, gJets.at_ + vec3{0, 1, 0}, .5f, .8f);
@@ -59344,8 +59279,8 @@ inline void Traffic::survey() {
     }
   }
   for (int i = 0; i < n; i++)
-    if (const Lane &l = gMap.lane[i]; !l.link && gMap.road[l.road].kind == RK_BROADWAY)
-      for (int j = 0; j < n; j++) {  // Broadway runs across the avenues at a flat angle, in places without a junction
+    if (const Lane &l = gMap.lane[i]; !l.link && gMap.road[l.road].kind == RK_SLANT)
+      for (int j = 0; j < n; j++) {  // a slanting street runs across the others at a flat angle, in places without a junction
         const Lane &m = gMap.lane[j];
         if (m.link || gMap.road[m.road].kind != RK_AVENUE || len(l.p[0] - m.p[0]) > l.len + m.len) continue;
         bool near_ = false;
@@ -59423,14 +59358,14 @@ inline void Traffic::survey() {
   }
   for (int i = 0; i < n; i++)
     if (gMap.lane[i].link && gMap.lane[i].turn != 0 &&
-        !geo[i].shut) {  // where Broadway and an avenue have the green together nobody turns across the other one
+        !geo[i].shut) {  // where a slanting street and another have the green together nobody turns across the other one
       const int f = geo[i].from, rf = gMap.lane[f].road;
       bool cuts = false, other = false;
       for (const Clash &c : clash[i]) {
         const Lane &o = gMap.lane[c.o];
         const int ro = gMap.lane[geo[c.o].from].road;
         cuts |=
-            !c.merge && o.turn == 0 && o.phase == gMap.lane[i].phase && ro != rf && (gMap.road[ro].kind == RK_BROADWAY) != (gMap.road[rf].kind == RK_BROADWAY);
+            !c.merge && o.turn == 0 && o.phase == gMap.lane[i].phase && ro != rf && (gMap.road[ro].kind == RK_SLANT) != (gMap.road[rf].kind == RK_SLANT);
       }
       for (int k : gMap.lane[f].next) other |= k != i && !geo[k].shut;
       geo[i].shut = (cuts || (gMap.lane[i].turn == 1 && gMap.lane[i].phase == 0 && Town::rotary(gMap.node[gMap.lane[i].n0].p))) &&
@@ -59926,7 +59861,7 @@ inline float Traffic::density(int id) const {
   static const float per[] = {4.0f, 5.4f, 5.2f, 5.2f, 5.0f, 4.2f, 4.0f, 3.7f, 0, 2.0f, 3.0f, 0};
   float k = per[ds];
   if (q.kind == RK_STREET) k *= stHW(33) < q.hw ? .85f : ds == DS_HELLS || ds == DS_TURTLE ? .55f : .72f;
-  if (q.kind == RK_BROADWAY) k *= 1.05f;
+  if (q.kind == RK_SLANT) k *= 1.05f;
   if (l.spd > 16) k = std::min(k, 3.4f);
   if (Town::narrow(q)) k *= .65f;
   return k * day * .01f * geo[id].ease;
@@ -59938,16 +59873,13 @@ inline int Traffic::kindFor(int id) {
   const float h = gEnv.hour;
   const bool night = h > 22 || h < 5.5f, work = h > 7 && h < 18, fast = l.spd > 16;
   //                          cab  sedan comp sport musc suv  limo police van truck bus delorean timecar model3 y x civic prius db5 edv r1t mustang countach 2cv seal dolphin sbike chop scoot bmx
-  static const float city[] = {45, 17, 5, .7f, 1.8f, 7, 1.6f, 1.7f, 4.6f, 3.4f, 0, .30f, 0, 1.5f, 1.3f, .7f, 2.6f, 2.8f, .22f, 2.4f, .6f, .55f, .16f, .35f, .8f, .9f, 0, 0, 0, 1.4f, 1.0f, 1.4f, 2.6f},
-                     hell[] = {33, 22, 9, .5f, 4, 9, .8f, 1.7f, 6.4f, 5, 0, .40f, 0, 1.0f, .9f, .35f, 4.2f, 2.4f, .10f, 3.0f, .4f, .90f, .06f, .45f, .4f, .8f, 0, 0, 0, 1.4f, 2.0f, 1.0f, 1.6f},
-                     nj[] = {3, 36, 17, 1.2f, 6, 18, .8f, 1.6f, 6.4f, 6, 0, .50f, 0, 2.0f, 2.4f, 1.2f, 4.4f, 3.6f, .22f, 3.0f, 1.6f, 1.1f, .14f, .8f, 1.2f, 1.5f, 0, 0, 0, 1.4f, 2.2f, .6f, 0};
   static const float paris_[] = {6.5f, 14, 34, .7f, .2f, 3.2f, .3f, 1.5f, 9, 3.6f, 0, .30f, 0, 1.3f, 1.2f, .5f, 8, 3.0f, .24f, 1.6f, .25f, .22f, .16f, 2.4f, .6f, .9f, 0, 0, 0, 1.6f, .6f, 8, 2.2f};
   static_assert(sizeof paris_ / sizeof *paris_ == VK_ROWS);
   const float *t = paris_;
   float w[VK_N], sum = 0;
   for (int k = 0; k < VK_N; k++) w[k] = kitCar(k) ? 0 : t[rowOf(k)];
   if (Town::narrow(q)) w[VK_2CV] = 5;  // at home there
-  if (l.right < 0 && (q.kind == RK_AVENUE || q.hw > 8) && !fast && ds != DS_JERSEY) w[VK_BUS] = night ? 3 : 11;
+  if (l.right < 0 && (q.kind == RK_AVENUE || q.hw > 8) && !fast && ds != DS_SUBURB) w[VK_BUS] = night ? 3 : 11;
   if (night) {
     w[VK_CAB] *= 1.4f;
     w[VK_BMX] = 0;
@@ -62026,9 +61958,9 @@ struct Booth {
 };  // yaw: the way its front looks
 static const Booth SPRAY[] = {{"NO QUESTIONS AUTO PAINT", {-298.6f, CURB, -52}, 0},
                               {"NO QUESTIONS, SOUTH", {312, CURB, 649.5f}, PI / 2},
-                              {"NO QUESTIONS, NEW JERSEY", {-1724.4f, NJ_Y, 177}, 0}};
+                              {"NO QUESTIONS, WEST", {-1724.4f, NJ_Y, 177}, 0}};
 static const Booth STALL[] = {{"SAL'S SURPLUS", {-78.6f, CURB, 41.6f}, 0}};
-static const Booth SAFE{"HOME", {54.6f, 1, -11.2f}, PI / 2}, WANTED{"ADOPTION LIST", {-1221, NJ_LOW, 604}, 0}, MOTORS{"MURRAY'S MOTORS", {-77, 1, 31.5f}, PI};
+static const Booth WANTED{"ADOPTION LIST", {-1221, NJ_LOW, 604}, 0};
 
 // Sixty tapes of the skate video Mina shot all summer.
 static const vec3 TAPES[] = {
@@ -63404,7 +63336,7 @@ struct Missions {
         c->v = c->w = {0, 0, 0};
         snd.play(SX_THUD, .6f);
       }
-    }  // on its roof nobody could get in: friendly New Yorkers turn it over
+    }  // on its roof nobody could get in: friendly people turn it over
     if (aboard(k)) {
       stuckT = 0;
       return true;

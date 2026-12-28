@@ -1894,7 +1894,7 @@ struct RoomBuild : RoomPieces {
           for (float s : {-.55f, .55f}) framed(q + RoomGraph::right(f) * s, f, h.y + 1.52f, .98f, 1.47f, Posters::uprightAt(i + 3000, hung++), .12f);
         break;
       }
-      case 's': {  // the shops are those of New York, which think of a hall 14 m wide with its floor 4.6 m under the frame
+      case 's': {  // the shops think of a hall 14 m wide with its floor 4.6 m under the frame
         const vec2 c = RoomGraph::world(h, at.x + n.x * -Dug::HALL_V, at.y + n.y * -Dug::HALL_V);
         // along the wall u grows to the right of who looks from the wall into the hall
         Dig s = frame(c, h.y - Dug::HALL, out - PI * .5f);
