@@ -44,7 +44,7 @@ static CarShape midlumCab(bool crew) {
   c.even = .10f;
 
   const Finish paint = S(0xffffff, M_CARPAINT, .32f), rubber = S(0x101112, M_PLAIN, .6f), black = S(0x0b0c0d, M_PLAIN, .55f), band = S(0x0c0d0f, M_PLAIN, .12f), clear = S(0xd4dcde, M_PANE, .05f, 0, .03f), dark = S(0x10161a, M_METAL, .07f, 0, .30f),
-               orange = S(0xd8720c, M_PLAIN, .10f), alu = S(0xb8bcc0, M_METAL, .34f, 0, .7f), bumper = crew ? S(0xe6e7e3, M_PLAIN, .32f) : S(0x4a4d51, M_PLAIN, .6f);
+               orange = S(0xd8720c, M_PLAIN, .10f), alu = S(0xb8bcc0, M_METAL, .34f, 0, .7f), bumper = crew ? S(0xe6e7e3, M_PLAIN, .32f) : S(0x35383c, M_PLAIN, .6f);
   const int TUB = CarKit::TUB, UPPER = CarKit::UPPER, COWL = CarKit::COWL;
   auto cut = [&](C::What w, C::From f, C::Outline p, float a, Finish s, int far = 1, int lr = 0, int sheets = 255, int first = 0) { c.cut.push_back({w, f, p, a, s, {}, {}, far, lr, sheets, first}); };
   auto rect = [&](float x0, float h0, float x1, float h1, float r = 0) { return q.side({{x0, h0, r}, {x1, h0, r}, {x1, h1, r}, {x0, h1, r}}); };
@@ -62,7 +62,7 @@ static CarShape midlumCab(bool crew) {
   cut(C::LAYER, C::FRONT, flat(-50, 962, 272, 1016), .004f, S(0x2a2c2e, M_PLAIN, .8f), 0, 0, TUB);
   cut(C::LAYER, C::FRONT, flat(650, 590, 885, 690, 16), -.018f, crew ? S(0xb9bbb8, M_PLAIN, .5f) : S(0x3a3d40, M_PLAIN, .7f), 0, 0, TUB);
   cut(C::LAYER, C::FRONT, C::oval({0, .780f, .390f}, .036f, .036f, 0, {0, 0, 1}), -.020f, black, 0, 0, TUB);
-  cut(C::LAYER, C::FRONT, q.front({{552, 737, 26}, {1108, 737, 14}, {1108, 924, 14}, {552, 924, 26}}), .003f, crew ? S(0x1a1b1d, M_PLAIN, .5f) : S(0x3a3d40, M_PLAIN, .55f), 1, 0, TUB);
+  cut(C::LAYER, C::FRONT, q.front({{552, 737, 26}, {1108, 737, 14}, {1108, 924, 14}, {552, 924, 26}}), .003f, crew ? S(0x1a1b1d, M_PLAIN, .5f) : S(0x2b2e31, M_PLAIN, .55f), 1, 0, TUB);
   c.cut.push_back({C::LAMP, C::FRONT, q.front({{652, 785, 12}, {955, 785, 0}, {1076, 785, 12}, {1076, 907, 12}, {955, 907, 0}, {652, 907, 12}}), .055f, clear, S(0x7d8488, M_METAL, .32f, 0, .55f), S(0xb9c2c6, M_METAL, .22f, 0, .40f), 2, 0, TUB});
   c.cut.push_back({C::LAMP, C::FRONT, flat(957, 788, 1073, 904), 0, S(0xe87814, M_PANE, .08f, 0, .45f), {}, S(0xc8620e, M_PLAIN, .12f), 1, 0, TUB});
   c.bulb = {{{q.x(48), .846f, .880f}, {.060f, .054f}, .050f, 0}, {{q.x(22), .846f, .735f}, {.060f, .054f}, .050f, 0}};
@@ -100,7 +100,7 @@ static CarShape midlumCab(bool crew) {
   c.badgeF = {1.440f, -.018f}, c.badgeR = {0, 0}, c.badge = {.075f, .042f};
   c.aerial = {q.x(700), .55f, -.80f};
   c.wiper = {{C::FRONT, {-.18f, 1.800f}, {-.16f, 1.905f}, {-.88f, 1.925f}}, {C::FRONT, {.62f, 1.810f}, {.62f, 1.915f}, {-.08f, 1.900f}}};
-  c.rims = {CarKit::heavy(S(0xb6b9ba, M_METAL, .5f, 0, .35f), .60f)};
+  c.rims = {CarKit::heavy(S(0xb6b9ba, M_METAL, .5f, 0, .35f), .60f), CarKit::heavy(S(0xa2a5a6, M_METAL, .5f, 0, .35f), .60f, 10, true)};
   c.engine = C::NO_ENGINE;
   // ---- inside
   auto &i = c.cabin;
@@ -252,8 +252,8 @@ static CarShape fireShape() {
     Mesh &body = all ? *all : o.body;
     LorryFit f(&body, lod);
     MB &m = f.m;
-    const Finish red = S(0xffffff, M_CARPAINT, .32f), white = S(0xedeeea, M_PLAIN, .35f), silver = S(0xc9cbd0, M_METAL, .36f, 0, .55f), yellow = S(0xe9c62b, M_PLAIN, .4f), black = S(0x17181a, M_PLAIN, .6f), dark = S(0x2a2c30, M_PLAIN, .7f), blue = S(0x142c9a, M_PLAIN, .08f),
-                 rib = S(0x8f9296, M_METAL, .45f, 0, .45f), tread = S(0xa6a9ac, M_METAL, .5f, 0, .5f);
+    const Finish red = S(0xffffff, M_CARPAINT, .32f), white = S(0xedeeea, M_PLAIN, .35f), silver = S(0xced1d5, M_PLAIN, .34f), yellow = S(0xe9c62b, M_PLAIN, .4f), black = S(0x17181a, M_PLAIN, .6f), dark = S(0x2a2c30, M_PLAIN, .7f), blue = S(0x142c9a, M_PLAIN, .08f),
+                 rib = S(0x9fa3a8, M_PLAIN, .45f), tread = S(0xa6a9ac, M_METAL, .5f, 0, .5f);
     f.frame(5353, 7300, false);
     f.mirrors(), f.steps(), f.shell(1400);
     f.guard(1400, 560, 700, 1090, 2.05f, 3.25f);
@@ -278,7 +278,7 @@ static CarShape fireShape() {
       f.face(e, 3431, 3464, 372, 2656, W, red), f.face(e, 6990, 7024, 372, 2656, W, red);
       static const float D[3][3] = {{3473, 4559, 1080}, {4631, 6056, 1385}, {6117, 6984, 1025}};
       for (auto &d : D) {  // slats
-        if (lod) f.face(e, d[0], d[1], d[2], 2656, W - 12, S(0xb4b7bc, M_METAL, .4f, 0, .5f));
+        if (lod) f.face(e, d[0], d[1], d[2], 2656, W - 12, S(0xc3c6ca, M_PLAIN, .36f));
         else
           for (float h = d[2]; h < 2650; h += 66) {
             const float g = std::min(2656.f, h + 58);
@@ -310,7 +310,7 @@ static CarShape fireShape() {
       if (lod) continue;
       for (float x : {4010.f, 6555.f}) f.block(x - 4, x + 4, W * e, (W + 1) * e, 380, 896, black), f.block(x + 60, x + 150, W * e, (W + 14) * e, 690, 730, dark);
     }
-    f.block(3431, 7024, -W + 2, W - 2, 360, 380, dark, 8);
+    f.block(3431, 4640, -W + 2, W - 2, 360, 380, dark, 8), f.block(5960, 7024, -W + 2, W - 2, 360, 380, dark, 8);  // no floor across the wheels
     f.face(2, -W, W, 372, 3050, 3431, red), f.face(0, -W, W, 940, 3050, 7024, red);
     // ---- the open back: a hood over the pump between two white slanted posts, reels of hose
     for (float e : {-1.f, 1.f}) {
@@ -321,13 +321,25 @@ static CarShape fireShape() {
         auto Q = [&](vec3 u, vec3 v, vec3 x, vec3 y) { e > 0 ? m.quad(u, v, x, y) : m.quad(y, x, v, u); };
         Q(p[1], p[0], p[3], p[2]), Q(r[0], r[1], r[2], r[3]), Q(r[1], p[1], p[2], r[2]), Q(p[0], r[0], r[3], p[3]);
       };
-      slab({7150, 940}, {7030, 2880}, 190, 1120, W, white), f.block(7024, 7340, 1120 * e, W * e, 372, 945, white);
+      slab({7024, 372}, {7024, 2880}, 150, 1130, W, white);
+      if (lod < 2) slab({7110, 1880}, {7470, 2880}, 110, 1130, W, white), f.block(7024, 7560, 1130 * e, W * e, 2800, 2880, white);
+      f.block(7024, 7340, 1120 * e, W * e, 372, 760, white);
     }
-    f.block(7024, 7980, -W + 8, W - 8, 2560, 2870, red), f.block(7024, 8000, -W + 4, W - 4, 2370, 2560, red);
+    {  // the hood: its lower side slants up from the pump to the rear
+      static const float H[][2] = {{7030, 2872}, {7930, 2872}, {8000, 2800}, {8000, 2370}, {7900, 2230}, {7440, 2030}, {7030, 2030}, {7030, 2450}};
+      const float w = 1112;
+      auto P = [&](int i, float z) { return vec3{q.x(H[i][0]), H[i][1] * .001f, z * .001f}; };
+      m.st = red;
+      for (int i = 0; i < 6; i++) m.quad(P(i, w), P(i + 1, w), P(i + 1, -w), P(i, -w));
+      for (int i = 1; i < 6; i += 2) {
+        m.quad(P(0, w), P(i + 2, w), P(i + 1, w), P(i, w)), m.quad(P(i, -w), P(i + 1, -w), P(i + 2, -w), P(0, -w));
+      }
+    }
     f.block(7024, 7338, -1118, 1118, 376, 520, dark);
+    if (lod > 1) f.face(0, -1118, 1118, 520, 2040, 7036, S(0x6d7074, M_PLAIN, .6f));
     if (lod < 2) {
       f.block(7980, 8006, -180, 180, 2600, 2790, S(0x202226, M_PLAIN, .5f)), f.block(8002, 8012, -150, 150, 2625, 2765, blue);
-      f.block(7030, 7060, -1060, 1060, 540, 2360, S(0x8d9094, M_METAL, .5f, 0, .4f));  // the wall of the pump with its dials and pipes
+      f.block(7030, 7060, -1118, 1118, 520, 2040, S(0x8d9094, M_METAL, .5f, 0, .4f));  // the wall of the pump with its dials and pipes
       for (float z : {-700.f, -250.f, 250.f, 700.f}) f.block(7060, 7190, z - 70, z + 70, 980, 1120, S(0xc8a02a, M_METAL, .35f, 0, .6f));
       f.block(7060, 7075, -520, 520, 1420, 1900, dark);
       if (!lod)
@@ -335,34 +347,42 @@ static CarShape fireShape() {
       // red and yellow bands up both edges of the frame
       for (float e : {-1.f, 1.f}) {
         const float z0 = e > 0 ? 1135 : -1215;
-        const int n = lod ? 1 : 6;
-        for (int i = 0; i < n; i++) f.face(0, z0, z0 + 80, 560 + i * 380.f / n, 560 + (i + 1) * 380.f / n, 7344, i & 1 ? yellow : S(0xb3122a, M_PLAIN, .4f));
+        const int n = lod ? 1 : 3;
+        for (int i = 0; i < n; i++) f.face(0, z0, z0 + 80, 560 + i * 190.f / n, 560 + (i + 1) * 190.f / n, 7344, i & 1 ? yellow : S(0xb3122a, M_PLAIN, .4f));
       }
     }
+    if (!lod) {  // the small pump that can be carried, with its engine
+      m.st = S(0xb3122a, M_PLAIN, .4f), m.roundBox({q.x(7250), 1.62f, -.62f}, {.17f, .17f, .26f}, .05f);
+      m.st = S(0x9a9da0, M_METAL, .45f, 0, .5f), m.cyl({q.x(7250), 1.62f, -.36f}, {q.x(7250), 1.62f, -.14f}, .12f, .10f, 14), m.roundBox({q.x(7240), 1.36f, -.55f}, {.16f, .07f, .36f}, .03f);
+    }
     m.st = S(0xd9b52a, M_PLAIN, .5f);
-    m.cyl({q.x(7420), 1.95f, -.42f}, {q.x(7420), 1.95f, .42f}, .26f, .26f, lod ? 8 : 18);
-    // the reel on wheels that hangs at the very end
-    m.st = S(0x1c1d1f, M_PLAIN, .8f);
-    m.cyl({q.x(7850), .83f, -.46f}, {q.x(7850), .83f, .46f}, .30f, .30f, lod ? 8 : 20);
+    m.cyl({q.x(7390), 1.00f, -.42f}, {q.x(7390), 1.00f, .42f}, .27f, .27f, lod ? 8 : 18);
+    // the reel on wheels that hangs at the very end: black, with three yellow spokes on each wheel
+    m.st = S(0x2a2b2d, M_PLAIN, .8f);
+    m.cyl({q.x(7930), .86f, -.46f}, {q.x(7930), .86f, .46f}, .24f, .24f, lod ? 8 : 20);
     for (float e : {-1.f, 1.f}) {
-      m.st = S(0xb8302a, M_PLAIN, .5f);
-      m.cyl({q.x(7850), .83f, .47f * e}, {q.x(7850), .83f, .52f * e}, .39f, .39f, lod ? 8 : 24);
-      if (lod < 2) m.st = S(0x101112, M_PLAIN, .8f), m.cyl({q.x(7850), .83f, .521f * e}, {q.x(7850), .83f, .53f * e}, .10f, .10f, 10);
+      m.st = S(0x131415, M_PLAIN, .6f);
+      m.cyl({q.x(7930), .86f, .47f * e}, {q.x(7930), .86f, .52f * e}, .32f, .32f, lod ? 8 : 24);
+      if (lod > 1) continue;
+      m.st = yellow;
+      for (int i = 0; i < 3; i++) {
+        const float a = PI * .5f + TAU * i / 3;
+        const vec3 u{cosf(a), sinf(a), 0}, v{-u.y, u.x, 0}, c{q.x(7930), .86f, .5235f * e}, p = c + u * .05f, r = c + u * .27f;
+        e > 0 ? m.quad(p - v * .035f, r - v * .035f, r + v * .035f, p + v * .035f) : m.quad(p + v * .035f, r + v * .035f, r - v * .035f, p - v * .035f);
+      }
     }
-    if (lod < 2) {
-      f.two(7340, 7860, 540, 580, 800, 850, yellow), f.block(8215, 8250, -480, 480, 800, 850, yellow), f.two(7860, 8250, 540, 580, 800, 850, yellow);
-    }
+    if (lod < 2) f.two(7340, 7900, 540, 580, 660, 720, S(0xd8d9d6, M_PLAIN, .45f));
     f.tail(o, all, 7350, 860, 1130, 452, 548, dark);
     // the ladder on the roof
-    const Finish rail = S(0xc4c8cb, M_METAL, .34f, 0, .7f);
-    for (float z : {20.f, 620.f}) f.block(1967, 8480, z - 22, z + 22, 3250, 3330, rail);
+    const Finish rail = S(0xcdd0d3, M_PLAIN, .34f), rung = S(0x54585c, M_PLAIN, .5f);
+    for (float z : {20.f, 620.f}) f.block(1967, 8480, z - 22, z + 22, 3112, 3240, rail);
     if (lod < 2) {
-      for (float z : {60.f, 580.f}) f.block(2100, 8300, z - 18, z + 18, 3370, 3430, rail);
+      for (float z : {60.f, 580.f}) f.block(2100, 8300, z - 18, z + 18, 3275, 3400, rail);
       const float step = lod ? 900 : 300;
-      for (float x = 2100; x < 8400; x += step) f.block(x, x + 34, 20, 620, 3270, 3304, rail);
-      for (float x : {3300.f, 5200.f, 6950.f}) f.block(x, x + 60, -60, 700, 3040, 3250, dark);
+      for (float x = 2100; x < 8400; x += step) f.block(x, x + 34, -6, 646, 3160, 3194, rung), f.block(x + 40, x + 74, 40, 600, 3320, 3354, rung);
+      for (float x : {3300.f, 5200.f, 6950.f}) f.block(x, x + 60, -60, 700, 3046, 3112, dark);
       for (float z : {-330.f, 680.f}) f.block(6900, 7700, z - 30, z + 30, 2900, 3040, black);
-      f.block(3700, 6700, -1000, -300, 3050, 3230, S(0x9a9da0, M_METAL, .5f, 0, .4f));  // boxes for hooks and pipes beside it
+      f.block(3700, 6700, -1000, -300, 3050, 3150, S(0x9a9da0, M_METAL, .5f, 0, .4f));  // boxes for hooks and pipes beside it
     }
     // ---- blue lamps on the cab, the horn between them, a searchlight
     vec3 p, n;
@@ -389,15 +409,28 @@ static CarShape fireShape() {
     }
     // ---- the dress of the cab: a yellow band under the roof and along the side, chevrons on the nose, words
     const float d0 = q.x(394), d1 = q.x(1344), step = lod ? 1.5f : .22f;
-    ribbon(k, o, all, C::SIDE, q.line({{700, 2790}, {1344, 2798}, {3060, 2815}}), .024f, yellow, 9, 9, step, .004f + .02f * !!lod);
+    ribbon(k, o, all, C::SIDE, q.line({{660, 2788}, {1344, 2798}, {2960, 2814}}), .024f, yellow, 9, 9, step, .004f + .02f * !!lod);
     ribbon(k, o, all, C::SIDE, q.line({{410, 1258}, {1000, 1258}}), .032f, yellow, d0, d1, step, .004f + .012f * !!lod);
-    for (int e : {-1, 1})
-      for (float x = 1900, w; x < 2960; x += w) {  // it goes on over the rear door
-        w = lod ? 1060 : 212;
-        MB b(all ? all : &o.part[e > 0 ? VP_DOOR_RR : VP_DOOR_RL]);
-        b.st = yellow;
-        const vec3 a{q.x(x + w), 1.402f, 1.112f * e}, d{q.x(x), 1.402f, 1.112f * e}, up{0, .062f, 0};
-        e > 0 ? b.quad(a, d, d + up, a + up) : b.quad(d, a, a + up, d + up);
+    // it goes on over the rear door and behind it, and climbs along the front edge of the front door
+    auto strip = [&](int e, vec2 a, vec2 b, vec2 c, vec2 d, Mesh &to) {  // corners as seen from the right: below, front to rear, then above, rear to front
+      vec3 p[4], n;
+      const vec2 v[4] = {a, b, c, d};
+      for (int j = 0; j < 4; j++) {
+        if (!k.find(C::SIDE, q.x(v[j].x), v[j].y * .001f, p[j], n)) return;
+        p[j] = p[j] + n * (lod ? .016f : .004f), p[j].z *= e;
+      }
+      MB b_(&to);
+      b_.st = yellow;
+      e > 0 ? b_.quad(p[1], p[0], p[3], p[2]) : b_.quad(p[0], p[1], p[2], p[3]);
+    };
+    if (lod < 2)
+      for (int e : {-1, 1}) {
+        Mesh &door = all ? *all : o.part[e > 0 ? VP_DOOR_RR : VP_DOOR_RL];
+        for (float x : {1900.f, 2140.f, 2380.f}) strip(e, {x, 1226}, {x + 240, 1226}, {x + 240, 1290}, {x, 1290}, door);
+        for (float x : {2690.f, 2890.f}) strip(e, {x, 1226}, {x + 200, 1226}, {x + 200, 1290}, {x, 1290}, body);
+        static const float F[][2] = {{416, 1290}, {416, 1560}, {416, 1880}, {432, 2060}, {470, 2300}, {510, 2520}, {545, 2690}};
+        Mesh &front = all ? *all : o.part[e > 0 ? VP_DOOR_FR : VP_DOOR_FL];
+        for (int i = 0; i < 6; i++) strip(e, {F[i][0] - 20, F[i][1]}, {F[i][0] + 20, F[i][1]}, {F[i + 1][0] + 20, F[i + 1][1]}, {F[i + 1][0] - 20, F[i + 1][1]}, front);
       }
     if (lod < 2) {
       const Finish lime = S(0xd3e02b, M_PLAIN, .35f);
@@ -413,7 +446,7 @@ static CarShape fireShape() {
           e > 0 ? m.quad(v[1], v[0], v[3], v[2]) : m.quad(v[0], v[1], v[2], v[3]);
         }
       for (int e : {-1, 1}) k.print(all ? *all : o.part[e > 0 ? VP_DOOR_FR : VP_DOOR_FL], C::SIDE, {q.x(1180), 1.52f}, {q.x(560), 1.68f}, CarSigns::fire, e, lod ? .014f : .004f, lod ? 1 : 4, 1);
-      for (int e : {-1, 1}) f.face(e, 2250, 2450, 1500, 1690, 1105 + (lod ? 14 : 6), S(0xffffff, M_SIGN, .4f), 900, CarSigns::fireCall, all ? all : &o.part[e > 0 ? VP_DOOR_RR : VP_DOOR_RL]);
+      for (int e : {-1, 1}) k.print(all ? *all : o.part[e > 0 ? VP_DOOR_RR : VP_DOOR_RL], C::SIDE, {q.x(2461), 1.40f}, {q.x(2236), 1.69f}, CarSigns::fireCall, e, lod ? .014f : .004f, lod ? 1 : 3, lod ? 1 : 5);
     }
     if (!all) o.plate[1] = mTrans({q.x(7352), .46f, 0}) * mQuat(qbasis({0, 0, 1}, {0, 1, 0})), o.plateOn[1] = -1;
   };

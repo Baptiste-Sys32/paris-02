@@ -86162,7 +86162,7 @@ inline void Traffic::hear(vec3) {
   if (tick % 15 == 0)
     for (auto &v : cars.v)
       if (v.on &&
-          (((v.siren || v.lights & VL_SIREN) && len(v.v) > 4) ||
+          (((v.siren || (v.lights & VL_SIREN && fireEngine(v.kind))) && len(v.v) > 4) ||
            (v.id == hero.veh && hero.heat > 1 &&
             len(v.v) >
                 8))) {  // sirens, and whoever they are after: out to the sides, over the crossing if that is close, and nobody drives in from the side streets
