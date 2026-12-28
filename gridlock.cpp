@@ -66194,8 +66194,10 @@ inline void Garage::draw(const Snap &s, const View &vw) {
 
 // Is every tile under a point built, so that a wheel finds the road there? Beyond the loaded city there are no decks, kerbs or walls.
 static bool tileReady(vec3 p) {
+  const bool below = gMetro.under(p);
   for (auto &t : W.tile)
-    if (t->kind != TK_WATER && t->state != Tile::LIVE && p.x >= t->x0 && p.x <= t->x1 && p.z >= t->z0 && p.z <= t->z1) return false;
+    if (t->kind != TK_WATER && t->kind != TK_SHELL && (NEW_YORK || below || t->kind != TK_METRO) &&  // the town seen from afar never loads, the metro under a street only when he is near its stairs
+        t->state != Tile::LIVE && p.x >= t->x0 && p.x <= t->x1 && p.z >= t->z0 && p.z <= t->z1) return false;
   return true;
 }
 // Can things appear or vanish at p without the player noticing? near: never closer than this.
