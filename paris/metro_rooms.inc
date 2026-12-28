@@ -1624,9 +1624,8 @@ struct RoomBuild : RoomPieces {
         order(rows);
         const size_t l = std::count_if(it.begin(), it.end(), [](const Item &t) { return t.line >= 0; }), x_ = it.size() - l, n_ = rows[0].brief ? 1 : (l > 2 ? 1 : l) + (x_ > 2 ? 1 : x_);
         const float tall = n_ > 1 ? .20f : .26f;
-        float low = H;  // what hangs before the wall: the deep beams, on one side the duct
-        if (look.row && look.row->top == HT_RIBS) low = H - (w > 1 && n.y * (group & 1 ? 1.f : -1.f) > 0 ? .60f : .40f);
-        const vec3 c = P(q->at, std::min(2.42f, low - n_ * tall * .56f - .04f), .03f);
+        const bool ribs = look.row && look.row->top == HT_RIBS, duct = ribs && w > 1 && n.y * (group & 1 ? 1.f : -1.f) > 0;  // deep beams; on one side a duct along the wall: there it hangs before that
+        const vec3 c = P(q->at, std::min(2.42f, H - (ribs ? .40f : 0.f) - n_ * tall * .56f - .04f), duct ? .70f : .03f);
         const vec3 W = xform(d.m.X, c), f = xdir(d.m.X, to);
         board(W, {f.x, f.z}, rows, q->hw * 2 + 1.1f, false, tall, 0, true);
       }
