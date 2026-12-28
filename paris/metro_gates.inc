@@ -176,6 +176,7 @@ static void gateLine(Kit &kit, int stn, int w, bool fine) {
         d.sign({0, (.32f + top) * .5f, z1 + .012f}, .60f, top - .32f, {0, 0, 1}, GateArt::hatch, .01f);
       } else if (L > 1.2f)
         d.m.bbox({-.028f, .32f, z0}, {.028f, top, z1}, 4 | 8 | 16);
+      if (k.beam > 0) d.m.st = n & 1 ? dark : pale;  // not the picture of that door. The low barriers of line 1 have the same fault still
       if (i) d.m.bbox({-X - .028f, .32f, z0}, {-X + .028f, top, z1}, 4 | 8 | 16);
       if (k.beam <= 0) d.m.st = S(0xd4e6e0, M_PLAIN, .1f, .04f), d.m.quad({-X, k.glass - .010f, .024f}, {X, k.glass - .010f, .024f}, {X, k.glass, .024f}, {-X, k.glass, .024f});  // its bare upper edge catches the light
       d.g.st = GATE_GLASS;
