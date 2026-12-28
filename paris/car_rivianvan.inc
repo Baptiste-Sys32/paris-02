@@ -115,7 +115,7 @@ static CarShape rivianvanShape() {
   c.glow.push_back({LT_IND_R, C::SIDE, C::oval({X(2497), .612f, 0}, .060f, .015f, .5f), 0xff9a1e, .25f});
   c.headAt = lamp, c.tailAt = {X(6150), 1.40f, 1.0f};
   // ---- fitted to it ----
-  c.mirror = {X(1330), 1.650f, 1.165f}, c.mirrorHalf = {.075f, .190f, .085f}, c.mirrorF = S(0x0c0d0f, M_PLAIN, .18f);
+  c.mirror = {X(1330), 1.600f, 1.165f}, c.mirrorHalf = {.075f, .170f, .088f}, c.mirrorF = S(0x0c0d0f, M_PLAIN, .18f);
   c.plateF = {.515f, -.002f}, c.plateR = {.590f, .012f}, c.plateOnR = VP_BUMP_R;
   c.aerial = {0, 0, 2};
   c.wiper = {{C::FRONT, {-.12f, 1.325f}, {-.66f, 1.372f}, {.10f, 1.352f}}, {C::FRONT, {.62f, 1.330f}, {-.04f, 1.368f}, {.60f, 1.362f}}};
@@ -149,15 +149,50 @@ static CarShape rivianvanShape() {
           vec3 q{0, 0, 0}, n;
           const float x = lerp(-2.32f, .02f, w > 0 ? a : 1 - a), y = lerp(1.44f, 2.36f, b);
           kit.find(CarShape::SIDE, x, y, q, n);
-          return vec3{x, y, (q.z + (lod ? .012f : .005f)) * w};
+          return vec3{x, y, (q.z + (lod == 2 ? .045f : lod ? .012f : .005f)) * w};
         };
         const float b0 = (float)i / rows, b1 = (i + 1.f) / rows;
         g.quadUV(P(0, b0), P(1, b0), P(1, b1), P(0, b1), {uv.x, lerp(uv.y, uv.w, b0), uv.z, lerp(uv.y, uv.w, b1)});
       }
+    if (!lod)  // its mirrors are upright boxes with round corners, the kit makes eggs: squares the housing and its glass
+      for (int w : {1, -1})
+        for (auto &v : o.part[w > 0 ? VP_DOOR_FR : VP_DOOR_FL].v) {
+          const vec3 c = kit.c.mirror, h = kit.c.mirrorHalf, d{(v.p.x - c.x) / h.x, (v.p.y - c.y) / h.y, (v.p.z * w - c.z) / h.z};
+          auto size = [&](float e) { return powf(powf(fabsf(d.y), e) + powf(fabsf(d.z), e), 1 / e); };
+          const float g = size(2.8f);
+          if (fabsf(d.x) > 1.03f || g > 1.02f || g < .01f) continue;
+          const float e = (1 - powf(1 - std::min(1.f, g), 1.7f)) / size(7);
+          v.p.y = c.y + d.y * e * h.y, v.p.z = (c.z + d.z * e * h.z) * w;
+          if (v.n.x > -.5f && d.x > -.98f) v.n = norm(vec3{v.n.x * .8f, sgn(d.y) * powf(fabsf(d.y) / g, 4) * .9f, sgn(d.z) * powf(fabsf(d.z) / g, 4) * .9f * w});
+        }
     if (all)
       for (auto &v : all->v)
         if (v.m[0] == M_METAL && v.c[0] > 60) v.m[0] = M_PLAIN, v.c[0] = v.c[1] = v.c[2] = 26;  // black wheels from far off too
     if (lod) return;
+    if (!all) {  // the lining of the sides leaves a gap before the wall behind the seats, daylight came through: a sheet behind it, out to the skin
+      MB m(&o.body);
+      m.st = S(0x34383c, M_PLAIN, .85f);
+      const float x = kit.c.cabin.wall - .045f;
+      for (float s : {-1.f, 1.f})
+        for (int i = 0; i < 8; i++) {
+          auto P = [&](float z, float y, float ahead = 0) { vec3 p, n; if (z > .9f) kit.find(CarShape::SIDE, x + ahead, y, p, n), z = p.z - .007f; return vec3{x + ahead, y, z * s}; };
+          const float y0 = lerp(.95f, 2.50f, i / 8.f), y1 = lerp(.95f, 2.50f, (i + 1) / 8.f);
+          s > 0 ? m.quad(P(1, y0), P(.70f, y0), P(.70f, y1), P(1, y1)) : m.quad(P(.70f, y0), P(1, y0), P(1, y1), P(.70f, y1));
+          s > 0 ? m.quad(P(1, y0, .13f), P(1, y0), P(1, y1), P(1, y1, .13f)) : m.quad(P(1, y0), P(1, y0, .13f), P(1, y1, .13f), P(1, y1));
+        }
+    }
+    if (!all) {  // and the corners of the foot well, where the back of the orange side lamps shone in
+      MB m(&o.body);
+      m.st = S(0x0d0e10, M_PLAIN, .9f);
+      const float x = kit.c.cabin.firewall + .01f;
+      for (float s : {-1.f, 1.f})
+        for (int i = 0; i < 3; i++) {
+          const float y0 = .50f + i * .24f, y1 = y0 + .24f;
+          auto P = [&](float y) { vec3 p, n; kit.find(CarShape::SIDE, x, y, p, n); return vec3{x, y, (p.z - .012f) * s}; };
+          const vec3 a{x, y0, .60f * s}, b{x, y1, .60f * s};
+          s < 0 ? m.quad(a, P(y0), P(y1), b) : m.quad(P(y0), a, b, P(y1));
+        }
+    }
     for (int side = -1; side < 2; side += 2) {  // the ring of light behind the cover, parted right and left by a thin bar, and the projector in its middle
       Pen k(&o.part[side > 0 ? VP_LAMP_R : VP_LAMP_L]);
       k.hy = 0;
