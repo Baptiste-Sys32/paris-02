@@ -116,7 +116,7 @@ enum MouthStyle : uint8_t {
   MS_GUIMARD,   // cast iron of 1900 with shields; MF_ARCH: with the two lamps on stalks and the sign between them
   MS_DERVAUX,   // upright bars, two rails on top, ends that curl like a lyre; MF_MAST: with its post, globe and red sign
   MS_CAST,      // the same of the 1920s with knobs and scrolls between the bars
-  MS_MODERN,    // thin bars on a pale kerb; MF_MAST: with the steel mast and its M in two rings; MF_GREY: in grey steel
+  MS_MODERN,    // thin bars on a pale kerb; MF_MAST: with the steel mast and its M in two rings; MF_GREY: in grey steel, MF_BAND: with braces from post to post
   MS_STEEL,     // a closed parapet of brushed sheets
   MS_STONE,     // a balustrade; MF_ROUND: round posts, MF_BAND: a white band over the stairs, MF_LAMP: a cast lamp post
   MS_SPEARS,    // the black fence of a palace; MF_ARCH: with a sign on scrolls and a globe
@@ -134,7 +134,7 @@ enum : uint32_t {
   MF_RED = 256,    // the same with the post of the 1920s and its red sign
   MF_SLAB = 512,   // stone: closed slabs on a dark foot instead of turned balusters
   MF_LANTERN = 1024,  // stone: two lanterns behind the stairs, black rails that end in a loop, the word cut into its first posts
-  MF_LINE = 2048,  // stone: a line of light under the coping
+  MF_LINE = 2048,  // a line of light under the coping or the rail
   MF_GLOBE = 4096, // a white globe on a dark post
   MF_TOTEM = 8192,  // a tall marker that glows turquoise, where one changes to the fast trains
   MF_TWO = 16384,  // a second mast on the other side of the stairs
@@ -327,6 +327,87 @@ static const MouthLook MOUTH_LOOK[] = {
     {"Daumesnil", -1, -1, MS_CAST, 0},
     {"Picpus", 1, -1, MS_GUIMARD, MF_ARCH},
     {"Picpus", -1, -1, MS_DERVAUX, 0},
+    // line 4
+    {"Marcadet - Poissonniers", 1, -1, MS_MODERN, MF_MAST},
+    {"Marcadet - Poissonniers", 3, -1, MS_MODERN, 0},
+    {"Marcadet - Poissonniers", -1, -1, MS_CAST, 0},
+    {"Chateau Rouge", 1, -1, MS_DERVAUX, 0},
+    {"Chateau Rouge", 2, -1, MS_DERVAUX, MF_MAST},
+    {"Chateau Rouge", 3, -1, MS_STONE, MF_SLAB | MF_DARK},
+    {"Barbes - Rochechouart", 1, -1, MS_MODERN, MF_MAST},
+    {"Barbes - Rochechouart", 2, -1, MS_MODERN, MF_MAST},
+    {"Barbes - Rochechouart", -1, -1, MS_STEEL, 0},
+    {"Gare du Nord", 0, 1, MS_GUIMARD, MF_ARCH},
+    {"Gare du Nord", 0, 4, MS_GUIMARD, MF_ARCH},
+    {"Gare du Nord", 0, 0, MS_GLASS, MF_TOTEM},
+    {"Gare du Nord", 1, -1, MS_DERVAUX, MF_MAST},
+    {"Gare du Nord", -1, -1, MS_GLASS, 0},
+    {"Gare de l'Est", 7, -1, MS_MODERN, MF_MAST},
+    {"Gare de l'Est", 4, -1, MS_DERVAUX, MF_MAST},
+    {"Gare de l'Est", 8, -1, MS_DERVAUX, MF_MAST},
+    {"Gare de l'Est", -1, -1, MS_DERVAUX, 0},
+    {"Chateau d'Eau", 1, -1, MS_GUIMARD, MF_ARCH},
+    {"Chateau d'Eau", -1, -1, MS_DERVAUX, MF_MAST},
+    {"Strasbourg - Saint-Denis", 1, 0, MS_DERVAUX, MF_MAST},
+    {"Strasbourg - Saint-Denis", 3, -1, MS_DERVAUX, MF_MAST},
+    {"Strasbourg - Saint-Denis", 4, -1, MS_DERVAUX, MF_MAST},
+    {"Strasbourg - Saint-Denis", -1, -1, MS_DERVAUX, 0},
+    {"Etienne Marcel", 1, -1, MS_GUIMARD, MF_ARCH},
+    {"Etienne Marcel", -1, -1, MS_MODERN, 0},
+    {"Cite", -1, -1, MS_GUIMARD, MF_ARCH},
+    {"Saint-Michel", 1, -1, MS_GUIMARD, MF_ARCH},
+    {"Saint-Michel", 2, -1, MS_GUIMARD, MF_ARCH},
+    {"Saint-Michel", 3, -1, MS_DERVAUX, 0},
+    {"Saint-Michel", 4, -1, MS_GUIMARD, MF_RED},
+    {"Odeon", 1, -1, MS_CAST, MF_RED},
+    {"Odeon", 2, 0, MS_DERVAUX, MF_MAST},
+    {"Odeon", 2, -1, MS_MODERN, 0},
+    {"Odeon", -1, -1, MS_DERVAUX, 0},
+    {"Saint-Germain-des-Pres", 1, -1, MS_SPEARS, MF_GLOBE},
+    {"Saint-Germain-des-Pres", 2, -1, MS_CAST, MF_RED},
+    {"Saint-Sulpice", 2, -1, MS_CAST, MF_RED},
+    {"Saint-Sulpice", -1, -1, MS_MODERN, 0},
+    {"Saint-Placide", 2, -1, MS_DERVAUX, MF_MAST},
+    {"Saint-Placide", -1, -1, MS_DERVAUX, 0},
+    {"Vavin", 3, -1, MS_DERVAUX, MF_M},
+    {"Vavin", -1, -1, MS_DERVAUX, 0},
+    {"Mouton-Duvernet", 1, 0, MS_GUIMARD, 0},
+    {"Mouton-Duvernet", -1, -1, MS_GUIMARD, MF_ARCH},
+    {"Alesia", 1, -1, MS_MODERN, MF_MAST},
+    {"Alesia", 5, -1, MS_MODERN, MF_MAST},
+    {"Alesia", -1, -1, MS_MODERN, 0},
+    {"Porte d'Orleans", 7, -1, MS_GLASS, MF_M},
+    {"Porte d'Orleans", 8, -1, MS_GLASS, 0},
+    {"Porte d'Orleans", 1, -1, MS_DERVAUX, MF_MAST},
+    {"Porte d'Orleans", 4, -1, MS_DERVAUX, MF_MAST},
+    {"Porte d'Orleans", -1, -1, MS_DERVAUX, 0},
+    {"Mairie de Montrouge", 5, -1, MS_GLASS, 0},
+    {"Mairie de Montrouge", 1, -1, MS_GLASS, 0},
+    {"Mairie de Montrouge", -1, -1, MS_MODERN, MF_GREY},
+    // line 11
+    {"Rambuteau", 1, -1, MS_DERVAUX, MF_GLOBE},
+    {"Rambuteau", 4, -1, MS_DERVAUX, MF_MAST},
+    {"Rambuteau", -1, -1, MS_DERVAUX, 0},
+    {"Goncourt", 2, -1, MS_DERVAUX, MF_MAST},
+    {"Goncourt", -1, -1, MS_DERVAUX, 0},
+    {"Belleville", 3, -1, MS_MODERN, MF_MAST},
+    {"Belleville", 1, -1, MS_DERVAUX, MF_MAST},
+    {"Belleville", -1, -1, MS_DERVAUX, 0},
+    {"Pyrenees", 1, -1, MS_DERVAUX, MF_MAST},
+    {"Pyrenees", -1, -1, MS_DERVAUX, 0},
+    {"Jourdain", 3, -1, MS_DERVAUX, MF_GLOBE},
+    {"Jourdain", -1, -1, MS_DERVAUX, 0},
+    {"Telegraphe", 1, -1, MS_DERVAUX, MF_MAST},
+    {"Telegraphe", -1, -1, MS_DERVAUX, 0},
+    // line 14
+    {"Madeleine", 1, -1, MS_MODERN, MF_MAST},
+    {"Madeleine", 2, -1, MS_DERVAUX, MF_MAST},
+    {"Madeleine", -1, -1, MS_DERVAUX, 0},
+    {"Pyramides", 3, -1, MS_MODERN, MF_MAST | MF_BAND},
+    {"Pyramides", -1, -1, MS_MODERN, MF_BAND},
+    {"Cour Saint-Emilion", -1, -1, MS_GLASS, MF_LINE},
+    {"Maison Blanche", 2, -1, MS_DERVAUX, MF_MAST},
+    {"Maison Blanche", -1, -1, MS_DERVAUX, 0},
 };
 struct RoomLooks {  // the rows by number of group, hall and opening, looked up once
   std::vector<const RoomFace *> group, hall;
@@ -2082,7 +2163,7 @@ struct RoomPieces {
     for (int j = 0; j < 2; j++) disc(d.m, {j ? 1.5f : -1.5f, y(0) - .075f, 0}, .13f, 9, S(0xfff0d0, M_GLOW, .4f, .15f));
     d.lamp({1.0f, 2.35f, 0}, vec3{1.4f, 1.2f, .85f}, 7);
   }
-  void glassRail(Dig &d, float low) {  // frosted panes between posts of steel
+  void glassRail(Dig &d, float low, uint32_t more) {  // frosted panes between posts of steel
     const Finish steel = S(0xb2b8ba, M_METAL, .34f, 0, .7f);
     kerb(d, low, .16f, S(0xaaa69c, M_STONE, .7f, 0, .2f)), keep(d, low);
     runs([&](vec3 a, vec3 b, vec3 out) {
@@ -2098,6 +2179,7 @@ struct RoomPieces {
         d.block(q + vec3{-.022f, .1f, -.022f}, q + vec3{.022f, 1.03f, .022f}, steel, 4);
       }
       d.m.st = steel, rod(d.m, {a + vec3{0, 1.05f, 0}, b + vec3{0, 1.05f, 0}}, .032f, .032f, 7);
+      if (more & MF_LINE) d.block(a + vec3{0, .985f, 0} - out * .014f, b + vec3{0, 1.012f, 0} + out * .014f, S(0xfff4e0, M_GLOW, .4f, .12f), 4);
     });
     mapCase(d, 0x8a9093, {});
   }
@@ -2347,6 +2429,12 @@ struct RoomPieces {
         bars(d, iron, {{.27f, .012f}, {.93f, .012f}, {1.02f, .020f}}, .18f, 1.0f, .125f, .010f, .026f, 1.47f);
         mapCase(d, l.more & MF_GREY ? 0x6a7073 : 0x2c3a2a, {});
         if (l.more & MF_MAST) ringMast(d, mast, on);
+        if (l.more & MF_BAND)
+          for (float w : {-1.f, 1.f})
+            for (int j = 0; j < 4; j++) {
+              const float a = lerp(-A, A, j / 4.f), b = lerp(-A, A, (j + 1) / 4.f), v = w * (W + T * .5f);
+              d.m.st = iron, rod(d.m, {{j & 1 ? b : a, .28f, v}, {j & 1 ? a : b, .93f, v}}, .017f, .017f, 4);
+            }
         if (l.more & MF_LINE)  // a line of light under the rail, towards the stairs
           for (float w : {-1.f, 1.f}) d.block({-A, .965f, w * (W + .012f)}, {A, .99f, w * (W + .04f)}, S(0xfff4e0, M_GLOW, .4f, .14f));
         break;
@@ -2371,7 +2459,7 @@ struct RoomPieces {
         if (l.more & MF_ARCH) column(d, mast, 3.4f, S(0x1b1d20, M_METAL, .45f, 0, .25f)), globe(d, mast, 3.62f, .22f), lineBoard(d, mast + vec3{0, 2.9f, 0}, on);
         break;
       case MS_LENS: lens(d, low, 6.6f, 2.75f, 2.95f, 4.3f); break;
-      case MS_GLASS: glassRail(d, low); break;
+      case MS_GLASS: glassRail(d, low, l.more); break;
       case MS_BEADS: beads(d, low); break;
       case MS_SHELTER: shelter(d, low); break;
       case MS_HOUSE: house(d, low, q.side); break;
