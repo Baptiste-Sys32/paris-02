@@ -278,6 +278,7 @@ static const HallLook HALL_LOOK[] = {
     {"10", "La Motte-Picquet - Grenelle", 'D', 's', 0, 0, 0, 0, 0x6d7072, '-', 'e', 1.50f, .55f, 1.95f, "La Motte-Picquet|Grenelle", 'm', 0x3a3c3f, 'a', 0xf47723, 3, 'w', 0x9a9da0, 'a', 0xc8622a, {"n s n p n s n v n s n p n s n", ""}, 0, TILE_WHITE, "re"},
     {"10", "La Motte-Picquet - Grenelle", 'D', 'b', 0, 0, 0x1a2870, 0, 0x4a4c4e, '-', 't', 2.70f, .72f, 1.94f, "LA MOTTE-PICQUET|GRENELLE", 'l', 0xb48f3b, 'm', 0xf07a24, 3, 'b', 0xc8641a, 'a', 0xd96f3c, {"", "n s n p n s n p n v n s n p n s n"}, 0, TILE_WHITE, "re<", 0, 0, nullptr, 8},
     {"10", "Cluny - La Sorbonne", 'U', 'o', .08f, 2.86f, 0, 0xf1efe8, 0x7d8a92, 'c', 'p', 3.0f, .40f, 2.33f, nullptr, '-', 0, 'g', 0x8d8c88, 5, 'f', 0x2a2b2d, 'k', 0xb0b1ad, {"n A 5 n A n 3 n A n 5 n A n", "n 5 A n 3 n A n A 5 n A n"}, 0, 0xf2f0ea, "MrY"},
+    {"10", "Odeon", 'B', 'f', 0, 0, 0, 0, 0x2f4a42, 'c', 'e', 1.30f, .38f, 1.99f, nullptr, 'm', 0xe0bd34, 'a', 0xe8cf3a, 5, 'w', 0x2b2d30, 'o', 0xc79f3a, {"n s n p n s n B n s n p n s 3 n v n s n", "s n p n s n v n s n p n s n B n 3 s n"}, 0, TILE_WHITE, "Cr"},
 };
 static const HallLook *hallLook(int stn, bool left = false) {  // left: what its left side has of its own, mostly nothing
   static const std::vector<const HallLook *> all = [] {
