@@ -44,6 +44,9 @@ void LookArt::deep(const std::function<void(vec4 &, int, int, const std::functio
     }
     p.disc(0x17171a, 84, 156, 9, 4);
   });
+  add(points, 512, 12, [](Paint &p) {
+    for (int i = 0; i < 16; i++) p.disc(0xfff6e0, i * 32 + 16, 6, 5);
+  });
   // ---- the hall of copper ----
   add(studs, 1024, 20, [](Paint &p) {  // a strap with one row of rivets, in the colour of what it lies on
     p.all(0xe6e6e6), p.fill(0x6a6a6a, 0, 0, 1024, 1.5f), p.fill(0x7a7a7a, 0, 18.5f, 1024, 1.5f), p.fill(0xffffff, 0, 16.5f, 1024, 2);
@@ -174,6 +177,8 @@ static const HallRib HALL_RIB[] = {
     {"4", "Montparnasse - Bienvenue", 9.5f, 1.30f, .62f, 0},
     {"4", "Barbes - Rochechouart", -17, 1.60f, 0, 3.95f},
     {"11", "Chatelet", -13, 1.10f, .60f, 0},
+    {"11", "Republique", 29, 1.50f, 0, 3.75f},
+    {"11", "Jourdain", 26, 1.30f, 0, 3.80f},
 };
 
 // ---- the hall that is a ship of copper: straps with rivets on its sheets, round windows with a small scene behind each, a light along the foot of the walls, and wheels that hang out of a slit in its crown ----
@@ -339,6 +344,8 @@ void HallDress::vaults() {
           for (auto &e : q->door) Dig(w.k, e.p, e.yaw).deck(-1.2f, 1.2f, .78f, 2.58f, .004f, t.f);
     });
   }
+  if (has('P'))
+    for (float g : sides) glow(7.2f, {{g * E - g * .012f, -.22f}, {g * E - g * .012f, -.13f}}, LookArt::points, .45f);
   if (has('K'))
     for (float g : sides) {
       static const unsigned col[] = {0xd8611a, 0x17171a, 0x8f9294};
