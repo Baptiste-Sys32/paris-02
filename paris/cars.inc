@@ -1845,6 +1845,7 @@ struct CarKit {
           // towards the middle of the car, so that neighbours stay together at every edge
           p[i] = q.p[i] + norm(vec3{q.p[i].x * .92f - .02f, clampf(q.p[i].y, .56f * (s.cy + s.half.y), std::max(.56f * (s.cy + s.half.y), s.cy + s.half.y - .62f)), 0} - q.p[i]) * lerp(.050f, .028f, smooth(.80f, .95f, q.p[i].y));
           if ((q.part == BODY || q.part == LID) && q.sheet == TUB && q.p[i].y < .80f) p[i] -= q.m[i] * std::max(0.f, dot(p[i] - q.p[i], q.m[i]) + .035f);  // a bumper with a flat top: the way to the middle leads out through that
+          if (q.part == BODY && q.sheet == TUB && q.p[i].y < .80f) p[i] -= q.m[i] * std::max(0.f, dot(p[i] - q.p[i], q.m[i]) + .035f);  // a bumper with a flat top: the way to the middle leads out through that
           v[i] = w.vert(M(p[i]), M(-q.m[i]), f, {p[i].x, p[i].y});
         }
         for (int i = 1; i + 1 < q.n; i++) side > 0 ? w.m->i.insert(w.m->i.end(), {v[0], v[i + 1], v[i]}) : w.m->i.insert(w.m->i.end(), {v[0], v[i], v[i + 1]});
