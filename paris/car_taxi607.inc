@@ -35,13 +35,14 @@ static void taxiFittings(CarKit &k, CarModel &o, int lod, Mesh *all, float x) {
     m.box({x, y0 - .004f, 0}, {.030f, .004f, .205f});
     for (float z : {-.14f, .14f}) m.box({x, p.y + .030f, z}, {.012f, .034f, .008f});
   }
-  if (lod < 2)
-    for (int e : {1, -1}) {  // the word on both faces, which lean
-      auto on = [&](float h, float z) { return vec3{x + e * (lerp(.055f, .030f, h / .098f) + .003f), y0 + h, z * -e}; };
-      m.st = S(0xffffff, M_SIGN, .4f);
-      const vec4 u = CarSigns::cabRoof[0];
-      m.quadUV(on(.004f, -.110f), on(.004f, .110f), on(.066f, .110f), on(.066f, -.110f), u);
+  auto words = [&](MB &m, float out, float glow) {  // on both faces, which lean
+    for (int e : {1, -1}) {
+      auto on = [&](float h, float z) { return vec3{x + e * (lerp(.055f, .030f, h / .098f) + out), y0 + h, z * -e}; };
+      m.st = S(0xffffff, M_SIGN, .4f, glow);
+      m.quadUV(on(.004f, -.110f), on(.004f, .110f), on(.066f, .110f), on(.066f, -.110f), CarSigns::cabRoof[0]);
     }
+  };
+  if (lod < 2) words(m, .003f, 0);
   static const unsigned COL[] = {0xe6e8e4, 0xd2441f, 0x1b2c8c};
   for (int i = 0; i < 3 && lod < 2; i++) {  // seen from in front A stands on the left: that is the right side of the car
     const float z = (1 - i) * .095f;
@@ -54,8 +55,9 @@ static void taxiFittings(CarKit &k, CarModel &o, int lod, Mesh *all, float x) {
   }
   if (!lod) {
     MB l(&o.lit[LT_ROOF]);
-    l.st = S(0xfff6dc, M_GLOW, .3f, .75f);
+    l.st = S(0xfff6dc, M_GLOW, .3f, .42f);
     box(l, .0012f, 0, 4);
+    words(l, .0050f, .30f);  // the light shines through the word as well: else it is a dark field in a bright box
     // the red number on the right wing behind the wheel, and the meter on the dashboard
     k.print(body, C::SIDE, {k.s.axF - .430f, .655f}, {k.s.axF - .270f, .710f}, CarSigns::cabMedal, 1, .004f, 2, 1);
     const vec3 t{k.c.cabin.dash[1].x, k.c.cabin.dash[1].y + .034f, .07f};
