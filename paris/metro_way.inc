@@ -1020,11 +1020,14 @@ void WayKit::hall() {
         return vec2{lo + UP, std::max(lo, hi) + UP};
       };
       const HallSkin last = mod ? HallSkin{kit.wall, {.15f / mod->bay, .075f}} : look && look->ends ? hallSkin(look->ends, look->wall) : HallSkin{kit.wall, laid_};
+      const size_t first = m.out->v.size();
       laid(m, last.k, [&] {
         curtain(in, 0, twin ? -C - W : C - W, C + W, X, [&](float mid, float v) { return lim(mid, v, false); }, -g, last.f);
         for (auto *d : dd)
           if (d->y >= 1) curtain(in, 0, d->v0, d->v1, {}, [&](float mid, float v) { return lim(mid, v, true); }, -g, last.f);
       });
+      if (mod)  // large sheets show what small tiles hide: a kilometre from the middle of the town the pieces of this wall do not agree by some centimetres where their pattern begins. Here it begins in the middle of the hall
+        for (size_t i = first; i < m.out->v.size(); i++) m.out->v[i].uv = {dot(m.out->v[i].p - in.p, in.r) * last.k.x, (m.out->v[i].p.y - in.p.y - UP) * last.k.y};
       const Cuts deep{cut(part(std::min(g * half, g * (half - END)))), cut(part(std::max(g * half, g * (half - END))))};  // through the wall
       for (auto &b : bore) {
         std::vector<vec3> p = arch(false, isle || one || b.c != 0 ? RAIL_BED : UP);

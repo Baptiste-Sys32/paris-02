@@ -181,7 +181,7 @@ struct HallModern {
       d.deck(a, b, h.L, h.R, y, f, -1);
       if (i) d.across(h.L, h.R, a, y, y + D, -1, f);
       if (i < n)
-        for (float g : {-1.f, 1.f}) d.along(b, u + SPAN - T, wall(g), y - .01f, y + D, -g, dark);
+        for (float g : {-1.f, 1.f}) d.along(b, u + SPAN - T, wall(g) - g * .003f, y - .01f, y + D, -g, dark);
       if (i < n) d.across(h.L, h.R, b, y, y + D, 1, f);
     }
     for (float v : {-3.2f, 3.2f}) {  // two more along the hall, one over each barrier
@@ -581,8 +581,9 @@ struct HallModern {
         if (std::min(A, B) < LOW_Y + .43f) d.face({LOW_U, A, a}, {LOW_U, B, b}, {LOW_U, LOW_Y + .43f, b}, {LOW_U, LOW_Y + .43f, a}, {1, 0, 0}, f);  // and seen from below it, where the vault comes down lower
       }
       for (float g : {-1.f, 1.f}) {
-        d.along(LOW_U, in, wall(g), h.SP - .02f, LOW_Y + .43f, -g, skin(q.high, q.cHigh));  // where the vault would begin the wall goes on, and at the end too
-        d.across(std::min(g * 6.5f, wall(g)), std::max(g * 6.5f, wall(g)), in + .01f, h.SP - .02f, LOW_Y + .43f, -1, skin(q.high, q.cHigh));
+        const float y0 = h.SP - .02f, y1 = LOW_Y + .43f, a = g * 6.5f, V = wall(g);  // where the vault would begin the wall goes on, and at the end too, in sheets as wide as below
+        lay({LOW_U, y0, V}, {in, y0, V}, {in, y1, V}, {LOW_U, y1, V}, {0, 0, -g}, skin(q.high, q.cHigh), q.bay, y1 - y0, {(LOW_U + in) / q.bay, 0});
+        lay({in + .01f, y0, a}, {in + .01f, y0, V}, {in + .01f, y1, V}, {in + .01f, y1, a}, {-1, 0, 0}, skin(q.high, q.cHigh), q.bay, y1 - y0);
       }
     }
     if (!fine) return;
