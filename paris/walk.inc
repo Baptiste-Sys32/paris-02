@@ -280,6 +280,8 @@ inline void WalkNet::aroundOpenings() {
       q.x = h.x, q.z = h.z, q.yaw = h.yaw, q.side = 1, q.wider = 0, HU = h.hl + .3f, HV = h.hw + .3f;
     } else if (!G.mouth[m] || q.kind)
       continue;
+    else if (roomLooks().mouth[m].style == MS_BAY)  // its walls are thicker than a parapet
+      HU = 3.4f, HV = 1.9f;
     std::vector<int> near;
     for (int k = 0; k < 9; k++)
       if (const auto it = by.find(cellOf(vec3{q.x + (k % 3 - 1) * 12.f, 0, q.z + (k / 3 - 1) * 12.f})); it != by.end()) near.insert(near.end(), it->second.begin(), it->second.end());
