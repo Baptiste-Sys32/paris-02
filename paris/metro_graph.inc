@@ -981,6 +981,17 @@ struct RoomGraph {
         d.mouth = i, d.hw = .95f, d.in = false;
         door[ROOM_MOUTH[i].hall].push_back(d);
       }
+    for (int i = 0; i < NH; i++) {  // room to walk between the gates and the wall towards the street, as far as the doors in the side walls let them move
+      const RoomHallRow &h = ROOM_HALL[i];
+      if (!hall[i] || h.kind) continue;
+      const float U = h.hl - HWALL;
+      float lo = -U + 3.2f, hi = U - 4.4f;
+      for (auto &d : door[i])
+        if (d.wall == 4) lo = std::max(lo, well(i, d).y + 1.9f);
+        else if (d.wall > 1 && d.in) lo = std::max(lo, d.at + d.hw + .95f);
+        else if (d.wall > 1) hi = std::min(hi, d.at - d.hw - .95f);
+      if (gate[i] > hi) gate[i] = std::min(gate[i], std::max(lo, hi));
+    }
     for (int g = 0; g < NG; g++) weave(g);
     house.resize((size_t)MetroRooms::NX * MetroRooms::NZ);
     for (int i = 0; i < NH; i++)
