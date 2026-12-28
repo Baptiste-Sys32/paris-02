@@ -155,7 +155,7 @@ static const RoomFace ROOM_FACE[] = {
 enum MouthStyle : uint8_t {
   MS_PLAIN,     // a stone parapet with an iron railing: whatever has no row
   MS_GUIMARD,   // cast iron of 1900 with shields; MF_ARCH: with the two lamps on stalks and the sign between them
-  MS_DERVAUX,   // upright bars, two rails on top, ends that curl like a lyre; MF_MAST: with its post, globe and red sign
+  MS_DERVAUX,   // upright bars, between them shorter ones with the tip of a spear, two rails on top, ends that curl like a lyre; MF_MAST: with its post, globe and red sign
   MS_CAST,      // the older one of the 1920s with knobs and scrolls between the bars, two are left; MF_DARK: the nearly black fence beside the town hall
   MS_NORDSUD,   // iron lattice between posts of glazed tiles, a red sign with the whole word over the map: the entrances of the old north-south company
   MS_MODERN,    // thin bars on a pale kerb; MF_MAST: with the steel mast and its M in two rings; MF_GREY: in grey steel, MF_BAND: with braces from post to post
@@ -2298,7 +2298,7 @@ struct RoomPieces {
       rod(d.m, {P(.0f, 1.0f, 0), P(.03f, .92f, .05f), P(.05f, .72f, .16f), P(.04f, .55f, .22f), P(.02f, .46f, .16f)}, r, r * .7f, 5);
     }
   }
-  void bars(Dig &d, Finish f, const std::vector<vec2> &rails, float y0, float y1, float gap, float r, float post, float every, float without = 0) {  // rails: height and thickness; without: the long side that has none
+  void bars(Dig &d, Finish f, const std::vector<vec2> &rails, float y0, float y1, float gap, float r, float post, float every, float without = 0, float tip = 0) {  // rails: height and thickness; without: the long side that has none; tip: every second bar ends there in the tip of a spear
     runs([&](vec3 a, vec3 b, vec3 out) {
       if (out.z * without > 0) return;
       const vec3 e = norm(b - a), n{-e.z, 0, e.x};
@@ -2311,7 +2311,9 @@ struct RoomPieces {
       d.m.st = f;
       for (int j = 1; j < c; j++) {
         const vec3 q = a + e * (L * j / c);
-        d.m.cyl(q + vec3{0, y0, 0}, q + vec3{0, y1, 0}, r, r, 4, false);
+        const bool cut = tip > 0 && j & 1;
+        d.m.cyl(q + vec3{0, y0, 0}, q + vec3{0, cut ? tip : y1, 0}, r, r, 4, false);
+        if (cut) d.m.cyl(q + vec3{0, tip, 0}, q + vec3{0, tip + .045f, 0}, r, r * 2.3f, 4, false), d.m.cyl(q + vec3{0, tip + .045f, 0}, q + vec3{0, tip + .15f, 0}, r * 2.3f, 0, 4, false);
       }
       for (int j = 0; j <= p; j++) {
         const vec3 q = a + e * (L * j / p);
@@ -2972,7 +2974,7 @@ struct RoomPieces {
       case MS_DERVAUX: {
         const Finish iron = S(0x3c5f49, M_METAL, .5f, 0, .2f);
         kerb(d, low, .13f, S(0xb3aca0, M_STONE, .8f, 0, .3f)), keep(d, low);
-        bars(d, iron, {{.21f, .014f}, {.89f, .014f}, {1.01f, .020f}}, .12f, 1.0f, .128f, .011f, .024f, 1.47f);
+        bars(d, iron, {{.21f, .014f}, {.89f, .014f}, {1.01f, .020f}}, .12f, 1.0f, .105f, .011f, .024f, 1.47f, 0, .66f);
         lyre(d, iron, .022f);
         if (!bare) mapCase(d, 0x23332b, {});
         if (l.more & MF_MAST) redMast(d, mast, on);
