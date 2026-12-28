@@ -29,9 +29,9 @@ static void taxiFittings(CarKit &k, CarModel &o, int lod, Mesh *all, float x) {
   };
   MB m(&body);
   m.st = white;
-  box(m, 0, 0, 4);
+  box(m, 0, 0, lod == 1 ? 3 : 4);
   m.st = S(0x17181a, M_PLAIN, .5f);
-  if (lod < 2) {
+  if (!lod) {
     m.box({x, y0 - .004f, 0}, {.030f, .004f, .205f});
     for (float z : {-.14f, .14f}) m.box({x, p.y + .030f, z}, {.012f, .034f, .008f});
   }
@@ -47,8 +47,12 @@ static void taxiFittings(CarKit &k, CarModel &o, int lod, Mesh *all, float x) {
   for (int i = 0; i < 3 && lod < 2; i++) {  // seen from in front A stands on the left: that is the right side of the car
     const float z = (1 - i) * .095f;
     m.st = S(COL[i], M_PLAIN, .15f);
-    m.cyl({x, y0 - .010f, z}, {x, y0 - .050f, z}, .021f, .012f, lod ? 4 : 10);
-    if (lod || i > 1) continue;
+    if (lod) {  // in the street two flat faces do
+      for (float e : {1.f, -1.f}) m.quad({x + e * .016f, y0 - .050f, z + e * .012f}, {x + e * .016f, y0 - .050f, z - e * .012f}, {x + e * .016f, y0 - .010f, z - e * .021f}, {x + e * .016f, y0 - .010f, z + e * .021f});
+      continue;
+    }
+    m.cyl({x, y0 - .010f, z}, {x, y0 - .050f, z}, .021f, .012f, 10);
+    if (i > 1) continue;
     MB l(&o.lit[i ? LT_BLUE : LT_RED]);
     l.st = S(i ? 0xff7a2a : 0xf4f6ff, M_GLOW, .3f, .9f);
     l.cyl({x, y0 - .009f, z}, {x, y0 - .051f, z}, .0225f, .0135f, 10);
@@ -65,7 +69,10 @@ static void taxiFittings(CarKit &k, CarModel &o, int lod, Mesh *all, float x) {
     m.roundBox(t, {.030f, .026f, .075f}, .008f);
     m.st = S(0xff2a18, M_GLOW, .4f, .7f);
     for (int i = 0; i < 4; i++)  // its figures, no more than strokes at this size
-      for (int j = 0; j < 3; j++) m.box(t + vec3{-.0305f, (j - 1) * .011f, -.042f + i * .024f + (i > 1) * .010f}, {.0008f, .0016f, .0065f});
+      for (int j = 0; j < 3; j++) {
+        const vec3 a = t + vec3{-.0312f, (j - 1) * .011f, -.042f + i * .024f + (i > 1) * .010f}, u{0, .0016f, 0}, w{0, 0, .0065f};
+        m.quad(a - u - w, a - u + w, a + u + w, a + u - w);
+      }
   }
 }
 // Outline, windows, lamps and doors as measured off four photos solved together, sizes from the maker's list; the sections between them after two photos. Mm: from the nose.
