@@ -2073,6 +2073,25 @@ struct Cull {
   }
 };
 
+// Which things can throw a shadow into the picture. With the sun or the moon low the map round the player takes in a strip of town hundreds of metres long, and
+// next to nothing in it matters: the shadow of a thing runs from it along the light down to the lowest ground about, and only if that crosses the view is it
+// worth drawing.
+struct Fall {
+  const Cull &view;
+  vec3 way;    // along the light, for every metre downwards
+  float base;  // the lowest ground about
+  Fall(const Cull &v, vec3 sun, float y) : view(v), way(sun * (-1 / std::max(sun.y, .02f))), base(y) {}
+  bool out(vec3 c, vec3 h) const {
+    const vec3 w = way * std::max(0.f, c.y + h.y - base);
+    for (int i = 0; i < view.n; i++) {
+      const vec4 &q = view.p[i];
+      const float a = q.x * c.x + q.y * c.y + q.z * c.z + q.w + fabsf(q.x) * h.x + fabsf(q.y) * h.y + fabsf(q.z) * h.z;
+      if (a < 0 && a + q.x * w.x + q.y * w.y + q.z * w.z < 0) return true;
+    }
+    return false;
+  }
+};
+
 // What tall walls hide: a small picture of 1 / distance, drawn on the CPU from the big walls nearest the camera. Whatever lies wholly behind it is never sent
 // to the GPU.
 struct Veil {
@@ -3620,7 +3639,7 @@ struct Renderer {
   static constexpr uint32_t FORE = 50;
   // Collects the index ranges of whatever a view can see, one list per family, neighbours joined. Detail finer than fine metres, or than small times its
   // distance from eye, is left out.
-  void see(const Cull &cu, const std::vector<const GpuMesh *> &src, vec3 eye, float small, float fine = 0, float maxD = 1e9f, const Veil *veil = nullptr) {
+  void see(const Cull &cu, const std::vector<const GpuMesh *> &src, vec3 eye, float small, float fine = 0, float maxD = 1e9f, const Veil *veil = nullptr, const Fall *fall = nullptr) {
     for (auto &r : runs) r.clear();
     order.clear();
     auto gap = [&](vec3 c, vec3 h) {
@@ -3628,9 +3647,9 @@ struct Renderer {
       return len(d);
     };
     for (const GpuMesh *m : src) {
-      if (!m->n || cu.out(m->c, m->h) || (maxD < 1e8f && gap(m->c, m->h) > maxD) || (veil && veil->hides(m->c, m->h))) continue;
+      if (!m->n || cu.out(m->c, m->h) || (maxD < 1e8f && gap(m->c, m->h) > maxD) || (veil && veil->hides(m->c, m->h)) || (fall && fall->out(m->c, m->h))) continue;
       for (auto &q : m->ch) {
-        if (m->ch.size() > 1 && (cu.out(q.c, q.h) || (veil && veil->hides(q.c, q.h)))) continue;
+        if (m->ch.size() > 1 && (cu.out(q.c, q.h) || (veil && veil->hides(q.c, q.h)) || (fall && fall->out(q.c, q.h)))) continue;
         int l = level(std::max(fine, small * gap(q.c, q.h)));
         uint32_t n = q.n[l], at = q.first[l];
         if (!n) continue;
@@ -3731,7 +3750,7 @@ struct Renderer {
     veil.finish();
   }
   // Instances inside a view, grouped by mesh and detail. small and fine as in see(); whole things below these sizes go as well.
-  std::vector<Batch> pick(const Cull &cu, vec3 eye, float small, float fine = 0, float maxD = 1e9f, const Veil *veil = nullptr, int only = -1) {
+  std::vector<Batch> pick(const Cull &cu, vec3 eye, float small, float fine = 0, float maxD = 1e9f, const Veil *veil = nullptr, int only = -1, const Fall *fall = nullptr) {
     std::vector<Batch> o;
     static std::vector<InstV> by[LODS];
     for (size_t i = 0; i < insts.size();) {
@@ -3741,7 +3760,7 @@ struct Renderer {
         const vec4 &s = sph[i];
         vec3 c{s.x, s.y, s.z};
         float d = std::max(0.f, len(c - eye) - s.w), sz = std::max(fine, small * d);
-        if (s.w * 2 < sz || d > maxD || cu.out(c, s.w) || (veil && veil->hides(c, {s.w, s.w, s.w}))) continue;
+        if (s.w * 2 < sz || d > maxD || cu.out(c, s.w) || (veil && veil->hides(c, {s.w, s.w, s.w})) || (fall && fall->out(c, {s.w, s.w, s.w}))) continue;
         const Inst &q = insts[i];
         InstV v{};
         for (int r = 0; r < 3; r++)
@@ -3781,12 +3800,24 @@ struct Renderer {
   // Cascade 0 hugs the player and is drawn afresh. The still parts of 1 and 2 are kept and only the moving things added; 3 covers the skyline and holds nothing
   // that moves.
   bool farTurn = false;
+  static constexpr float FAINT = .0025f;
   struct Casc {
     mat4 M;
     vec3 at{1e9f, 0, 0}, sun;
     int ver = -1, age = 0;
   };
   Casc cs[CASC];
+  float lowest(vec3 eye) {  // ground within 400 m, asked anew every 50 m; the quays and the river lie lower than the streets there
+    if (len(flat(eye - lowAt)) > 50) {
+      lowAt = eye;
+      lowY = 1e9f;
+      for (int i = -8; i <= 8; i++)
+        for (int k = -8; k <= 8; k++) lowY = std::min(lowY, terrainY(eye.x + i * 50, eye.z + k * 50));
+    }
+    return std::min(lowY, eye.y) - 9;
+  }
+  vec3 lowAt{1e9f, 0, 0};
+  float lowY = 0;
   mat4 sunView(vec3 ctr, vec3 sn, float r) const {  // orthographic, snapped to whole texels so that edges hold still while the camera moves
     const float D = r > 300 ? 2200.f : 420.f;
     mat4 L = mLook(ctr + sn * D, ctr, {0, 1, 0});
@@ -3796,14 +3827,16 @@ struct Renderer {
     L.m[13] -= fmodf(o.y, tx);
     return mOrtho(-r, r, -r, r, 1, D * 2 + 60) * L;
   }
-  void cast(const mat4 &vp, bool still_, const std::vector<Batch> *moving, float fine) {
+  // at: the middle of the map. Detail finer than a 400th of the distance from there is left out: the sun is no point, and the shadow of something that far off
+  // is softer than that.
+  void cast(const mat4 &vp, bool still_, const std::vector<Batch> *moving, float fine, const vec3 *at, const Fall *fall) {
     Cull cu(vp, false);
     static std::vector<const GpuMesh *> dy;
     dy = {&dyn};
     if (unseen.n) dy.push_back(&unseen);
     for (int k = 0; k < 2; k++) {
       if (k ? !moving : !still_) continue;
-      see(cu, k ? dy : statics, {0, 0, 0}, 0, k ? 0 : fine);
+      see(cu, k ? dy : statics, at ? *at : vec3{0, 0, 0}, at ? FAINT : 0, k ? 0 : fine, 1e9f, nullptr, k ? nullptr : fall);
       for (int cut = 0; cut < 2; cut++) {
         Prog &p = cut ? depthCut : depth;
         p.use();
@@ -3955,8 +3988,9 @@ struct Renderer {
     if (any)
       for (int k = 0; k < 3; k++) inThin[k] = pick(view, v.eye, px, 0, 1e9f, nullptr, k + 1);
     if (mirror) inMirror = pick(Cull(RVP, true), rcam, px * rough, 0, 130 * far_);
+    const Fall fall(view, shSun, lowest(v.eye)), *const fall_ = mirror ? nullptr : &fall;  // a puddle shows things that the view itself does not
     if (lit)
-      for (int c = 0; c < 3; c++) inSh[c] = pick(Cull(fr.sh[c], false), v.eye, c ? .004f : 0.f, TX(c));
+      for (int c = 0; c < 3; c++) inSh[c] = pick(Cull(fr.sh[c], false), v.eye, c ? .004f : FAINT, TX(c), 1e9f, nullptr, -1, fall_);
     glBindBuffer(GL_ARRAY_BUFFER, ivb);
     if (!iv.empty()) glBufferData(GL_ARRAY_BUFFER, iv.size() * sizeof(InstV), iv.data(), GL_STREAM_DRAW);
     tex(TU_DEF, GL_TEXTURE_2D, defTex);
@@ -3995,20 +4029,20 @@ struct Renderer {
           if (!redo[c]) continue;
           glBindFramebuffer(GL_FRAMEBUFFER, smFb[c]);
           glClear(GL_DEPTH_BUFFER_BIT);
-          cast(M_, true, c ? nullptr : &inSh[0], TX(c));
+          cast(M_, true, c ? nullptr : &inSh[0], TX(c), &cs[c].at, c ? nullptr : fall_);  // the far map is kept while he looks about, so it holds all there is
           continue;
         }
         if (redo[c]) {
           glBindFramebuffer(GL_FRAMEBUFFER, keepFb[c - 1]);
           glClear(GL_DEPTH_BUFFER_BIT);
-          cast(M_, true, nullptr, TX(c));
+          cast(M_, true, nullptr, TX(c), &cs[c].at, nullptr);
         }
         if (c == 2 && !redo[2] && (farTurn = !farTurn)) continue;  // what moves more than fifty metres away may do so every other picture
         glBindFramebuffer(GL_READ_FRAMEBUFFER, keepFb[c - 1]);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, smFb[c]);
         glBlitFramebuffer(0, 0, SM, SM, 0, 0, SM, SM, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
         glBindFramebuffer(GL_FRAMEBUFFER, smFb[c]);
-        cast(M_, false, &inSh[c], 0);
+        cast(M_, false, &inSh[c], 0, &cs[c].at, fall_);
       }
     if (raining && (len(ra - roofAt) > .1f || roofVer != statVer)) {
       roofAt = ra;
@@ -4016,7 +4050,7 @@ struct Renderer {
       glBindFramebuffer(GL_FRAMEBUFFER, roofFb);
       glViewport(0, 0, 512, 512);
       glClear(GL_DEPTH_BUFFER_BIT);
-      cast(fr.rainM, true, nullptr, .6f);
+      cast(fr.rainM, true, nullptr, .6f, nullptr, nullptr);
     }  // what shelters the ground from the rain
     glDisable(GL_POLYGON_OFFSET_FILL);
     glDisable(GL_DEPTH_CLAMP);
