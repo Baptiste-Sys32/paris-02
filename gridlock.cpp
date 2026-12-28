@@ -9173,7 +9173,7 @@ struct LiftSigns {
 // ---- printing for vehicles ---------------------------------------------------
 // Plates, liveries, badges, dials and cracked glass, painted once into the shared atlas before the meshes are built.
 struct CarSigns {
-  static const int PLATES = 17;
+  static const int NUMBERS = 20, MOVIE = NEW_YORK ? 16 : NUMBERS * 2, PLATES = MOVIE + 1;  // in Paris so many different numbers, each in white and in yellow; the last one is the number everybody knows
   inline static vec4 plate[PLATES], cabDoor, cabRoof[2], cabMedal, cabAd[3], copDoor, copRear, copRoof, truck[4], truckRear, van[4], ambulance, parcel, busAd[4], busDest[3],
       busNum, dials, radio, crack, shard, badge[8];
   static std::string serial(Rng &r, const char *f) {
@@ -9295,8 +9295,8 @@ struct CarSigns {
         }
       });
     for (int i = 0; i < PLATES; i++)
-      plate[i] = A.add(NEW_YORK || i == 16 ? 192 : 416, NEW_YORK || i == 16 ? 96 : 88, [&](Paint &p) {  // New York 1986 white and 2001 blue bands, New Jersey fade, taxi and commercial
-        if (i == 16) {  // the number everybody knows
+      plate[i] = A.add(NEW_YORK || i == MOVIE ? 192 : 368, NEW_YORK || i == MOVIE ? 96 : 78, [&](Paint &p) {  // New York 1986 white and 2001 blue bands, New Jersey fade, taxi and commercial
+        if (i == MOVIE) {
           p.all(0xf2ead2);
           p.fill(0x2a56a8, 0, 78, 192, 18);
           p.fill(0xc8462a, 0, 0, 192, 12);
@@ -9304,10 +9304,20 @@ struct CarSigns {
           return;
         }
         if (!NEW_YORK) {  // white in front, yellow behind
-          static const char *const DEP[8] = {"75", "75", "92", "75", "93", "75", "94", "78"};
-          Rng u(400 + i % 8);
-          p.all(i < 8 ? 0xf2f2ee : 0xf2b81c);
-          p.text((serial(u, "000 AAA ") + DEP[i % 8]).c_str(), F_COND, 86, 208, 45, 0x111114, 396);
+          const int n = i % NUMBERS;
+          Rng u(400 + n);
+          std::string no = serial(u, "000 AAA ") + (n % 10 == 2 ? "92" : n % 10 == 5 ? n < 10 ? "93" : "94" : n == 8 ? "78" : n == 18 ? "95" : "75");
+          if (no.back() == '5' && no[8] == '7') no[4] = "KLMNPQ"[n % 6];  // how far Paris had come
+          for (int q : {0, 4})
+            if (no[q] == '0') no[q] = '7';
+          p.all(i < NUMBERS ? 0xf2f2ee : 0xf2b81c);
+          const bool band = n % 5 < 2;  // the blue end with an F, which was new and not everybody's taste
+          if (band) {
+            p.fill(0x1f3f94, 0, 0, 34, 78);
+            for (int k = 0; k < 12; k++) p.disc(0xf0d030, 17 + 9.5f * cosf(TAU * k / 12), 54 + 9.5f * sinf(TAU * k / 12), 1.7f);
+            p.text("F", F_HELV, 25, 17, 20, 0xffffff, 26);
+          }
+          p.text(no.c_str(), F_COND, 78, band ? 201 : 184, 39, 0x111114, band ? 318 : 350);
           p.frame(0x3a3a3a, 1, 3);
           return;
         }
@@ -51727,7 +51737,7 @@ struct CarArt {
       Mesh m;
       MB b(&m);
       b.st = S(0x8a8e92, M_METAL, .4f, 0, .7f);
-      const bool wide = !NEW_YORK && i != 16;
+      const bool wide = !NEW_YORK && i != CarSigns::MOVIE;
       b.box({0, 0, -.002f}, {wide ? .262f : .156f, wide ? .057f : .079f, .002f});
       CarBuild::flag(b, mTrans({0, 0, .0015f}), wide ? .515f : .305f, wide ? .105f : .152f, CarSigns::plate[i], .01f);
       plate[i].upload(m);
@@ -65972,7 +65982,7 @@ inline void Garage::draw(const Snap &s, const View &vw) {
           } else
             P = mTrans(c) * P;
         }
-        R.inst(&A.plate[oldKind(k) == VK_TIMECAR ? 16 : !NEW_YORK ? q * 8 + (int)(id % 8) : k == VK_CAB ? 14 + (id & 1) : id % 14], (on_ >= 0 && o.loose >> on_ & 1 ? X * hg.pose(o, on_) : X) * P);
+        R.inst(&A.plate[oldKind(k) == VK_TIMECAR ? CarSigns::MOVIE : !NEW_YORK ? q * CarSigns::NUMBERS + (int)(id % CarSigns::NUMBERS) : k == VK_CAB ? 14 + (id & 1) : id % 14], (on_ >= 0 && o.loose >> on_ & 1 ? X * hg.pose(o, on_) : X) * P);
       }
     // people: posed and steering close by, frozen stand-ins farther off, fares and passengers in the back
     if (Z > 40) continue;
