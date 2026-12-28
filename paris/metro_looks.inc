@@ -185,6 +185,8 @@ struct HallShape {
     const float x = twin ? fabsf(v) - C : v - C;
     return flat ? (fabsf(x) < W0 + .01f ? CROWN : 0) : SP + RISE * sqrtf(std::max(0.f, 1 - x * x / (W * W)));
   }
+  // How far up a rod goes that something hangs on, at u along a hall that is half as long as `half`: between beams, and below vaults that cross, the ceiling is higher than top() says. Where it is lower the rest of the rod is hidden.
+  float hang(float u, float v, float half) const;
   float out(float y) const { return flat || (up && y < SP) || (mod && modernLevel(*mod)) ? W0 : W * sqrtf(std::max(0.f, 1 - (y - SP) * (y - SP) / (RISE * RISE))); }  // from the middle to the wall at that height
   float wall(float w, float y) const { return air ? (w > 0 ? R : L) : twin ? w * (C + out(y)) : C + w * out(y); }
   static HallShape of(const MetroStation &s, bool rer, const HallLook *k, bool flat) {
@@ -1285,7 +1287,7 @@ struct HallDress {
           if (!e || out) d.sign({f * .056f, H, v}, wide, high, {f, 0, 0}, e ? MetroSigns::out : to, .06f);
           else d.sign({f * .056f, H, v}, high * .9f * k.pw / k.ph > wide ? wide : high * .9f * k.pw / k.ph, std::min(high * .9f, wide * k.ph / k.pw), {f, 0, 0}, name, .06f);
         }
-        for (float z : {-.4f, .4f}) rod(d, 0, v + z * wide, H + high * .5f, k.lamp == 'a' || k.lamp == 'c' ? roof : h.top(v + z * wide), .014f, black);
+        for (float z : {-.4f, .4f}) rod(d, 0, v + z * wide, H + high * .5f, k.lamp == 'a' || k.lamp == 'c' ? roof : h.hang(x, v + z * wide, half), .014f, black);
       }
     }
   }

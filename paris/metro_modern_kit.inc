@@ -18,6 +18,7 @@ struct HallModern {
   static constexpr float ARCH_U = -31, ARCH_L = 1.1f;            // A: where it stands, and half as long as that
   static constexpr float BAY = 7.5f, COLUMN = 6.6f, FAT = .62f;  // C: from column to column along the hall, how far across, half their width
   static constexpr float DEPTH = 3.0f, BRIDGE = 3.62f;           // of a passage across the tracks: how far it reaches into the hall, its underside
+  static constexpr float DEEP = .55f;                            // c: so much higher lie the fields between the beams
   static constexpr float BED = -6.35f;                           // G: across, where the garden begins
 
   HallModern(const HallDress &o_, const ModernHall &q_) : o(o_), q(q_), h(o_.h), s(o_.s), d(o_.here(0)), half(o_.half), E(o_.E), in(o_.half - .25f), isle(o_.s.form == 1) {}
@@ -171,7 +172,7 @@ struct HallModern {
   }
   void recesses(bool fine) {  // beams of concrete, and between them fields that lie higher
     const Finish f = S(q.top, M_TILE, .8f, .012f, TI_PLASTER / 8.f), dark = S(rgb(q.top) * .80f, M_TILE, .85f, 0, TI_PLASTER / 8.f);
-    const float y = h.CROWN, D = .55f, T = .36f;
+    const float y = h.CROWN, D = DEEP, T = .36f;
     if (!fine) return flat(-in, in, h.L, h.R, y, f, 5, 5);
     d.deck(-in, in, h.L, h.R, y + D, dark, -1);
     const int n = (int)roundf(2 * half / SPAN);
@@ -599,6 +600,14 @@ struct HallModern {
   }
 };
 
+float HallShape::hang(float u, float v, float half) const {
+  const char roof = mod ? mod->roof : 0;
+  if (roof == 'c') return CROWN + HallModern::DEEP;
+  if (roof != 'x') return top(v);
+  const float x = fmodf(u + half, HallModern::BAY) / HallModern::BAY * 2 - 1;  // -1 to 1 across the bay he is in
+  return std::max(top(v), SP + RISE * sqrtf(std::max(0.f, 1 - x * x)));
+}
+
 // ---- what hangs over the platforms there and stands along their walls ----
 void HallDress::modernLamps(float g) const {
   const float v = lampV(g);
@@ -612,7 +621,7 @@ void HallDress::modernLamps(float g) const {
       const float x = -half + i * 2 * half / n;
       if (x < a || x > b) continue;
       Dig d = here(x);
-      for (float e : {-.13f, .13f}) rod(d, 0, v + e, y + .1f, h.top(v + e), .012f, black);
+      for (float e : {-.11f, .11f}) rod(d, 0, v + e, y + .1f, h.hang(x, v + e, half), .012f, black);
     }
   } else if (k.lamp == 'e') {  // a slender bar of light beside every door
     const float z = g * (E + 1.15f), y = 3.05f;
@@ -620,7 +629,7 @@ void HallDress::modernLamps(float g) const {
       Dig d = here(x);
       d.block({-1.1f, y + .05f, z - .035f}, {1.1f, y + .09f, z + .035f}, S(k.iron, M_PLAIN, .4f));
       d.m.st = S(0xfff9ec, M_GLOW, .4f, .20f), d.m.box({0, y + .025f, z}, {1.08f, .025f, .025f}, 8);
-      for (float e : {-.9f, .9f}) rod(d, e, z, y + .09f, h.top(z), .010f, black);
+      for (float e : {-.9f, .9f}) rod(d, e, z, y + .09f, h.hang(x + e, z, half), .010f, black);
     }
   }
 }
