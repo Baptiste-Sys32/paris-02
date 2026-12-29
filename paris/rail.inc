@@ -148,7 +148,33 @@ void MetroMap::paris() {
           const vec3 a = c.p + c.r * (w * (q.kind ? c.g * .5f + r : r)), b = c.p;
           return terrainY(a.x, a.z) > c.p.y + top || terrainY(b.x, b.z) > c.p.y + RAIL_LOW + .1f;
         };
+        std::vector<char> lid(k, 0);
+        if (!q.kind && stn[q.flags].air == 9) {  // a street that crosses it stays, on a bridge as broad as the street with its pavements
+          const Paris &P = ::paris();
+          for (int j = 0; j < k; j++)
+            for (float f : {0.f, .5f, 1.f})
+              for (float w = -1; w < 1.1f && !lid[j]; w += .25f) {
+                const WayCut c = wayCut(l.tr, q, (j + f) / k);
+                const vec2 p{c.p.x + c.r.x * w * r, c.p.z + c.r.z * w * r};
+                if (P.land(p.x, p.y) - c.p.y < 5) continue;  // no room for one above the trains: there the station lies beside the street
+                for (auto &o : P.street) {
+                  if (fabsf(o.p[0].x - p.x) > o.len() + 20 || fabsf(o.p[0].y - p.y) > o.len() + 20) continue;
+                  lid[j] |= Paris::toLine(o.p, p) < o.hw + std::min(o.sw, 3.f);
+                }
+              }
+          int j0 = 0, j1 = k;
+          while (j0 < k && !lid[j0]) j0++;
+          while (j1 > j0 && !lid[j1 - 1]) j1--;
+          if (j0 < j1) {  // no narrow slit is left at an end
+            if (j0 * 4 < 9) j0 = 0;
+            if ((k - j1) * 4 < 9) j1 = k;
+            for (int j = j0; j < j1; j++) lid[j] = 1;
+            const float H = stn[q.flags].half;
+            stn[q.flags].lid[0] = H * (2.f * j0 / k - 1), stn[q.flags].lid[1] = H * (2.f * j1 / k - 1);
+          }
+        }
         for (int j = 0; j < k; j++) {
+          if (lid[j]) continue;
           const WayCut a = wayCut(l.tr, q, (float)j / k), b = wayCut(l.tr, q, (j + 1.f) / k);
           if (!high(a, -1) && !high(a, 1) && !high(b, -1) && !high(b, 1)) continue;
           auto at = [&](const WayCut &c, float w) { const vec3 o = c.p + c.r * (w * (q.kind ? c.g * .5f + r : r)); return vec2{o.x, o.z}; };

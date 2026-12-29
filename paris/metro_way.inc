@@ -754,6 +754,17 @@ void WayKit::hall() {
     skyHall(*look, shape, stn);
     if (!fine) return;
   } else if (s.air) {
+    // The stone parapet round a cutting, but for the side that is the wall below: a, b: its upper edge there; out: to the side of the street.
+    auto parapet = [&](vec3 a, vec3 b, vec3 out) {
+      const vec3 o = norm(flat(out)) * .38f, dn{0, -1.5f, 0}, lip = o * .13f, rise{0, .09f, 0};
+      const Finish stone = S(0x9a917f, M_STONE, .88f, 0, .7f), cap = S(0xb3aa98, M_STONE, .8f, 0, .4f);
+      Dig::face(m, a + dn + o, b + dn + o, b + o, a + o, o, stone);
+      Dig::face(m, a - lip + rise, b - lip + rise, b + o + lip + rise, a + o + lip + rise, {0, 1, 0}, cap);
+      Dig::face(m, a + o + lip, b + o + lip, b + o + lip + rise, a + o + lip + rise, o, cap), Dig::face(m, a - lip, b - lip, b - lip + rise, a - lip + rise, o * -1.f, cap);
+      if (!fine) return;
+      const vec3 d = b - a;
+      k.solid(SOL_BOX, (a + b + o) * .5f, {len(flat(d)) * .5f + .05f, 0, .19f}, atan2f(d.z, d.x), std::min(a.y, b.y) - 2, std::max(a.y, b.y) + .09f, std::max(a.y, b.y) + .09f, SF_CONCRETE);
+    };
     const Finish iron = look ? S(look->beam, M_PLAIN, .22f) : S(0x6d8076, M_METAL, .5f, 0, .3f), pane = S(0xb8ccca, M_PANE, .1f, 0, .05f), roof = S(0x8f979a, M_CORRUGATE, .5f), brick = tiles(TI_BEVEL, 0xe9e4d6, .14f), wood = S(look ? look->arch : 0xd8d2c2, M_PLAIN, .6f);
     for (float w : {1.f, -1.f}) {
       const float V = w > 0 ? R_ : L_;
@@ -779,12 +790,26 @@ void WayKit::hall() {
       if (s.air == 9) {  // sunk into the ground: a bank of stone up to the street, and through it the passages behind the doors
         const Finish stone = S(0x9a917f, M_STONE, .88f, 0, .7f);
         for (size_t j = 0; j + 1 < u.size(); j++) {
-          const Cuts c = along(u[j], u[j + 1], .06f);
-          for (size_t i = 0; i + 1 < c.size(); i++) {
-            const float from = j & 1 ? UP + HallDoor::H : 0;
-            const vec3 a = at(c[i], V + w * .25f, 0), b = at(c[i + 1], V + w * .25f, 0);
-            const float y0 = std::max(terrainY(a.x, a.z), a.y), y1 = std::max(terrainY(b.x, b.z), b.y);
-            if (y0 - a.y > UP + .5f || y1 - b.y > UP + .5f) Dig::face(m, a + vec3{0, from, 0}, b + vec3{0, from, 0}, {b.x, y1 + .9f, b.z}, {a.x, y0 + .9f, a.z}, c[i].r * -w, stone);
+          std::vector<float> x{u[j], u[j + 1]};
+          for (float e : s.lid)
+            if (e > u[j] + .05f && e < u[j + 1] - .05f) x.push_back(e);
+          std::sort(x.begin(), x.end());
+          for (size_t n = 0; n + 1 < x.size(); n++) {
+            const float mid = (x[n] + x[n + 1]) * .5f;
+            const bool lid = mid > s.lid[0] && mid < s.lid[1];
+            const Cuts c = along(x[n], x[n + 1], .06f, 6);
+            for (size_t i = 0; i + 1 < c.size(); i++) {
+              const float from = j & 1 ? UP + HallDoor::H : 0;
+              const vec3 a = at(c[i], V + w * .25f, 0), b = at(c[i + 1], V + w * .25f, 0);
+              const float y0 = std::max(terrainY(a.x, a.z), a.y), y1 = std::max(terrainY(b.x, b.z), b.y);
+              if (y0 - a.y <= UP + .5f && y1 - b.y <= UP + .5f) continue;
+              if (lid) {
+                Dig::face(m, a + vec3{0, from, 0}, b + vec3{0, from, 0}, {b.x, y1 - .3f, b.z}, {a.x, y0 - .3f, a.z}, c[i].r * -w, stone);
+                continue;
+              }
+              Dig::face(m, a + vec3{0, from, 0}, b + vec3{0, from, 0}, {b.x, y1 + 1, b.z}, {a.x, y0 + 1, a.z}, c[i].r * -w, stone);
+              parapet({a.x, y0 + 1, a.z}, {b.x, y1 + 1, b.z}, c[i].r * w);
+            }
           }
         }
         for (auto &d : doors) {
@@ -853,18 +878,52 @@ void WayKit::hall() {
             for (auto &q : doors)
               if (q.kind == (g > 0 ? HallDoor::FAR_ : HallDoor::NEAR) && mid > std::min(q.v0, q.v1) && mid < std::max(q.v0, q.v1)) foot = UP + HallDoor::H;
             float top_[2];
+            const bool lid = s.lid[0] < s.lid[1] && s.lid[g > 0] * g > half - .1f;
             for (int k = 0; k < 2; k++) {
               const vec3 o = spot(v[i + k] * w, 0) + c.ahead() * (g * .5f);
-              top_[k] = terrainY(o.x, o.z) - c.p.y + .9f;
+              top_[k] = terrainY(o.x, o.z) - c.p.y + (lid ? -.3f : 1.f);
             }
             if (std::max(top_[0], top_[1]) < UP + 1.4f) continue;
             const vec3 a = spot(v[i] * w, foot), b = spot(v[i + 1] * w, foot), b1 = spot(v[i + 1] * w, std::max(foot, top_[1])), a1 = spot(v[i] * w, std::max(foot, top_[0]));
             Dig::face(m, a, b, b1, a1, c.ahead() * -g, stone);
-            const vec3 o = c.ahead() * (g * .25f), dn{0, -1.3f, 0};  // the parapet seen from the street
-            Dig::face(m, a1 + dn + o, b1 + dn + o, b1 + o, a1 + o, c.ahead() * g, stone), Dig::face(m, a1, b1, b1 + o, a1 + o, {0, 1, 0}, stone);
+            if (!lid) parapet(a1, b1, c.ahead() * g);
           }
         }
       }
+    if (s.lid[0] < s.lid[1]) {  // the bridge of the street over it: girders of iron across, a floor of concrete on them
+      const Finish under = S(0x8e8a80, M_PLAIN, .9f, 0, .3f), iron = S(0x6d8076, M_METAL, .5f, 0, .3f);
+      const int n = std::max(1, (int)roundf((s.lid[1] - s.lid[0]) / 3)), M = 4;
+      const float a_ = L_ - .25f, b_ = R_ + .25f, DEEP = .55f;
+      auto low = [&](const WayCut &c, float v, float d) { const vec3 p = at(c, v, 0); return vec3{p.x, terrainY(p.x, p.z) - d, p.z}; };
+      for (int i = 0; i < n; i++) {
+        const WayCut c = cut(part(lerp(s.lid[0], s.lid[1], (float)i / n))), e = cut(part(lerp(s.lid[0], s.lid[1], (i + 1.f) / n)));
+        for (int j = 0; j < M; j++) {
+          const float p = lerp(a_, b_, (float)j / M), q_ = lerp(a_, b_, (j + 1.f) / M);
+          Dig::face(m, low(c, p, DEEP), low(c, q_, DEEP), low(e, q_, DEEP), low(e, p, DEEP), {0, -1, 0}, under);
+        }
+      }
+      for (int i = 0; i <= n; i++) {
+        const WayCut c = cut(part(clampf(lerp(s.lid[0], s.lid[1], (float)i / n), s.lid[0] + .2f, s.lid[1] - .2f)));
+        const vec3 f = c.ahead() * .14f;
+        for (int j = 0; j < M; j++) {
+          const vec3 p = low(c, lerp(a_, b_, (float)j / M), 0), q_ = low(c, lerp(a_, b_, (j + 1.f) / M), 0), t{0, -DEEP + .05f, 0}, d{0, -DEEP - .45f, 0};
+          for (float e : {-1.f, 1.f}) Dig::face(m, p + f * e + d, q_ + f * e + d, q_ + f * e + t, p + f * e + t, f * e, iron);
+          Dig::face(m, p - f + d, q_ - f + d, q_ + f + d, p + f + d, {0, -1, 0}, iron);
+        }
+      }
+      for (int e = 0; e < 2; e++) {  // where it ends over the tracks: its edge, and the parapet on that
+        if (fabsf(s.lid[e]) > half - .1f) continue;
+        const WayCut c = cut(part(s.lid[e]));
+        const vec3 out = c.ahead() * (e ? 1.f : -1.f);
+        for (int j = 0; j < M; j++) {
+          const vec3 p = low(c, lerp(a_, b_, (float)j / M), 0) + out * .03f, q_ = low(c, lerp(a_, b_, (j + 1.f) / M), 0) + out * .03f;
+          const vec3 up{0, 1, 0}, d{0, -DEEP - .5f, 0};
+          Dig::face(m, p + d, q_ + d, q_, p, out, iron);
+          Dig::face(m, p, q_, q_ + up, p + up, out, S(0x9a917f, M_STONE, .88f, 0, .7f));
+          parapet(p + up, q_ + up, out * -1.f);
+        }
+      }
+    }
     if (s.air == 6) deck(all, rough, R_ + .35f, 0, RAIL_BED - .02f, false);
     if (!fine) return;
   }

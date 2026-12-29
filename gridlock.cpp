@@ -6619,6 +6619,7 @@ struct MetroStation {
   float rim = 0;             // from the middle of a track to its platform, 0 for what its look has
   float bend = 0;            // its axis turns so many radians a metre: it lies on one steady arc
   int form = 0, air = 0;     // see RailStnRow
+  float lid[2] = {0, 0};     // in a cutting: from where to where along it a street leads over it
   const char *sign = nullptr;  // its name with accents, for what is printed
   const char *print() const { return sign ? sign : name; }
   static const int NONE = 9;
