@@ -29,7 +29,7 @@ def rings(e):  # the closed outlines of a way or a relation: (outer, inner)
                     else: continue
                     parts.pop(i); again = True
                     break
-            if len(r) > 3: out[role].append(r[:-1] if r[0] == r[-1] else r)
+            if len(r) > 3 and (r[0] == r[-1] or e.get("tags", {}).get("type") != "route"): out[role].append(r[:-1] if r[0] == r[-1] else r)  # the line of a walk is no outline: it would become a park as long as the walk
     return out["outer"], out["inner"]
 
 def mask(outer, inner=()):  # 1 inside, on the points of the grid. Row by row between the exact crossings: rounded corners would leave teeth along the shores
