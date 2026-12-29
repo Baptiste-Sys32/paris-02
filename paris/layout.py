@@ -45,6 +45,8 @@ OPEN = [(2.32115, 48.86555, 175), (2.36915, 48.85300, 75), (2.36880, 48.85160, 6
 
 # Ground without houses, each named by a point on it: the trees along Cours Albert 1er, the middle of Avenue de Breteuil
 BARE = [(-1900, -1365), (-1829, 157)]
+GRASS = ("PLACE DU COLONEL BOURGOIN",)  # roundabouts with a lawn on their island that is missing in the data
+
 # Water that was not there in 2002, with a radius: the pool and the ring round the monument on Place de la Republique, both of 2013
 DRY = [(1970, -1660, 110)]
 
@@ -398,7 +400,9 @@ def build(raw, log=print):
             more = False
             for k, f in left.items():
                 if f.a == q: r += f.pts[1:]; q = f.b; del left[k]; more = True; break
-        if q == e.a and abs(area(r)) > 60: loops.append(r)
+        if q == e.a and abs(area(r)) > 60:
+            loops.append(r)
+            if e.name in GRASS: lawns.append((r, [], False))
     say(len(loops), "roundabouts")
     # nor on an island in the middle of a square: ground with nothing but streets called after the square around it. The strip in the middle of an
     # avenue is such an island too, with one and the same street all round. And nothing stands between the first street along the Seine and the water.

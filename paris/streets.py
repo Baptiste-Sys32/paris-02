@@ -197,9 +197,23 @@ def stumps(edges, at, log=print):
     log("roads into tunnels left out:", gone, "stretches,", round(far), "m;", wide, "beside them made wider")
     return edges
 
+# A roundabout whose two short sides are missing in the data, and which is not marked as one: the ways that are there, and the others from node to
+# node by way of the points between, (lon, lat).
+ROUND = {"Place du Colonel Bourgoin": ([4517274, 1148432372, 1148828649], [(27681723, 1890447487, [(2.382995, 48.844920)]), (27681720, 3267190061, [(2.383490, 48.844865)])])}
+
+def rounded(ways):
+    at = {i: g for w in ways if w["type"] == "way" and "geometry" in w for i, g in zip(w["nodes"], w["geometry"])}
+    for name, (old, new) in ROUND.items():
+        tags = {"highway": "residential", "name": name, "oneway": "yes", "junction": "roundabout"}
+        for w in ways:
+            if w["id"] in old: w["tags"] = dict(w["tags"], junction="roundabout")
+        for a, b, mid in new:
+            ways.append(dict(type="way", id=-a, tags=tags, nodes=[a] + [-a - 1 - i for i in range(len(mid))] + [b], geometry=[at[a]] + [dict(lon=x, lat=y) for x, y in mid] + [at[b]]))
+    return ways
+
 def read(raw):
     out, foot, areas = [], [], []
-    for w in load(raw, "streets"):
+    for w in rounded(load(raw, "streets")):
         if w["type"] != "way" or "geometry" not in w: continue
         t = w["tags"]
         h = t["highway"]
