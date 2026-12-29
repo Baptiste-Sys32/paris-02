@@ -193,7 +193,7 @@ void bastille_column() {
 // ---- the opera house: a bowed front of glass and pale granite in three steps, a dark gate as high as a house before it, the round hall and the stage tower over all ----
 struct BastilleBow {  // the bow of the front, seen from above: its middle, and the directions of its two ends
   vec2 c{107.2f, 127.2f};
-  float R = 97, a0 = atan2f(108 - 127.2f, 12.5f - 107.2f), a1 = atan2f(33.6f - 127.2f, 81 - 107.2f);
+  float R = 97, a0 = atan2f(108 - 127.2f, 12.5f - 107.2f), a1 = atan2f(36.4f - 127.2f, 73 - 107.2f);
   vec2 at(float t, float r) const { const float a = a1 + (a0 - a1) * t; return c + vec2{cosf(a), sinf(a)} * r; }  // t: 0 at the Rue de Charenton, 1 at the Rue de Lyon: from left to right for somebody on the square
 };
 void bastille_opera() {
@@ -227,6 +227,7 @@ void bastille_opera() {
     }
     for (int j = 0; j <= k_; j++) { const float y = lerp(y0, y1, (float)j / k_); bar(a, b, y - .05f, y + .05f, .10f); }
   };
+  const vec2 L0{12.5f, 108}, L1{12.5f, 178}, C0{73, 36.4f}, Cm{93, 108}, C1{120, 178};  // corners: along the Rue de Lyon, along the Rue de Charenton, whose pavement runs past them
   // one step of the front: a wall along the bow at radius r from y0 to y1, with its top
   auto step = [&](float t0, float t1, float r, float y0, float y1, float g0, float g1, int n, int rows, float inner) {
     const int cols = 4;
@@ -241,7 +242,7 @@ void bastille_opera() {
       m.quad(v(p, g0), v(p + u, g0), v(p + u, g1), v(p, g1)), m.quad(v(q - u, g0), v(q, g0), v(q, g1), v(q - u, g1));
       m.quad(v(p + u, g0), v(P + u, g0), v(P + u, g1), v(p + u, g1)), m.quad(v(Q - u, g0), v(q - u, g0), v(q - u, g1), v(Q - u, g1));
       grid(P + u, Q - u, g0, g1, cols, rows, i + (int)r);
-      m.st = roof, m.quad(v(p, y1), v(q, y1), v(w.at(b, inner), y1), v(w.at(a, inner), y1));
+      m.st = roof, m.quad(v(p, y1), v(q, y1), v(w.at(b, inner), y1), v(a > 0 ? w.at(a, inner) : C0 + norm(Cm - C0) * (r - inner), y1));
       if (nr) { const vec2 o = norm(p - w.c) * .25f, e = norm(q - w.c) * .25f; m.st = pale; for (float y : {y1 - .55f, g0 - .5f}) m.quad(v(p + o, y), v(q + e, y), v(q + e, y + .5f), v(p + o, y + .5f)), m.quad(v(p + o, y + .5f), v(q + e, y + .5f), v(q, y + .5f), v(p, y + .5f)), m.quad(v(p, y), v(q, y), v(q + e, y), v(p + o, y)); }
     }
   };
@@ -266,7 +267,6 @@ void bastille_opera() {
     }
     m.st = granite, m.quad(v(a, y), v(b, y), v(b, y1), v(a, y1));
   };
-  const vec2 L0{12.5f, 108}, L1{12.5f, 178}, C0{81, 33.6f}, Cm{104.0f, 108}, C1{125, 178};  // corners: along the Rue de Lyon, along the Rue de Charenton
   if (part == 1) {
     const int n = nr ? 14 : 7;
     step(0, 1, w.R, -3, 20.5f, 4.6f, 17.6f, n, 6, w.R - 12);
@@ -274,7 +274,7 @@ void bastille_opera() {
     step(.08f, .90f, w.R - 20, 27.5f, 34.0f, 29.4f, 32.2f, n, 1, w.R - 40);
     side(Cm, C0, -3, 20.5f, {{3.2f, 6.0f}, {8.6f, 11.4f}, {13.8f, 16.6f}}, 5.2f, 3);
     m.st = roof;  // the flat roofs behind the bow
-    flat_({w.at(0, w.R - 12), C0, Cm}, 20.5f);
+    flat_({C0 + norm(Cm - C0) * 12, w.at(.02f, w.R - 12), {60, 108}, Cm}, 20.5f);
     m.st = granite;
     for (int e = 0; e < 2; e++) {  // the ends of the two upper steps
       auto cheek = [&](float t, float r, float deep, float y0, float y1) {
@@ -284,9 +284,9 @@ void bastille_opera() {
       m.st = granite, cheek(e ? .96f : .03f, w.R - 9, 25, 20.4f, 27.5f), cheek(e ? .90f : .08f, w.R - 20, 24, 20.4f, 34);
     }
     // the round hall
-    m.st = granite, lathe({66, 0, 96}, {{25, 20.4f}, {25, 37.6f}}, nr ? 40 : 16);
-    m.st = pale, lathe({66, 0, 96}, {{25, 37.4f}, {25.5f, 37.5f}, {25.5f, 38.6f}, {24.6f, 38.6f}}, nr ? 40 : 16);
-    m.st = roof, m.cyl({66, 38.0f, 96}, {66, 38.4f, 96}, 24.7f, 24.7f, nr ? 40 : 16);
+    m.st = granite, lathe({62.5f, 0, 96}, {{25, 20.4f}, {25, 37.6f}}, nr ? 40 : 16);
+    m.st = pale, lathe({62.5f, 0, 96}, {{25, 37.4f}, {25.5f, 37.5f}, {25.5f, 38.6f}, {24.6f, 38.6f}}, nr ? 40 : 16);
+    m.st = roof, m.cyl({62.5f, 38.0f, 96}, {62.5f, 38.4f, 96}, 24.7f, 24.7f, nr ? 40 : 16);
     // the gate on the square, and the broad stairs that go up through it
     const vec2 mid = w.at(.5f, w.R), out = norm(mid - w.c);
     const float turn = atan2f(out.y, out.x) - PI / 2;
