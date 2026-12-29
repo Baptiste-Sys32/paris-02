@@ -386,7 +386,6 @@ struct WayKit {
         const float y = std::min(A.p.y, Z.p.y) + tube.crown - .25f, half = std::max(A.g, Z.g) * .5f + S_;
         k.solid(SOL_BOX, (A.p + Z.p) * .5f, {len(flat(d)) * .5f + .1f, 0, half}, atan2f(d.z, d.x), y, y + .9f + fabsf(d.y), y + .9f + fabsf(d.y), SF_CONCRETE);
       }
-    if (q.kind == 8) mouth();
   }
   void lamps(const Cuts &c, bool two, float gap) {  // small ones on the walls, now left, now right. They glow and light nothing
     if (!fine) return;
@@ -404,20 +403,19 @@ struct WayKit {
   }
   // Does a road run over it there? The land is still whole over the cuttings: then nothing of them may rise above it.
   bool paved(const WayCut &c) const {
-    for (float v : {-1.f, 0.f, 1.f})
-      if (const vec3 a = at(c, v * (c.g * .5f + tube.side + .75f), 0); paris().zone(a.x, a.z) == Paris::ROAD && terrainY(a.x, a.z) > c.p.y + 1) return true;
-    return false;
+    return paris().zone(c.p.x, c.p.z) == Paris::ROAD && terrainY(c.p.x, c.p.z) > c.p.y + 1;  // its middle counts: beside a narrow island the walls may touch the kerb
   }
-  // The end of a tunnel in daylight: a frame of stone round it, up to a parapet over the street.
-  void mouth() {
+  // The end of a tunnel in daylight: a frame of stone round it, up to a parapet over the street. from: the piece in the open it leads to. That one draws it, so it
+  // shows from every side, also to who stands over it and cannot look in.
+  void mouth(int from) {
     const Finish stone = S(0x9a917f, M_STONE, .85f, 0, .7f), cap = S(0xb3aa98, M_STONE, .8f, 0, .4f);
     for (int e = 0; e < 2; e++) {
-      const int o = beyond(e);
-      if (!railAir(o)) continue;
+      if (beyond(e) != from) continue;
       const WayCut x = cut((float)e);
       const float half = x.g * .5f + tube.side, W = half + .9f, dir = e ? 1.f : -1.f;
-      const vec3 a = at(x, -W, 0), b = at(x, W, 0);
-      const float land = std::max(terrainY(a.x, a.z), terrainY(b.x, b.z)) - x.p.y, up = paved(x) ? std::max(tube.crown + .02f, land - .3f) : std::max(tube.crown + .5f, land + 1);
+      const vec3 a = at(x, -W, 0), b = at(x, W, 0), o = x.p + x.ahead() * dir;
+      const bool lid = terrainY(o.x, o.z) > x.p.y + tube.crown && !gMetro.dugOut(o.x, o.z, false);  // the street goes on over it, on a bridge: Bastille
+      const float land = std::max(terrainY(a.x, a.z), terrainY(b.x, b.z)) - x.p.y, up = paved(x) || lid ? std::max(tube.crown + .02f, land - .3f) : std::max(tube.crown + .5f, land + 1);
       std::vector<float> X;
       Tube::corners(X, 0, half);
       curtain(x, 0, -W, W, X, [&](float mid, float v) { return vec2{fabsf(mid) < half ? tube.top(std::min(half, fabsf(v)), half) : -1.f, up}; }, dir, stone);
@@ -1377,6 +1375,13 @@ static void wayPiece(Kit &k, const MetroPart &p, bool fine) {
   if (p.kind == 1 || p.kind == 2 || p.kind == 8) w.tunnel();
   if (p.kind == 6) w.viaduct();
   if (p.kind == 9) w.cutting();
+  if (railAir(p.b))
+    for (int e = 0; e < 2; e++)
+      if (const int o = w.beyond(e); o >= 0 && RAIL_PART[o].kind == 8) {
+        MetroPart n = p;
+        n.kind = 8, n.a = w.line, n.b = o;
+        WayKit(k, n, fine).mouth(p.b);
+      }
 }
 
 // ---- what can be seen of it ----

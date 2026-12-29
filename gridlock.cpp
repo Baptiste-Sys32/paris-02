@@ -7002,6 +7002,11 @@ struct MetroMap {
       if (const float d = len(flat(p - q.p)); q.ahead(p) > -2 && d < R) o = &q, R = d;
     return o;
   }
+  bool shows(vec3 p, float R, const std::function<float(vec3)> &by) const {  // does something lie near the end of a tunnel somebody at p can look into, any of them? by: how far it is from a place
+    for (auto &q : portal)
+      if (len(flat(p - q.p)) < R && q.ahead(p) > -2 && by(q.p) < 90) return true;
+    return false;
+  }
   bool onHigh(vec3 p) const {  // on the platforms of a station in the open?
     for (auto &s : stn)
       if (s.outside() && line[s.line].trains && fabsf(p.y - s.y) < 9 && len(vec2{p.x - s.x, p.z - s.z}) < s.half + 45) return true;
@@ -18177,7 +18182,7 @@ struct World {
       } else if (t->room >= 0 && (t->kind == TK_METRO || R.deep)) {
         if (!lit && !roomSight.has(t->room / 1000000, t->room % 1000000)) continue;
       } else if (t->kind == TK_METRO && in && !roomSight.rails) continue;
-      else if (t->kind == TK_METRO ? !in && (t->d > 60 || way > 75 || (t->b == 3 ? way > 5 : t->b != 4)) && !(hole && t->sky < 90 && t->dist(hole->p) < 90) : R.deep) continue;
+      else if (t->kind == TK_METRO ? !in && (t->d > 60 || way > 75 || (t->b == 3 ? way > 5 : t->b != 4)) && !(hole && t->sky < 90 && gMetro.shows(eye, 300, [&](vec3 p) { return t->dist(p); })) : R.deep) continue;
       if (in && t->kind == TK_METRO && !t->afoot() && t->a >= 0 && !gSight.sees(gMetro.part[t->a])) continue;
       if (t->room >= 0 && (t->kind == TK_METRO || R.deep) && !roomSight.has(t->room / 1000000, t->room % 1000000))
         ;  // only its lamps
@@ -53960,7 +53965,7 @@ struct MetroArt {
       car.erase(std::remove_if(car.begin(), car.end(),
                                [&](const MetroNow::Car &c) {
                                  const vec3 p = c.P.p;
-                                 return gMetro.under(p + vec3{0, 1, 0}) && !(in ? len(p - eye) < 170 : (hole && len(p - hole->p) < 90) || len(p - eye) < 170 && gMetro.dugOut(p.x, p.z, false));
+                                 return gMetro.under(p + vec3{0, 1, 0}) && !(in ? len(p - eye) < 170 : (hole && gMetro.shows(eye, 300, [&](vec3 e) { return len(p - e); })) || len(p - eye) < 170 && gMetro.dugOut(p.x, p.z, false));
                                }),
                 car.end());
     if (in) {  // of the other lines at the same place nothing is in sight
