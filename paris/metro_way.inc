@@ -838,19 +838,49 @@ void WayKit::hall() {
       }
       if (s.air == 9) {  // sunk into the ground: a bank of stone up to the street, and through it the passages behind the doors
         const Finish stone = S(0x9a917f, M_STONE, .88f, 0, .7f);
+        const float ROOF = UP + 3.48f;
+        auto spotAt = [&](float x) { return at(cut(part(x)), V + w * .25f, 0); };
+        auto wet = [&](float x) { const vec3 p = spotAt(x); return paris().zone(p.x, p.z) <= Paris::QUAYSIDE; };
+        // Over an arm of water the wall goes on straight from bank to bank, on the roof: below it one looks out from the platform
+        auto brink = [&](float x) {
+          const vec3 p = spotAt(x);
+          if (!wet(x)) return std::max(terrainY(p.x, p.z), p.y);
+          float d[2] = {}, y[2] = {};
+          for (int e = 0; e < 2; e++)
+            for (float o = .25f; o < 16 && !d[e]; o += .25f)
+              if (const float v = x + (e ? o : -o); fabsf(v) < half && !wet(v)) y[e] = terrainY(spotAt(v).x, spotAt(v).z), d[e] = o;
+          return d[0] && d[1] ? lerp(y[0], y[1], d[0] / (d[0] + d[1])) : p.y;
+        };
         for (size_t j = 0; j + 1 < u.size(); j++) {
           std::vector<float> x{u[j], u[j + 1]};
+          for (float v = u[j] + .25f; v < u[j + 1]; v += .25f)
+            if (wet(v) != wet(v - .25f)) {
+              float a = v - .25f, b = v;
+              for (int k = 0; k < 7; k++) (wet((a + b) * .5f) == wet(a) ? a : b) = (a + b) * .5f;
+              x.push_back(b);
+            }
           for (float e : s.lid)
             if (e > u[j] + .05f && e < u[j + 1] - .05f) x.push_back(e);
           std::sort(x.begin(), x.end());
           for (size_t n = 0; n + 1 < x.size(); n++) {
             const float mid = (x[n] + x[n + 1]) * .5f;
             const bool lid = mid > s.lid[0] && mid < s.lid[1];
+            if (x[n + 1] - x[n] < .02f) continue;
             const Cuts c = along(x[n], x[n + 1], .06f, 6);
+            const bool water = wet(mid);
+            const float Y0 = brink(lerp(x[n], x[n + 1], .02f)), Y1 = brink(lerp(x[n], x[n + 1], .98f));
             for (size_t i = 0; i + 1 < c.size(); i++) {
               const float from = j & 1 ? UP + HallDoor::H : 0;
               const vec3 a = at(c[i], V + w * .25f, 0), b = at(c[i + 1], V + w * .25f, 0);
-              const float y0 = std::max(terrainY(a.x, a.z), a.y), y1 = std::max(terrainY(b.x, b.z), b.y);
+              const float y0 = water || !i ? lerp(Y0, Y1, (float)i / (c.size() - 1)) : std::max(terrainY(a.x, a.z), a.y), y1 = water || i + 2 == c.size() ? lerp(Y0, Y1, (i + 1.f) / (c.size() - 1)) : std::max(terrainY(b.x, b.z), b.y);  // at its ends the land as it is just before them: the next step may be the water
+              if (water && !lid && y0 - a.y > ROOF && y1 - b.y > ROOF) {
+                const vec3 o = c[i].r * (w * .38f), r{0, ROOF, 0};
+                Dig::face(m, a + r, b + r, {b.x, y1 + 1, b.z}, {a.x, y0 + 1, a.z}, c[i].r * -w, stone);
+                Dig::face(m, a + o + r, b + o + r, vec3{b.x, y1 - .4f, b.z} + o, vec3{a.x, y0 - .4f, a.z} + o, c[i].r * w, stone);
+                Dig::face(m, a + r, b + r, b + o + r, a + o + r, {0, -1, 0}, stone);
+                parapet({a.x, y0 + 1, a.z}, {b.x, y1 + 1, b.z}, c[i].r * w);
+                continue;
+              }
               if (y0 - a.y <= UP + .5f && y1 - b.y <= UP + .5f) continue;
               if (lid) {
                 Dig::face(m, a + vec3{0, from, 0}, b + vec3{0, from, 0}, {b.x, y1 - .3f, b.z}, {a.x, y0 - .3f, a.z}, c[i].r * -w, stone);

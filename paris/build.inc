@@ -367,7 +367,7 @@ struct CityKit {
   bool hollow(vec2 p, vec2 &y) const {
     for (auto &s : gMetro.stn)
       if (s.air == 9 && s.y + 4.1f < P.land(p.x, p.y))
-        if (const vec2 l = MetroMap::local(s, p.x, p.y); fabsf(l.x) < s.half + .3f && fabsf(l.y) < 7.4f) return y = {s.y - .45f, s.y + 4.05f - .11f * std::max(0.f, fabsf(l.y) - 3.2f)}, true;
+        if (const vec2 l = MetroMap::local(s, p.x, p.y); fabsf(l.x) < s.half + .3f && fabsf(l.y) < 7.54f) return y = {s.y - .45f, s.y + 4.05f - .11f * std::max(0.f, fabsf(l.y) - 3.2f)}, true;
     return false;
   }
   void quays(int t) {
@@ -419,6 +419,7 @@ struct CityKit {
         if (hall) m.quadUV({a.x, foot, a.y}, {b.x, foot, b.y}, {b.x, gone.x, b.y}, {a.x, gone.x, a.y}, {L * cut[i], foot, L * cut[i + 1], gone.x});
         const vec3 A{a.x, from, a.y}, B{b.x, from, b.y};
         const bool open = way || opened(c);
+        if (hall && !open) continue;  // over that roof the station has a wall of its own, straight on from bank to bank
         const float sink = open && !way ? CURB + .16f : 0;  // under the road that leads over it
         m.quadUV(A, B, {b.x, yb - sink, b.y}, {a.x, ya - sink, a.y}, {L * cut[i], from, L * cut[i + 1], (ya + yb) * .5f});
         if (!nr) {  // hides the edge of the coarse ground
