@@ -42,8 +42,6 @@ Paris is built in stages. These parts are planned or being built:
 - Trams, a cable line, an airport and underground car parks.
 - Jobs and races. For now you can only roam.
 
-Some leftovers of New York are still in the game, such as the print on the player's shirt.
-
 ## Build and run on Linux
 
 Paris has been tested on Linux only. You need a graphics driver with OpenGL 4.1, Clang, and the development headers of X11, OpenGL and ALSA. On Debian or Ubuntu:
@@ -121,10 +119,6 @@ Where the street trees, benches, bins, kiosks and other street furniture stand c
 The routes, stations and entrances of the metro come from OpenStreetMap too, © OpenStreetMap contributors. The two tables calculated from them, [`paris/metro.inc`](paris/metro.inc) and [`paris/rooms.inc`](paris/rooms.inc), are under the same licence.
 
 The scripts that made these tables are in [`paris/`](paris/).
-
-## The New York game
-
-The New York version stays on the [`main`](https://github.com/Baptiste-Sys32/paris-02/tree/main) branch, with its metro, trams, airport and jobs. It is not developed further here.
 
 ## Credits
 
