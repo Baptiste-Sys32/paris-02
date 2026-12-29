@@ -1951,7 +1951,7 @@ struct CityKit {
     auto put = [&](int kind, float s, float g, float in, float yaw, float room) {
       vec2 d;
       const vec2 c = q.at(s, &d), nn = vec2{-d.y, d.x} * g, p = c + nn * (q.hw + in);
-      if (!mine(p) || over(s) || keepClear(p) || byStop(i, p, 4) || P.byMouth(p, 3.4f) || openingBy(p, 1.0f) >= 0 || P.zone(p.x, p.y) < 0 || P.zone(p.x + nn.x * room, p.y + nn.y * room) < 0) return;
+      if (!mine(p) || over(s) || keepClear(p) || byStop(i, p, 4) || P.byMouth(p, 3.4f) || openingBy(p, 1.0f) >= 0 || walled(p, 1.0f) || P.zone(p.x, p.y) < 0 || P.zone(p.x + nn.x * room, p.y + nn.y * room) < 0) return;
       const Plants &T = plants();
       if (T.treeBy(p, 1.2f) || T.itemBy(p, 1.6f) || T.cabinBy(p, kind == PR_WHEELIE || kind == PR_BOLLARDS ? 1.6f : .8f)) return;
       const int g_ = C.soilAt(p.x, p.y);
@@ -2096,7 +2096,7 @@ struct CityKit {
         if (stand && x > l.lo.x - 2 && x < l.hi.x + 2 && z > l.lo.y - 2 && z < l.hi.y + 2) stand = !Paris::inside(l.p, {x, z}) && Paris::toEdge(l.p, {x, z}) > 2;
       for (auto &e : C.path[t])
         if (stand && fabsf(e.a.x - x) < 28 && fabsf(e.a.y - z) < 28) stand = Paris::toLine({e.a, e.b}, {x, z}) > 1.7f;
-      if (!stand || plants().treeBy({x, z}, 11) || openingBy({x, z}, .8f) >= 0) continue;  // nor before the stairs of a station
+      if (!stand || plants().treeBy({x, z}, 11) || openingBy({x, z}, .8f) >= 0 || walled({x, z}, .8f)) continue;  // nor before the stairs of a station
       const vec3 p{x, P.land(x, z) + CURB, z};
       if (nr) k.treeAt(kind, p, turn, w, h); else tree(p, w, h, kind, turn);
     }

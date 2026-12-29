@@ -413,6 +413,14 @@ struct Paris {
           float &y = g[(size_t)j * GX + i];
           y = std::max(y, lerp(y, lerp(q.ya, q.yb, t), smooth(q.r + q.out, q.r, d)));
         }
+    // The street that passes under the station of Passy dips a little on its way, so that a bus gets through.
+    const vec2 a{-3740.5f, -539.0f}, b{-3749.0f, -530.0f};
+    const float DEEP = .75f, R = 6.5f, OUT = 20;
+    for (int j = (int)((a.y - R - OUT - Z0) / STEP); j <= (int)((b.y + R + OUT - Z0) / STEP) + 1; j++)
+      for (int i = (int)((b.x - R - OUT - X0) / STEP); i <= (int)((a.x + R + OUT - X0) / STEP) + 1; i++) {
+        const vec2 p{X0 + i * STEP, Z0 + j * STEP}, e = b - a;
+        g[(size_t)j * GX + i] -= DEEP * smooth(R + OUT, R, len(p - a - e * sat(dot(p - a, e) / dot(e, e))));
+      }
   }
   // Where two streets meet at a narrow angle the building line runs out into a blade. Paris cuts such corners off: here with a front
   // a few metres wide, always inside the old line. What the street leaves on the tip stays open pavement; strips too thin for any house go.

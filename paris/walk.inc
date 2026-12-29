@@ -56,7 +56,7 @@ inline void WalkNet::build() {
       const int m = std::max(1, (int)(L / 9));
       for (int j = 0; j < m; j++) {
         const vec2 p = a + e * ((j + .5f) / m);
-        const float d = depth(p, in), w = clampf(d * .52f, .7f, 2.6f);
+        const float d = walled(p, 12) ? std::min(depth(p, in), HallArch::WALK - .1f) : depth(p, in), w = clampf(d * .52f, .7f, 2.6f);  // under a station that spans the street, and shortly before it, nearer to the kerb
         st.push_back({p + in * w, w, d});
       }
     }
@@ -72,7 +72,7 @@ inline void WalkNet::build() {
         const float L = len(e);
         float off = 0;
         for (size_t j = i; j > 0 && len(q[j].p - a) > .01f && j + 12 > i; j--) off = std::max(off, fabsf((q[j].p.x - a.x) * e.y - (q[j].p.y - a.y) * e.x) / std::max(.1f, L));
-        if (L < 42 && L > .5f && off < .22f && dot(q[i].p - a, e) > 0) continue;
+        if (L < 42 && L > .5f && off < .22f && dot(q[i].p - a, e) > 0 && !walled(q[i].p, 24)) continue;  // where the street dips under a station all of them stay, so that nobody walks on air
       }
       r.push_back(q[i]);
     }
@@ -235,10 +235,10 @@ inline void WalkNet::build() {
     if (l.rev <= i || l.kind == DECK) continue;
     bool by = false, over = false;
     for (float s = 0; s < l.len + 4 && !by; s += 4)
-      for (int k = 0; k < 4 && !by; k++) by = gMetro.bits(l.p.x + l.d.x * s + (k & 1 ? 3 : -3), l.p.z + l.d.z * s + (k & 2 ? 3 : -3)) & 16;
+      for (int k = 0; k < 4 && !by; k++) by = gMetro.bits(l.p.x + l.d.x * s + (k & 1 ? 3 : -3), l.p.z + l.d.z * s + (k & 2 ? 3 : -3)) & 16 || walled({l.p.x + l.d.x * s, l.p.z + l.d.z * s}, 4);
     for (float s = 0; by && !over && s < l.len + .4f; s += .4f) {
       const vec3 p = l.p + l.d * std::min(s, l.len), r = side(l.d);
-      auto pit = [&](float w) { return gMetro.dugOut(p.x + r.x * w, p.z + r.z * w, false); };
+      auto pit = [&](float w) { return gMetro.dugOut(p.x + r.x * w, p.z + r.z * w, false) || walled({p.x + r.x * w, p.z + r.z * w}, .35f); };
       over = pit(clampf(0, l.lo, l.hi));
       while (l.hi > std::max(0.f, l.lo) && pit(l.hi + .2f)) l.hi = std::max({0.f, l.lo, l.hi - .2f});
       while (l.lo < std::min(0.f, l.hi) && pit(l.lo - .2f)) l.lo = std::min({0.f, l.hi, l.lo + .2f});

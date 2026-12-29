@@ -563,7 +563,7 @@ struct WayKit {
   std::vector<float> posts(float a, float b, float step, float wide = 2.75f) const;
   void support(const WayCut &o, char on, float low, float wide), soffit(const Cuts &rough, float hw, float kg, float y, unsigned brick, float bay = 1.7f), skyway(char on), arcade(const Cuts &rough, const std::vector<bool> &bank, float hw);
   std::vector<float> colonnade(const Cuts &rough, float hw);
-  void skyHall(const HallLook &look, const HallShape &h, int stn);
+  void skyHall(const HallLook &look, const HallShape &h, int stn), archway(const HallArch &h, float half, float top, float bed);
   void viaduct();
   void trough() {
     const Cuts c = whole(fine ? .02f : .2f), rough = whole(.08f, 12);

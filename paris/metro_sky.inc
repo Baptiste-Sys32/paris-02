@@ -442,6 +442,98 @@ std::vector<float> WayKit::colonnade(const Cuts &rough, float hw) {
   return all;
 }
 
+// What such a hall stands on, see HallArch: walls of dressed stone with a basket arch over the street, pillars where it begins and at the corner of the hall. top: their upper edge, where the brick of the hall begins; bed: the underside of the hall.
+void WayKit::archway(const HallArch &h, float half, float top, float bed) {
+  SkyParts P{m, fine};
+  const float V = h.V, CROWN = bed - .10f, YS = CROWN - 1.45f, PW = 1.0f, OUT = .20f;  // where the arch begins and how high it comes; a pillar: how wide, how far before the wall
+  const Finish stone = skyStone(), trim = skyStone(1.08f, 0), ring = skyStone(1.12f, .30f), vault = skyStone(.92f, .3f);
+  const WayCut mid = cut(.5f);
+  const vec3 d = mid.ahead(), n = mid.r;
+  auto at3 = [&](float u, float v, float y) { return mid.p + d * u + n * v + vec3{0, y, 0}; };
+  auto land = [&](float u, float v) { const vec3 p = at3(u, v, 0); return terrainY(p.x, p.z) - mid.p.y; };
+  auto hard = [&](vec3 a, vec3 b, float th, float y0, float y1) {  // from a to b
+    const vec3 e = b - a;
+    if (fine) k.solid(SOL_BOX, (a + b) * .5f, {len(flat(e)) * .5f + .02f, 0, th}, atan2f(e.z, e.x), mid.p.y + y0, mid.p.y + y1, mid.p.y + y1, SF_CONCRETE);
+  };
+  const int N = fine ? 20 : 8;
+  auto curve = [&](int i) {  // across the opening -1 .. 1, and how high there 0 .. 1: flatter in the middle than an ellipse, so that a bus passes near the kerb
+    const float x = -cosf(PI * i / N);
+    return vec2{x, powf(std::max(0.f, 1 - powf(fabsf(x), 2.4f)), 1 / 2.4f)};
+  };
+  for (int e = 0; e < 2; e++) {
+    const float w = e ? 1.f : -1.f, v = w * V, a = h.a[e], b = h.b[e], c = (a + b) * .5f, r = (b - a) * .5f;
+    auto face = [&](float u0, float u1, float top) {  // the plain wall, its foot follows the land
+      const int k_ = std::max(1, (int)ceilf((u1 - u0) / 2));
+      float low = 0;
+      for (int i = 0; i < k_; i++) {
+        const float x0 = lerp(u0, u1, (float)i / k_), x1 = lerp(u0, u1, (i + 1.f) / k_), y0 = std::min(land(x0, v), top) - .5f, y1 = std::min(land(x1, v), top) - .5f;
+        Dig::face(m, at3(x0, v, y0), at3(x1, v, y1), at3(x1, v, top), at3(x0, v, top), n * w, stone);
+        low = std::min({low, y0, y1});
+        hard(at3(x0, v - w * .15f, 0), at3(x1, v - w * .15f, 0), .15f, std::min(y0, y1), top);
+      }
+    };
+    face(h.from, a, top), face(b, half, top), face(half, h.to, bed - .30f);
+    P.block(at3((h.from + half) * .5f, v, 0), d, n, (half - h.from) * .5f, .12f, top - .03f, top + .16f, trim, true, true);
+    for (int i = 0; i < N; i++) {  // over the arch
+      const vec2 p = curve(i), q = curve(i + 1);
+      const float yp = lerp(YS, CROWN, p.y), yq = lerp(YS, CROWN, q.y);
+      Dig::face(m, at3(c + r * p.x, v, yp), at3(c + r * q.x, v, yq), at3(c + r * q.x, v, top), at3(c + r * p.x, v, top), n * w, stone);
+      if (!fine) continue;
+      auto rim = [&](int j) {  // the outer edge of the ring of stones
+        const vec2 s = curve(std::max(0, j - 1)), t = curve(std::min(N, j + 1)), o = curve(j), g = norm(vec2{(t.x - s.x) * r, (t.y - s.y) * (CROWN - YS)});
+        return vec2{c + r * o.x - g.y * .36f, std::min(top, lerp(YS, CROWN, o.y) + g.x * .36f)};
+      };
+      const vec2 A = rim(i), B = rim(i + 1);
+      const float z = v + w * .07f;
+      Dig::face(m, at3(c + r * p.x, z, yp), at3(c + r * q.x, z, yq), at3(B.x, z, B.y), at3(A.x, z, A.y), n * w, ring);
+      Dig::face(m, at3(A.x, z, A.y), at3(B.x, z, B.y), at3(B.x, v, B.y), at3(A.x, v, A.y), {0, 1, 0}, ring);
+      Dig::face(m, at3(c + r * p.x, z, yp), at3(c + r * q.x, z, yq), at3(c + r * q.x, v, yq), at3(c + r * p.x, v, yp), {0, -1, 0}, ring);
+    }
+    {  // its end, up to the wall of the ticket hall, which stands a little further in
+      const float foot = land(h.to, v) - .5f;
+      Dig::face(m, at3(h.to, v - w * .66f, foot), at3(h.to, v, foot), at3(h.to, v, bed - .30f), at3(h.to, v - w * .66f, bed - .30f), d, stone);
+      hard(at3(h.to - .15f, v - w * .66f, 0), at3(h.to - .15f, v, 0), .15f, foot, bed - .30f);
+    }
+    auto pillar = [&](float u, float hw, float y1) {  // before the wall, with a plinth, and a moulding where the arch begins
+      const float foot = std::min({land(u - hw, v + w * OUT), land(u + hw, v + w * OUT), y1}), z = v + w * (OUT * .5f - .06f), t = OUT * .5f + .06f;
+      P.block(at3(u, z, 0), d, n, hw, t, foot - .5f, y1, skyStone(1.04f, .46f));
+      P.block(at3(u, z, 0), d, n, hw + .07f, t + .07f, foot - .5f, foot + .60f, trim);
+      P.block(at3(u, z, 0), d, n, hw + .07f, t + .07f, YS - .14f, YS + .10f, trim, true, true);
+      hard(at3(u - hw, z, 0), at3(u + hw, z, 0), t, foot - .5f, y1);
+    };
+    pillar(a - PW * .5f, PW * .5f, top), pillar(b + PW * .5f, PW * .5f, top);
+    {  // the corner of the hall: its pier of stone goes on down to the ground, clear of the stairs behind it
+      const float u = half + .30f, z0 = V - .28f, z1 = 7.70f, foot = land(u, w * z1);
+      const vec3 p = at3(u, w * (z0 + z1) * .5f, 0);
+      P.block(p, d, n, .52f, (z1 - z0) * .5f, foot - .5f, bed - .35f, skyStone(1.04f, .46f), false);
+      P.block(p, d, n, .60f, (z1 - z0) * .5f + .08f, foot - .5f, foot + .60f, trim);
+      hard(at3(u - .52f, w * (z0 + z1) * .5f, 0), at3(u + .52f, w * (z0 + z1) * .5f, 0), (z1 - z0) * .5f, foot - .5f, bed);
+    }
+  }
+  // the two walls along the street, and the vault between the faces
+  for (int e = 0; e < 2; e++) {
+    const float u0 = e ? h.b[0] : h.a[0], u1 = e ? h.b[1] : h.a[1], y0 = std::min(land(u0, -V), land(u1, V)) - .5f;
+    const vec3 p = at3(u0, -V, 0), q = at3(u1, V, 0), along = norm(q - p), to = norm(cross(along, vec3{0, 1, 0})), in = to * (dot(to, d) * (e ? -1.f : 1.f) > 0 ? 1.f : -1.f);
+    Dig::face(m, SkyParts::up(p, y0), SkyParts::up(q, y0), SkyParts::up(q, YS), SkyParts::up(p, YS), in, stone);
+    if (fine) Dig::face(m, SkyParts::up(p + in * .06f, YS - .14f), SkyParts::up(q + in * .06f, YS - .14f), SkyParts::up(q + in * .06f, YS + .06f), SkyParts::up(p + in * .06f, YS + .06f), in, trim), Dig::face(m, SkyParts::up(p, YS - .14f), SkyParts::up(q, YS - .14f), SkyParts::up(q + in * .06f, YS - .14f), SkyParts::up(p + in * .06f, YS - .14f), {0, -1, 0}, trim);
+    hard(p - in * .2f, q - in * .2f, .2f, y0, YS);  // no higher: the stairs cross over it
+    if (!fine) continue;
+    for (float t : {.27f, .73f}) {  // a lamp on the wall
+      const vec3 l = SkyParts::up(lerp(p, q, t) + in * .16f, YS - .55f);
+      m.st = S(0x23262a, M_METAL, .5f, 0, .3f), m.cyl(l - in * .16f, l, .05f, .05f, 6), m.cyl(SkyParts::up(l, .17f), SkyParts::up(l, .24f), .17f, .08f, 8);
+      m.st = S(0xffe9bc, M_GLOW, .4f, .20f), m.ball(l, {.13f, .17f, .13f}, 8, 5);
+      k.lights.push_back({l + in * .25f, vec3{1, .86f, .60f} * 1.1f, 9, {0, 0, 0}, 0});
+    }
+  }
+  for (int i = 0; i < N; i++) {
+    const vec2 p = curve(i), q = curve(i + 1);
+    auto Q = [&](int e, vec2 o) { return at3((h.a[e] + h.b[e]) * .5f + (h.b[e] - h.a[e]) * .5f * o.x, e ? V : -V, lerp(YS, CROWN, o.y)); };
+    Dig::face(m, Q(0, p), Q(0, q), Q(1, q), Q(1, p), {0, -1, 0}, vault);
+  }
+  // behind the hall the walls go on to the ticket hall: a slab of stone closes them
+  Dig::face(m, at3(half, -V, bed - .30f), at3(h.to, -V, bed - .30f), at3(h.to, V, bed - .30f), at3(half, V, bed - .30f), {0, 1, 0}, trim);
+}
+
 // ---- stations in the open ----
 // Two platforms between walls that are tiled inside and of brick outside. G: a roof from wall to wall on light trusses, boards over the platforms and glass over the tracks, with
 // glazed gables; A: a folded roof of metal over either platform, on one row of posts. HallLook::beam is the colour of the iron, HallLook::arch that of the boards.
@@ -460,6 +552,9 @@ void WayKit::skyHall(const HallLook &look, const HallShape &h, int stn) {
   const HallSkin tile = hallSkin(look.tile, look.wall, look.worn);
   const Cuts all = along(-half, half), rough = along(-half, half, .06f, 7.5f);
   SkyParts P{m, fine};
+  const HallArch *stands = nullptr;  // on walls of stone instead of a girder
+  for (auto &a : hallArches())
+    if (a.stn == stn) stands = &a;
   auto T = [&](float v) { return UP + h.top(v); };
   auto panes = [&](const std::function<void()> &fn) {  // what is of glass
     if (!fine) return;
@@ -504,8 +599,8 @@ void WayKit::skyHall(const HallLook &look, const HallShape &h, int stn) {
     sweep(all, {{V, UP + WALL, 0}, {V - w * .06f, UP + WALL + .04f, 0}, {V - w * .06f, UP + EAVE, 0}}, {0, 0, 0}, false, iron);
     sweep(all, {{w * OUT, UP + WALL + .06f, 0}, {w * (OUT + .14f), UP + WALL + .16f, 0}, {w * (OUT + .14f), UP + EAVE - .04f, 0}, {V, UP + EAVE + .02f, 0}}, {0, UP + 2, 0}, true, kerb);
     if (s.air == 6) {  // brick over a riveted edge of iron: a border of dark red diamonds, and pillars that part it
-      sweep(all, {{w * (OUT + .05f), BED - .35f, 0}, {w * (OUT + .05f), RAIL_BED + .1f, 0}, {w * OUT, RAIL_BED + .1f, 0}}, {0, 0, 0}, true, skyIron());
-      sweep(all, {{w * (OUT + .13f), BED - .35f, 0}, {w * (OUT + .13f), BED - .23f, 0}, {w * (OUT + .04f), BED - .23f, 0}}, {0, 9, 0}, true, skyIron(.85f)), sweep(all, {{w * (OUT + .11f), RAIL_BED + .06f, 0}, {w * (OUT + .11f), RAIL_BED + .2f, 0}, {w * OUT, RAIL_BED + .2f, 0}}, {0, -9, 0}, true, skyIron(.85f));
+      if (!stands) sweep(all, {{w * (OUT + .05f), BED - .35f, 0}, {w * (OUT + .05f), RAIL_BED + .1f, 0}, {w * OUT, RAIL_BED + .1f, 0}}, {0, 0, 0}, true, skyIron());
+      if (!stands) sweep(all, {{w * (OUT + .13f), BED - .35f, 0}, {w * (OUT + .13f), BED - .23f, 0}, {w * (OUT + .04f), BED - .23f, 0}}, {0, 9, 0}, true, skyIron(.85f)), sweep(all, {{w * (OUT + .11f), RAIL_BED + .06f, 0}, {w * (OUT + .11f), RAIL_BED + .2f, 0}, {w * OUT, RAIL_BED + .2f, 0}}, {0, -9, 0}, true, skyIron(.85f));
       if (fine) {
         const int n = (int)roundf(2 * half / 1.7f);
         for (int i = 0; i < n; i++) {
@@ -706,6 +801,7 @@ void WayKit::skyHall(const HallLook &look, const HallShape &h, int stn) {
   }
   if (s.air != 6) return;
   // ---- below: ribs and brick on two rows of columns ----
+  if (stands) return archway(*stands, half, RAIL_BED + .06f, BED);
   soffit(along(-half, half, .06f, 6), OUT, 0, BED, 0xb9ad98, 2.6f);
   for (float u : posts(0, 1, 15, 4.4f)) support(cut(u), 'c', BED - .22f, 4.4f);
 }
