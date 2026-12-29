@@ -17,7 +17,7 @@ inline bool RoadMap::zebra(int i, int e) {
   const Paris &P = paris();
   const Paris::Street &q = P.street[i];
   const Paris::Node &n = P.node[e ? q.b : q.a];
-  return !q.ring && !q.link && q.cls <= 6 && q.sw >= 1.1f && q.hw >= 1.9f && (n.arm.size() > 2 || n.signal) && q.len() - q.cut[0] - q.cut[1] > 15;
+  return !q.bare[e] && !q.ring && !q.link && q.cls <= 6 && q.sw >= 1.1f && q.hw >= 1.9f && (n.arm.size() > 2 || n.signal) && q.len() - q.cut[0] - q.cut[1] > 15;
 }
 // A few metres between two junctions that are really one: whoever is on them has passed the lights and drives on.
 inline bool RoadMap::inner(int i) {

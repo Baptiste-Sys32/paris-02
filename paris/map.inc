@@ -25,6 +25,7 @@ struct Paris {
     std::vector<vec2> p;
     std::vector<float> d;  // metres along it at each point
     float cut[2] = {0, 0};  // where the junctions at its ends begin
+    bool bare[2] = {false, false};  // no pavement on both sides there: nowhere to walk across to
     float len() const { return d.back(); }
     vec2 at(float s, vec2 *dir = nullptr) const {
       s = clampf(s, 0, d.back());
@@ -1133,6 +1134,43 @@ struct Paris {
           if (ok) break;
         }
         q.cut[rear] = std::min(s, most);
+      }
+    // On an open square a street may begin well before its kerbs do. People cross where there is pavement on both sides: the junction reaches as far as that.
+    for (int i = 0; i < (int)street.size(); i++)
+      for (int e = 0; e < 2; e++) {
+        Street &q = street[i];
+        const float L = q.len(), rest = L - q.cut[!e];
+        bool twin[2] = {false, false};  // the other carriageway of an avenue lies right beside it, and the crossing goes on over that
+        auto kerb = [&](float s, int g, float r) {  // is there pavement within r of the roadway on that side?
+          vec2 d;
+          const vec2 c = q.at(e ? L - s : s, &d), w = vec2{-d.y, d.x} * (g ? 1.f : -1.f);
+          for (float o = 0; o <= r; o += .25f)
+            if (const vec2 p = c + w * (q.hw + o); zone(p.x, p.y) >= 0) return true;
+          return false;
+        };
+        const float at0 = q.cut[e] + 2.2f;
+        if (spanOf[i] >= 0)
+          if (const Span &b = span[spanOf[i]]; (e ? L - at0 : at0) > b.s0 - 1 && (e ? L - at0 : at0) < b.s1 + 1) continue;
+        for (int g = 0; g < 2; g++) {
+          if (kerb(at0, g, 1.5f)) continue;
+          vec2 d;
+          const vec2 c = q.at(e ? L - at0 : at0, &d), p = c + vec2{-d.y, d.x} * ((g ? 1.f : -1.f) * (q.hw + 1.2f));
+          for (int j = 0; j < (int)street.size() && !twin[g]; j++) {
+            const Street &o = street[j];
+            if (j == i || fabsf(o.p[0].x - p.x) > o.len() + 20 || fabsf(o.p[0].y - p.y) > o.len() + 20) continue;
+            for (size_t k = 1; k < o.p.size() && !twin[g]; k++) {
+              const vec2 a = o.p[k - 1], u = o.p[k] - a;
+              twin[g] = fabsf(dot(norm(u), d)) > .9f && len(p - a - u * sat(dot(p - a, u) / std::max(1e-6f, dot(u, u)))) < o.hw + .6f;
+            }
+          }
+        }
+        auto fine = [&](float s, float r) { return (twin[0] || kerb(s, 0, r)) && (twin[1] || kerb(s, 1, r)); };
+        if (fine(at0, 1.5f)) continue;
+        float s = q.cut[e] + .5f;
+        const float most = std::min({q.cut[e] + 16, rest - 17, L * .5f});
+        while (s <= most && !(fine(s + .7f, 1) && fine(s + 3.7f, 1))) s += .5f;
+        if (s <= most) q.cut[e] = s;
+        else q.bare[e] = true;
       }
   }
 };
