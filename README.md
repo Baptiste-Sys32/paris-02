@@ -1,6 +1,6 @@
 # Paris-02
 
-An open-world game set in Paris in the autumn of 2002: walk, skate, ride and drive through the real street plan at true scale, about 10 by 9 km. Fork of [GRIDLOCK '02](https://github.com/OminousIndustries/gridlock-02), a New York game in one C++17 file. This fork replaces New York with Paris. It is unfinished: [what is still missing](#not-there-yet).
+An open-world game set in Paris in the autumn of 2002: walk, skate, ride and drive through the real street plan at true scale, about 10 by 9 km. Fork of [GRIDLOCK '02](https://github.com/OminousIndustries/gridlock-02), a New York game in one C++17 file. This fork replaces New York with Paris. It is unfinished: [the roadmap](#roadmap) shows what is done and what comes next.
 
 ![The Eiffel Tower across the Seine, with a bridge, traffic and people on the quay](docs/eiffel-tower.jpg)
 
@@ -34,13 +34,42 @@ The pictures come from the game, at the Ultra graphics level.
 
 ![The city map of the game with the Seine, parks and street names](docs/city-map.jpg)
 
-## Not there yet
+## Roadmap
 
-Paris is built in stages. These parts are planned or being built:
+**Done**
 
-- The other six metro lines and the RER A, and tickets.
-- Trams, a cable line, an airport and underground car parks.
-- Jobs and races. For now you can only roam.
+- [x] The real streets of Paris at true scale, with hills, the Seine, traffic and a city map
+- [x] Houses in twelve styles, shop fronts, trees, street furniture and boats
+- [x] 39 landmarks
+- [x] Metro lines 1, 3, 3bis, 4, 6, 8, 9, 10, 11 and 14, with every station and today's trains
+- [x] French traffic of 2002, and the cars out of time in full detail
+
+**In the works**
+
+- [ ] Metro lines 12 and 13, down to the deep station of Abbesses
+
+**Planned, in this order**
+
+- [ ] Livelier parks: more kinds of trees, bushes, flowers, fountains and people
+- [ ] Metro lines 7 and 7bis
+- [ ] The Montmartre funicular, made new after the real one
+- [ ] Metro lines 2 and 5, which completes all 16 lines
+- [ ] The first shops to walk into, and street markets
+- [ ] RER A
+- [ ] Gare de Lyon, inside and out
+- [ ] The Viaduc des Arts, with the garden walk on top
+- [ ] Metro tickets, inspectors and musicians
+- [ ] The shopping centre below Les Halles
+- [ ] Tram T3a and the first underground car parks
+- [ ] La Défense
+- [ ] A southern suburb with tram T9, the cable car C1 and an airport
+- [ ] Jobs, races, a river boat to ride, a flat, a garage and a car dealer
+- [ ] RER B, C and D
+- [ ] More great stations and more shops
+- [ ] Seasons
+- [ ] Going up the Eiffel Tower and the Tour Montparnasse
+
+The order can change. There are no jobs or races yet: for now Paris is for driving, riding, walking and taking the metro.
 
 ## Build and run on Linux
 
