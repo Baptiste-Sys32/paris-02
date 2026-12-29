@@ -253,6 +253,24 @@ inline void WalkNet::build() {
     }
     link[i].rev = link[j].rev = -1;
   }
+  // Beside an open station some of them now end before its wall: nobody walks into such a corner, where people would only gather.
+  auto dead = [&](int n) {
+    if (node[n].out.size() != 1) return false;
+    const vec3 p = node[n].p;
+    for (int k = 0; k < 8; k++)
+      for (float r : {3.f, 6.f})
+        if (gMetro.dugOut(p.x + r * cosf(TAU * k / 8), p.z + r * sinf(TAU * k / 8), false)) return true;
+    return walled({p.x, p.z}, 6);
+  };
+  for (int n = 0; n < (int)node.size(); n++)
+    for (int at = n; dead(at);) {
+      const int i = node[at].out[0], j = link[i].rev, to = link[i].b;
+      node[at].out.clear();
+      auto &v = node[to].out;
+      v.erase(std::remove(v.begin(), v.end(), j), v.end());
+      link[i].rev = link[j].rev = -1;
+      at = to;
+    }
   cell.assign((size_t)CX * CZ, {});
   for (int i = 0; i < (int)link.size(); i++)
     if (link[i].rev > i) {
