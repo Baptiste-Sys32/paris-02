@@ -135,8 +135,60 @@ inline void Chart::build() {
     band(o, 3, 1.6f, C(0x9a917c));
     cut({0, 0}, 1e9f);
   }
+  // At a large crossing the lines of its streets stop where it begins. These lead them on across it: straight ahead where a street goes on, and else by the shortest way.
+  struct Across {
+    vec2 a, b;
+    float hw;
+    int cls;
+  };
+  std::vector<Across> across;
+  {
+    struct End {
+      vec2 p, out;  // out: the way it leaves the crossing
+      float hw;
+      int cls, name;
+    };
+    std::vector<std::vector<End>> at(P.node.size());
+    for (auto &q : P.street)
+      for (int e = 0; e < 2; e++) {
+        const vec2 p = e ? q.p.back() : q.p[0], o = q.at(e ? std::max(0.f, q.len() - 12) : std::min(12.f, q.len()));
+        at[e ? q.b : q.a].push_back({p, norm(o - p), q.hw, q.cls, q.name});
+      }
+    for (auto &v : at) {
+      std::vector<int> of(v.size());  // which of them already hang together
+      for (size_t i = 0; i < v.size(); i++) of[i] = (int)i;
+      auto tie = [&](size_t i, size_t j) {
+        const int a = of[i], b = of[j];
+        for (int &o : of)
+          if (o == a) o = b;
+      };
+      auto lead = [&](size_t i, size_t j) { across.push_back({v[i].p, v[j].p, std::min(v[i].hw, v[j].hw), std::max(v[i].cls, v[j].cls)}), tie(i, j); };
+      for (size_t i = 0; i < v.size(); i++)
+        for (size_t j = 0; j < i; j++) {
+          const float d = len(v[i].p - v[j].p);
+          if (d < v[i].hw + v[j].hw) tie(i, j);
+          const bool same = v[i].name == v[j].name || (v[i].cls <= 3 && v[i].cls == v[j].cls && dot(v[i].out, v[j].out) < -.85f);  // a boulevard may change its name there
+          if (d > 1 && d < 45 && same && dot(v[i].out, v[j].out) < -.7f && dot(v[j].p - v[i].p, v[i].out) < -.7f * d) lead(i, j);
+        }
+      for (;;) {
+        float best = 1e9f;
+        size_t a = 0, b = 0;
+        for (size_t i = 0; i < v.size(); i++)
+          for (size_t j = 0; j < i; j++)
+            if (const float d = len(v[i].p - v[j].p) - v[i].hw - v[j].hw; of[i] != of[j] && d < best) best = d, a = i, b = j;
+        if (best > 1e8f) break;
+        lead(a, b);
+      }
+    }
+    std::stable_sort(across.begin(), across.end(), [](const Across &a, const Across &b) { return a.cls > b.cls; });
+  }
   // streets, the narrow ones first; the bridges over all
   for (int pass = 0; pass < 3; pass++) {
+    if (pass < 2) {
+      for (auto &q : across)
+        if ((q.cls <= 3) == (pass == 1)) band({q.a, q.b}, q.hw, .6f, q.cls == 2 ? C(0xc2ab84) : q.cls == 3 ? C(0xada08c) : C(q.cls == 7 ? 0x837d76 : ROAD));
+      cut({0, 0}, 1e9f);
+    }
     std::vector<std::vector<int>> of(NX * NZ);
     for (int i = 0; i < (int)P.street.size(); i++) {
       const Paris::Street &q = P.street[i];
