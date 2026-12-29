@@ -61271,10 +61271,10 @@ inline void Traffic::ponder(int i, float dt) {
     if (a.v > 8 && near < 60 && car) noiseAt(SX_SKID, a.p, .25f, 1.1f);
   }
   if (!l.link && a.wait > 9 && end > 8 && l.next.size() > 1 && r.chance(.2f)) extend(a, 0);
-  // no way round from here: back up a little, and so does the queue behind if it has to
+  // no way round from here: back up a little (on two wheels with the feet), and so does the queue behind if it has to
   a.push -= dt;
   const bool front = a.push > 0, ring = a.wait > 5 && a.foe >= 0 && a.foe < 1000 && ag[a.foe].foe == i && a.gen > ag[a.foe].gen;
-  if (a.v < .05f && car && a.back_ <= 0 && (!l.link || fabsf(a.lat) < 2.5f) &&
+  if (a.v < .05f && a.back_ <= 0 && (!l.link || fabsf(a.lat) < 2.5f) &&
       ((a.wait > 3 && a.age - a.lastBack > 3 && std::min(a.cd[0], a.cd[2]) < swing(a) - 1 && a.foe >= 0 &&
         ((a.foe >= 1000 && !(a.foe >= 2000 && a.foe - 2000 < NPC_ALL && life.npc[a.foe - 2000].sp > .3f)) || (a.foe < 1000 && ag[a.foe].halt == H_GOODS) ||
          ring)) ||
