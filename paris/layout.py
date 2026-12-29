@@ -218,7 +218,7 @@ def build(raw, log=print):
             assert math.dist(a, b) > back + 5, name
             e.pts[k] = tuple(p + (q - p) * back / math.dist(a, b) for p, q in zip(a, b))
             at[e.a if k == 0 else e.b] = e.pts[k]
-    E, J = S.usable(E, at, log)
+    E, J = S.usable(S.nubs(E, at, log), at, log)
     for e in E:
         S.widths(e)
         if e.low: e.sw = .5

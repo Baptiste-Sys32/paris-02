@@ -1,6 +1,6 @@
 # The real street plan of Paris, cleaned up for traffic: reads what tools fetched from OpenStreetMap (c) OpenStreetMap contributors, ODbL,
 # and makes a network of junctions and stretches of road out of it. Used by pack.py.
-import json, glob, math, os, re, unicodedata, zlib
+import heapq, json, glob, math, os, re, unicodedata, zlib
 from collections import defaultdict, Counter
 
 LON0, LAT0 = 2.3370, 48.8525     # the origin of the map, near the Odeon
@@ -197,6 +197,15 @@ def stumps(edges, at, log=print):
     log("roads into tunnels left out:", gone, "stretches,", round(far), "m;", wide, "beside them made wider")
     return edges
 
+def nubs(edges, at, log=print):
+    """Takes away what sticks out less than 20 m from the street it leaves and ends there: gates and yards, too short to drive into."""
+    inc = incident(edges)
+    for e in edges: widths(e)
+    drop = {id(e) for e in edges for q, o in ((e.a, e.b), (e.b, e.a))
+            if len(inc[q]) == 1 and not e.ring and not e.low and length(e.pts) - max([f.hw for f in inc[o] if f is not e] or [0]) < 20}
+    log("short ends left out:", len(drop))
+    return join([e for e in edges if id(e) not in drop], at)
+
 # A roundabout whose two short sides are missing in the data, and which is not marked as one: the ways that are there, and the others from node to
 # node by way of the points between, (lon, lat).
 ROUND = {"Place du Colonel Bourgoin": ([4517274, 1148432372, 1148828649], [(27681723, 1890447487, [(2.382995, 48.844920)]), (27681720, 3267190061, [(2.383490, 48.844865)])])}
@@ -218,9 +227,47 @@ def rounded(ways):
             ways.append(dict(type="way", id=-a, tags=tags, nodes=[a] + [-a - 1 - i for i in range(len(mid))] + [b], geometry=[at[a]] + [dict(lon=x, lat=y) for x, y in mid] + [at[b]]))
     return ways
 
+# Streets whose last piece is closed to cars on the map of today, mostly for a school or a square made since 2002, or leads through under a house: there
+# they go on to the next street. From node to node, by the shortest way over such pieces.
+OPENED = [(1282484165, 1282484162), (1289340574, 1289340573), (94215153, 11955792110), (602530427, 602530428), (1597826738, 12050374524), (1307319161, 1307319373), (139259167, 139259139), (1279801320, 1279801277), (367906176, 1326932223), (1328013024, 1328013571), (4603760239, 4603760237), (685883400, 1288304464), (1363278060, 1363278059), (2290910162, 2290910171), (27235132, 11027997814), (36591291, 36591187), (11166508393, 203337185), (94170852, 6638599300), (774707032, 2832108170), (9321229413, 480702005), (1011766282, 1011830373), (368720976, 27323676), (10721199671, 96146088), (11968686460, 225759777), (25272983, 685954734), (36591290, 36591291), (6244148130, 36468982), (11273256886, 702937969), (9325771781, 94143998), (9961898494, 25581660), (10982430579, 25001572), (702977145, 26401039), (8286838424, 36487706), (971501901, 94170852), (26401072, 26401075), (13528962965, 34818626)]
+JOINED = [(4493797299, 36483677, "Rue Péclet")]  # its end stops just short of Rue Lecourbe
+
+def opened(ways):
+    at, to, named = {}, defaultdict(list), {}
+    for w in ways:
+        if w["type"] != "way" or "geometry" not in w: continue
+        t, n = w["tags"], w["nodes"]
+        at.update(zip(n, w["geometry"]))
+        if t.get("area") == "yes" or t["highway"] == "steps" or t.get("access") in ("private", "no", "customers"): continue
+        if t["highway"] == "pedestrian" or t.get("tunnel") == "building_passage" or t.get("covered") == "yes":
+            for a, b in zip(n, n[1:]):
+                d = math.dist(P(at[a]["lon"], at[a]["lat"]), P(at[b]["lon"], at[b]["lat"]))
+                to[a].append((b, d, w)), to[b].append((a, d, w))
+    gone, more = set(), []
+    for a, b in OPENED:
+        far, back, todo = {a: 0}, {}, [(0, a)]
+        while todo:
+            d, q = heapq.heappop(todo)
+            if q == b: break
+            if d > far[q]: continue
+            for r, l, w in to[q]:
+                if d + l < far.get(r, 1e9):
+                    far[r], back[r] = d + l, (q, w)
+                    heapq.heappush(todo, (d + l, r))
+        n, by = [b], []
+        while n[-1] != a:
+            q, w = back[n[-1]]
+            n.append(q), by.append(w)
+        on = set(n)
+        gone |= {w["id"] for w in by if on.issuperset(w["nodes"])}
+        name = Counter(w["tags"].get("name", "") for w in by).most_common(1)[0][0]
+        more.append(dict(type="way", id=-b - 7, tags={"highway": "residential", "name": name}, nodes=n, geometry=[at[q] for q in n]))
+    for a, b, name in JOINED: more.append(dict(type="way", id=-a - 7, tags={"highway": "residential", "name": name}, nodes=[a, b], geometry=[at[a], at[b]]))
+    return [w for w in ways if w["id"] not in gone] + more
+
 def read(raw):
     out, foot, areas = [], [], []
-    for w in rounded(load(raw, "streets")):
+    for w in opened(rounded(load(raw, "streets"))):
         if w["type"] != "way" or "geometry" not in w: continue
         t = w["tags"]
         h = t["highway"]
