@@ -1445,7 +1445,7 @@ struct RoomBuild : RoomPieces {
         }
         const float in = a.kind == RoomGraph::CORNER ? 0.f : -w;
         const Shape s{p + a.v * in, q + a.v * in, q + a.v * w, p + a.v * w};
-        flat(s, [&](vec2 x) { return a.line(x) + lo; }, -1, iron);
+        flat(s, [&](vec2 x) { return a.line(x) + lo; }, -1, S(0x66716a, M_PLAIN, .85f, 0, .5f));  // painted: a sheet this large must not mirror the street
         if (!open_) flat(s, [&](vec2 x) { return a.line(x) + hi; }, 1, iron);
       }
     }
@@ -1946,6 +1946,8 @@ struct RoomBuild : RoomPieces {
       band(-L, L, H - .25f, dark);
       for (auto &s : v) band(s.a, s.b, 0, S(0xa89c84, M_STONE, .85f, 0, .5f));  // the foot of the wall ends at its doors
     }
+    if (const MetroStation &s = gMetro.stn[h.stn]; h.kind == 1 && fabsf(MetroMap::local(s, h.x, h.z).x) > s.half + h.hl - 1)  // it reaches out from under the platforms: from the trains and the hill one looks down on it
+      d.deck(-h.hl, h.hl, -h.hw, h.hw, H - .02f, S(0x6a6d70, M_METAL, .75f, 0, .3f));
     if (h.kind == 2) {  // a flat roof with a rim
       d.deck(-h.hl - .3f, h.hl + .3f, -h.hw - .3f, h.hw + .3f, H, S(0x6a6d70, M_METAL, .6f, 0, .3f));
       d.block({-h.hl - .35f, H - .22f, -h.hw - .35f}, {h.hl + .35f, H - .01f, h.hw + .35f}, dark);
