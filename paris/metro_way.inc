@@ -273,6 +273,15 @@ struct WayKit {
       k.slope(at(A, (V(A, a) + V(A, b)) * .5f, 0), at(B, (V(B, a) + V(B, b)) * .5f, 0), hw, thick, y, surf, false, .02f + hw * .5f * len(A.r - B.r));
     }
   }
+  // A roof that slopes across the way from v0 to v1: solid in level strips, so that nobody falls through who steps on it from the street.
+  void roofed(const Cuts &c, float v0, float y0, float v1, float y1) {
+    const int n = std::max(1, (int)ceilf(fabsf(y1 - y0) / .16f));
+    for (int i = 0; i < n; i++) {
+      const float a = lerp(v0, v1, (float)i / n), b = lerp(v0, v1, (i + 1.f) / n);
+      const float y = lerp(y0, y1, (i + .5f) / n);
+      floor(c, {std::min(a, b), 0}, {std::max(a, b), 0}, y, .12f - y, SF_METAL);  // its thickness counts from the rail heads, or the platform below would be full of it
+    }
+  }
   // A wall one cannot pass, th thick, on the far side of a line along the way. side: 1 when that is on the right of it.
   void wall(const Cuts &c, vec2 v, float side, float th, float y0, float y1, int surf, bool thin = false) {
     if (!fine) return;
@@ -458,9 +467,32 @@ struct WayKit {
         k.solid(SOL_BOX, (a + b1) * .5f, {len(flat(d)) * .5f + .03f, 0, .2f}, atan2f(d.z, d.x), std::min(a.y, b.y) - .9f, std::max(ha, hb), std::max(ha, hb), SF_CONCRETE);
         if (shut) continue;
         for (float h : {.45f, .85f}) m.st = iron, Kit::strut(m, Y((a + a1) * .5f, ha + h), Y((b + b1) * .5f, hb + h), .05f, .05f);
-        const vec3 p = (a + a1) * .5f;
+        const vec3 p = (a + a1) * .5f, p1 = (b + b1) * .5f;
         m.bbox({p.x - .03f, ha, p.z - .03f}, {p.x + .03f, ha + .9f, p.z + .03f}, 4);
+        if (i + 2 < rough.size() && road && paved(rough[i + 2])) m.bbox({p1.x - .03f, hb, p1.z - .03f}, {p1.x + .03f, hb + .9f, p1.z + .03f}, 4);  // the last one before a road
       }
+    // Where it ends the rails run into a pier of stone, and so do the walls of what comes next
+    for (int e = 0; e < 2; e++) {
+      const int o = beyond(e);
+      if (o < 0 || RAIL_PART[o].kind == 9 || RAIL_PART[o].kind == 10) continue;
+      const WayCut x = cut((float)e);
+      if (paved(x)) continue;
+      const bool hall = !RAIL_PART[o].kind;
+      for (float w : {-1.f, 1.f}) {
+        const float v = w * (W + x.g * .5f + .2f);
+        float hw = .30f;
+        if (hall)  // slimmer where a door of the hall lies right beside it (Bastille)
+          for (auto &d : hallDoors(RAIL_PART[o].flags))
+            if (d.kind == (e ? HallDoor::NEAR : HallDoor::FAR_) && v + .30f > std::min(d.v0, d.v1) && v - .30f < std::max(d.v0, d.v1)) hw = .22f;
+        const vec3 p = at(x, v, 0) + x.ahead() * (e ? -.28f : .28f);
+        const float la = terrainY(p.x, p.z), foot = std::min(la, x.p.y) - .6f, top = std::max({la + 1.95f, x.p.y + (level ? 1.1f : 2.2f), hall ? x.p.y + RAIL_UP + 2.95f : 0.f});
+        m.X = mAt({p.x, 0, p.z}, atan2f(-x.r.x, x.r.z));
+        m.st = stone, m.bbox({-.30f, foot, -hw}, {.30f, top, hw});
+        m.st = cap, m.bbox({-.37f, top, -.37f}, {.37f, top + .14f, .37f});
+        m.X = mat4();
+        if (fine) k.solid(SOL_BOX, p, {.30f, 0, hw}, atan2f(-x.r.x, x.r.z), foot, top + .14f, top + .14f, SF_CONCRETE);
+      }
+    }
   }
 
   // The viaduct: a trough of iron on pairs of columns. hw: half the width of its deck, y: its floor from the rail heads.
@@ -763,6 +795,25 @@ void WayKit::hall() {
       const vec3 d = b - a;
       k.solid(SOL_BOX, (a + b + o) * .5f, {len(flat(d)) * .5f + .05f, 0, .19f}, atan2f(d.z, d.x), std::min(a.y, b.y) - 2, std::max(a.y, b.y) + .09f, std::max(a.y, b.y) + .09f, SF_CONCRETE);
     };
+    // Where two of them meet: a pier of the same stone, a little higher. u: along the hall, w: the side, to: 1 when it stands ahead of that place, -1 behind it.
+    auto pier = [&](float u, float w, float to) {
+      const WayCut c = cut(part(u));
+      const vec3 p = at(c, (w > 0 ? R_ : L_) + w * .44f, 0) + c.ahead() * (to * .25f), f = c.ahead() * .27f, r = c.r * .27f;
+      const float land = terrainY(p.x, p.z), top = land + 1.24f;
+      if (land - c.p.y <= UP + .5f) return;
+      const Finish stone = S(0x9a917f, M_STONE, .88f, 0, .7f), cap = S(0xb3aa98, M_STONE, .8f, 0, .4f);
+      auto block = [&](float k_, float y0, float y1, const Finish &s_) {
+        const vec3 F = f * k_, R = r * k_;
+        const vec3 q_[] = {p - F - R, p + F - R, p + F + R, p - F + R};
+        for (int i = 0; i < 4; i++) {
+          const vec3 a = q_[i], b = q_[(i + 1) & 3];
+          Dig::face(m, {a.x, y0, a.z}, {b.x, y0, b.z}, {b.x, y1, b.z}, {a.x, y1, a.z}, (a + b) * .5f - p, s_);
+        }
+        Dig::face(m, {q_[0].x, y1, q_[0].z}, {q_[1].x, y1, q_[1].z}, {q_[2].x, y1, q_[2].z}, {q_[3].x, y1, q_[3].z}, {0, 1, 0}, s_);
+      };
+      block(1, land - .8f, top, stone), block(1.22f, top, top + .12f, cap);
+      if (fine) k.solid(SOL_BOX, p, {.27f, 0, .27f}, atan2f(f.z, f.x), land - 1.2f, top + .12f, top + .12f, SF_CONCRETE);
+    };
     const Finish iron = look ? S(look->beam, M_PLAIN, .22f) : S(0x6d8076, M_METAL, .5f, 0, .3f), pane = S(0xb8ccca, M_PANE, .1f, 0, .05f), roof = S(0x8f979a, M_CORRUGATE, .5f), brick = tiles(TI_BEVEL, 0xe9e4d6, .14f), wood = S(look ? look->arch : 0xd8d2c2, M_PLAIN, .6f);
     for (float w : {1.f, -1.f}) {
       const float V = w > 0 ? R_ : L_;
@@ -828,6 +879,7 @@ void WayKit::hall() {
       const float r0 = w * (E + .35f), y0 = 3.55f, y1 = 4.05f;  // the roof falls towards the back
       for (bool up : {true, false}) sweep(all, {{r0, UP + y1, 0}, {V + w * .5f, UP + y0, 0}}, {r0, up ? 99.f : -99.f, 0}, false, up ? roof : wood);
       bar(all, r0, 0, UP + y1 - .16f, UP + y1 + .03f, .05f, iron, true);
+      if (s.air == 9) roofed(rough, r0, UP + y1, V + w * .5f, UP + y0);
       for (float x = -half + 3.75f; x < half; x += 7.5f) {
         Dig d = here(x);
         d.m.st = iron;
@@ -886,6 +938,15 @@ void WayKit::hall() {
             Dig::face(m, a, b, b1, a1, c.ahead() * -g, stone);
             if (!lid) parapet(a1, b1, c.ahead() * g);
           }
+        }
+      }
+    if (s.air == 9)
+      for (int e = 0; e < 2; e++) {
+        const float g = e ? 1.f : -1.f, l = s.lid[e];
+        const bool lid = s.lid[0] < s.lid[1], shut_ = lid && l * g > half - .1f;
+        for (float w : {-1.f, 1.f}) {
+          if (!shut_) pier(g * half, w, g);
+          if (lid && !(fabsf(s.lid[e]) > half - .1f)) pier(s.lid[e], w, -g);
         }
       }
     if (s.lid[0] < s.lid[1]) {  // the bridge of the street over it: girders of iron across, a floor of concrete on them

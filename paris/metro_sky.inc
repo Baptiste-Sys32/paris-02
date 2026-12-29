@@ -527,12 +527,13 @@ void WayKit::skyHall(const HallLook &look, const HallShape &h, int stn) {
           d.block({-.24f, RAIL_BED - UP + .2f, std::min(w * OUT, w * (OUT + .10f))}, {.24f, WALL + .08f, std::max(w * OUT, w * (OUT + .10f))}, kerb, 4 | 8);
         }
       }
-    } else  // sunk into the ground: walls of stone up to the street, a parapet on them
+    }
+    // sunk into the ground: walls of stone up to the street, a parapet on them. On a viaduct that comes out of a slope only where that is as high as the roof
       for (size_t i = 0; i + 1 < rough.size(); i++) {
         const vec3 a = at(rough[i], w * OUT, 0), b = at(rough[i + 1], w * OUT, 0), n = rough[i].r * w, in = n * -.36f;
         const float la = terrainY(a.x, a.z) - a.y, lb = terrainY(b.x, b.z) - b.y;
         auto U = [&](vec3 p, float y) { return SkyParts::up(p, y); };
-        Dig::face(m, U(a, std::min(la, 0.f) - .6f), U(b, std::min(lb, 0.f) - .6f), U(b, UP + WALL + .1f), U(a, UP + WALL + .1f), n, skyStone(.96f));
+        if (s.air != 6) Dig::face(m, U(a, std::min(la, 0.f) - .6f), U(b, std::min(lb, 0.f) - .6f), U(b, UP + WALL + .1f), U(a, UP + WALL + .1f), n, skyStone(.96f));
         if (std::max(la, lb) < UP + EAVE - .9f) continue;
         const float ha = std::max(la + .95f, UP + EAVE), hb = std::max(lb + .95f, UP + EAVE);
         Dig::face(m, U(a + in, UP + WALL), U(b + in, UP + WALL), U(b + in, hb), U(a + in, ha), -n, skyStone(.96f)), Dig::face(m, U(a, UP + WALL), U(b, UP + WALL), U(b, hb), U(a, ha), n, skyStone(.96f));
@@ -544,6 +545,12 @@ void WayKit::skyHall(const HallLook &look, const HallShape &h, int stn) {
     std::vector<vec3> o{{w * (R + .42f), T(R) + .03f, 0}, {w * KINK, T(KINK) + .03f, 0}}, b{{V, T(R), 0}, {w * KINK, T(KINK), 0}};
     if (!glass) o.push_back({w * in, T(in) + .03f, 0}), b.push_back({w * in, T(in), 0});
     sweep(all, o, {0, 99, 0}, false, zinc), sweep(all, b, {0, -99, 0}, false, boards);
+    bool near = s.air == 9;  // can one step on it from the street?
+    for (auto &c : rough) near |= terrainY(at(c, w * OUT, 0).x, at(c, w * OUT, 0).z) > c.p.y + UP + 1.5f;
+    if (near) {
+      for (size_t i = 0; i + 1 < o.size(); i++) roofed(rough, o[i].x, o[i].y, o[i + 1].x, o[i + 1].y);
+      if (glass) roofed(rough, w * KINK, T(KINK) + .02f, 0, T(0) + .02f);
+    }
     if (glass) {
       if (fine) panes([&] { for (float e : {-1.f, 1.f}) sweep(all, {{w * KINK, T(KINK) + .02f, 0}, {0, T(0) + .02f, 0}}, {w * KINK * .5f, T(0) + e * 99, 0}, false, pane); });
       else sweep(all, {{w * KINK, T(KINK), 0}, {0, T(0), 0}}, {0, 99, 0}, false, S(0x8b9c9a, M_PLAIN, .2f));
@@ -651,6 +658,25 @@ void WayKit::skyHall(const HallLook &look, const HallShape &h, int stn) {
         if (x < b - .02f) d.hard({std::min(0.f, -g * TH), RAIL_BED - UP - .3f, x}, {std::max(0.f, -g * TH), lower(R), b}, SF_BRICK);
         for (auto *q_ : dd) waysSign(d, {-g * (TH + .03f), 3.22f, (q_->v0 + q_->v1) * .5f}, 1.3f, .30f, -g, hallWays(stn, [&](const HallDoor &o) { return o.way == q_->way; }), .05f, 1.9f);
         for (int i = 0; i < 2; i++) d.block({-g * .06f - .03f, .38f + i * .5f, std::min(w * (E - .02f), w * (E - .55f))}, {-g * .06f + .03f, .44f + i * .5f, std::max(w * (E - .02f), w * (E - .55f))}, S(0xd8b020, M_METAL, .5f));
+      }
+      // where the street lies as high as the roof: over that wall one more, up to a parapet, from beside the tracks to the pier
+      {
+        const float v0 = e.g * .5f + tube.side + .30f, v1 = OUT;
+        auto land = [&](float v) { const vec3 p = at(e, w * v, 0) + e.ahead() * (g * .6f); return terrainY(p.x, p.z) - e.p.y; };
+        const int n = 4;
+        for (int i = 0; i < n; i++) {
+          const float a_ = lerp(v0, v1, (float)i / n), b_ = lerp(v0, v1, (i + 1.f) / n), la = land(a_), lb = land(b_);
+          if (std::max(la, lb) < UP + 1.4f) continue;
+          const vec3 p = at(e, w * a_, 0) + e.ahead() * (g * .03f), q_ = at(e, w * b_, 0) + e.ahead() * (g * .03f), o = e.ahead() * (g * .36f);
+          const float low = UP + lower(R) - .1f, ha = std::max(la + .95f, low), hb = std::max(lb + .95f, low);
+          auto U = [&](vec3 x, float y) { return SkyParts::up(x, y); };
+          Dig::face(m, U(p, low), U(q_, low), U(q_, hb), U(p, ha), e.ahead() * -g, skyStone(.96f));
+          Dig::face(m, U(p + o, std::min(la - .6f, ha)), U(q_ + o, std::min(lb - .6f, hb)), U(q_ + o, hb), U(p + o, ha), e.ahead() * g, skyStone(.96f));
+          if (!i) Dig::face(m, U(p, std::min(low, la - .6f)), U(p + o, std::min(low, la - .6f)), U(p + o, ha), U(p, ha), e.r * -w, skyStone(.96f));
+          Dig::face(m, U(p - o * .14f, ha), U(q_ - o * .14f, hb), U(q_ + o * 1.14f, hb), U(p + o * 1.14f, ha), {0, 1, 0}, kerb);
+          const vec3 d_ = q_ - p;
+          if (fine) k.solid(SOL_BOX, (p + q_ + o) * .5f, {len(flat(d_)) * .5f + .03f, 0, .18f}, atan2f(d_.z, d_.x), e.p.y + low, e.p.y + std::max(ha, hb), e.p.y + std::max(ha, hb), SF_CONCRETE);
+        }
       }
       // a pier of stone at the corner, under a rounded cap
       const vec3 c = at(e, w * (R + .16f), 0) + e.ahead() * (g * .30f);

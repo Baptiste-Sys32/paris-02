@@ -143,7 +143,7 @@ void MetroMap::paris() {
       part.push_back(p);
       if (railAir(i)) {  // where the land is higher than the bed of the track or the platforms there is none
         const int k = std::max(1, (int)ceilf((q.s1 - q.s0) / 4));
-        const float top = q.kind ? RAIL_LOW + .1f : .72f, r = q.kind == 9 ? 2.4f : q.kind ? 2.5f : 7.05f;
+        const float top = q.kind ? RAIL_LOW + .1f : .72f, r = q.kind == 9 ? 2.4f : q.kind ? 2.5f : stn[q.flags].air == 9 && stn[q.flags].bend != 0 ? 7.32f : 7.05f;  // on a bend (Bastille) as far as under the parapet, or the paving shows through the wall
         auto high = [&](const WayCut &c, float w) {
           const vec3 a = c.p + c.r * (w * (q.kind ? c.g * .5f + r : r)), b = c.p;
           return terrainY(a.x, a.z) > c.p.y + top || terrainY(b.x, b.z) > c.p.y + RAIL_LOW + .1f;
