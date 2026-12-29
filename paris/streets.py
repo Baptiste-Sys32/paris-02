@@ -201,7 +201,14 @@ def stumps(edges, at, log=print):
 # node by way of the points between, (lon, lat).
 ROUND = {"Place du Colonel Bourgoin": ([4517274, 1148432372, 1148828649], [(27681723, 1890447487, [(2.382995, 48.844920)]), (27681720, 3267190061, [(2.383490, 48.844865)])])}
 
+# The bend of the little street above the metro at Passy, moved onto the empty square there: its kerb reached over the opening of the station. Node: (lon, lat).
+MOVED = {185858261: (2.285452, 48.857821), 337431774: (2.285718, 48.857868), 11007871269: (2.285561, 48.857868)}
+
 def rounded(ways):
+    for w in ways:
+        if w["type"] == "way" and "geometry" in w:
+            for i, g in zip(w["nodes"], w["geometry"]):
+                if i in MOVED: g["lon"], g["lat"] = MOVED[i]
     at = {i: g for w in ways if w["type"] == "way" and "geometry" in w for i, g in zip(w["nodes"], w["geometry"])}
     for name, (old, new) in ROUND.items():
         tags = {"highway": "residential", "name": name, "oneway": "yes", "junction": "roundabout"}
